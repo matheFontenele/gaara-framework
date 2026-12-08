@@ -1,0 +1,10 @@
+{
+  "name": "fixture-npm-vulnerable",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fixture for golden scenario deps-cve-001. Not a real project.",
+  "dependencies": {
+    "lodash": "4.17.15",
+    "express": "4.17.1"
+  }
+}

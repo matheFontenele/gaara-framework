@@ -1,0 +1,1 @@
+"""Lockfile handling for GAARA."""

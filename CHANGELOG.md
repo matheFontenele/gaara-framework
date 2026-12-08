@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versioning has not started; entries stay under `Unreleased` until the first release.
+
+## [Unreleased]
+
+### Added
+
+- Phase 0 project scaffolding (Python 3.12 package layout, CLI stub, CI, dev tooling).
+- Phase 0A: OpenCode v2.2.0 spike evidence, including native per-agent skill scoping
+  (`action: skill`) and its confidentiality limitation (`docs/OPENCODE_SPIKE.md`).
+- Phase 0A: inventory of the existing `gaara` security skill and migration plan
+  (`docs/GAARA_MIGRATION.md`).
+- Phase 0A: four golden scenarios with rubric plus deterministic structural validation
+  (`tests/golden/`, `schemas/golden_scenario.schema.json`).
+- Phase 0B: consolidated contracts (`docs/SPEC.md`), security model
+  (`docs/SECURITY_MODEL.md`), architecture, product spec and roadmap.
+
+### Notes
+
+- Runtime validation of the spike (real model session) is deferred to milestone 0C
+  because no usable model credential was available in this environment.
+- Full secret scan of the upstream skill repository history is still pending before any
+  public release.

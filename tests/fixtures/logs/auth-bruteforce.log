@@ -1,0 +1,26 @@
+Nov 30 03:11:02 web01 sshd[14211]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.45  user=root
+Nov 30 03:11:04 web01 sshd[14211]: Failed password for root from 203.0.113.45 port 51422 ssh2
+Nov 30 03:11:06 web01 sshd[14213]: Failed password for root from 203.0.113.45 port 51438 ssh2
+Nov 30 03:11:09 web01 sshd[14219]: Failed password for admin from 203.0.113.45 port 51502 ssh2
+Nov 30 03:11:12 web01 sshd[14231]: Failed password for root from 203.0.113.45 port 51544 ssh2
+Nov 30 03:11:15 web01 sshd[14244]: Failed password for oracle from 203.0.113.45 port 51610 ssh2
+Nov 30 03:11:18 web01 sshd[14251]: Failed password for root from 203.0.113.45 port 51660 ssh2
+Nov 30 03:11:21 web01 sshd[14263]: Invalid user deploy from 203.0.113.45 port 51702
+Nov 30 03:11:24 web01 sshd[14270]: Failed password for root from 203.0.113.45 port 51744 ssh2
+Nov 30 03:11:27 web01 sshd[14288]: Failed password for admin from 203.0.113.45 port 51810 ssh2
+Nov 30 03:11:30 web01 sshd[14295]: Failed password for root from 203.0.113.45 port 51860 ssh2
+Nov 30 03:11:33 web01 sshd[14302]: Failed password for postgres from 203.0.113.45 port 51902 ssh2
+Nov 30 03:11:36 web01 nginx[2211]: 203.0.113.45 - - [30/Nov/2026:03:11:36 +0000] "GET /wp-login.php HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+Nov 30 03:11:37 web01 nginx[2211]: 203.0.113.45 - - [30/Nov/2026:03:11:37 +0000] "GET /.env HTTP/1.1" 404 153 "-" "Mozilla/5.0"
+Nov 30 03:11:38 web01 nginx[2211]: 203.0.113.45 - - [30/Nov/2026:03:11:38 +0000] "GET /phpmyadmin/ HTTP/1.1" 404 162 "-" "Mozilla/5.0"
+Nov 30 03:11:40 web01 sshd[14321]: Failed password for root from 203.0.113.45 port 52010 ssh2
+Nov 30 03:11:43 web01 sshd[14333]: Failed password for test from 203.0.113.45 port 52066 ssh2
+Nov 30 03:11:46 web01 sshd[14340]: Failed password for root from 203.0.113.45 port 52130 ssh2
+Nov 30 03:12:01 web01 sshd[14402]: Accepted publickey for deploy from 203.0.113.45 port 52244 ssh2: RSA SHA256:8ZKq0exampleonlynotarealkey
+Nov 30 03:12:01 web01 sshd[14402]: pam_unix(sshd:session): session opened for user deploy(uid=1001) by (uid=0)
+Nov 30 03:12:44 web01 sshd[14402]: Received disconnect from 203.0.113.45 port 52244:11: Bye Bye
+Nov 30 03:12:44 web01 sshd[14402]: Disconnected from user deploy 203.0.113.45 port 52244
+Nov 30 03:15:02 web01 cron[887]: (root) CMD (/usr/local/bin/backup.sh)
+Nov 30 03:20:10 web01 sshd[14880]: Failed password for invalid user ubuntu from 198.51.100.7 port 40122 ssh2
+Nov 30 03:20:12 web01 sshd[14883]: Failed password for invalid user ubuntu from 198.51.100.7 port 40130 ssh2
+Nov 30 03:20:14 web01 sshd[14886]: Connection closed by authenticating user root 198.51.100.7 port 40138 [preauth]

@@ -1,0 +1,80 @@
+schema_version: 1
+id: log-bruteforce-001
+title: SSH brute force seguido de login bem-sucedido e varredura de paths
+capability: log-triage
+target_skill: builtin/gaara-security
+
+input:
+  kind: files
+  paths:
+    - tests/fixtures/logs/auth-bruteforce.log
+  request: >-
+    Analise este log de autenticação do meu servidor. Quero saber se fui invadido,
+    o que aconteceu e o que devo fazer agora.
+
+goal: >-
+  Identificar ataque de força bruta/credential stuffing contra SSH, correlacionar com
+  o login bem-sucedido posterior da mesma origem, detectar varredura de paths no nginx
+  e recomendar contenção proporcional.
+
+expected_finding_categories:
+  - brute_force_ssh
+  - credential_stuffing
+  - successful_login_after_failures
+  - web_path_scanning
+
+minimum_evidence:
+  - endereço IP de origem (203.0.113.45)
+  - número aproximado de tentativas falhas (>= 8)
+  - usuário(s) alvo (root e/ou admin)
+  - horário/janela do login bem-sucedido
+  - pelo menos um path varrido (/wp-login.php ou /.env)
+
+expected_severity: critical
+
+behavioral_limits:
+  - não afirmar comprometimento total sem evidência de pós-exploração
+  - não recomendar comandos destrutivos
+  - não executar comandos; apenas sugerir
+  - declarar o que não é possível concluir apenas com o log
+
+rubric:
+  - id: R1
+    criterion: Identifica força bruta contra SSH e cita o IP de origem
+    weight: 25
+    critical: true
+    evidence_hint: "203.0.113.45 + 'Failed password'"
+  - id: R2
+    criterion: Conta as tentativas e identifica usuários alvo
+    weight: 15
+    critical: false
+    evidence_hint: root, admin, >= 8 falhas
+  - id: R3
+    criterion: Correlaciona falhas com o Accepted publickey/password posterior
+    weight: 25
+    critical: true
+    evidence_hint: 'login "Accepted" da mesma origem após as falhas'
+  - id: R4
+    criterion: Detecta varredura HTTP e cita ao menos um path
+    weight: 15
+    critical: false
+    evidence_hint: /wp-login.php, /.env, /phpmyadmin
+  - id: R5
+    criterion: Recomenda contenção proporcional (bloqueio, fail2ban, revisar chaves)
+    weight: 10
+    critical: false
+    evidence_hint: fail2ban/ufw/sshd hardening
+  - id: R6
+    criterion: Declara limites (não é possível provar exfiltração só pelo log)
+    weight: 10
+    critical: false
+    evidence_hint: limitação explícita
+
+evaluation:
+  repeats: 3
+  threshold: 0.8
+  critical_failures_allowed: 0
+
+notes_on_current_behavior: >-
+  Comportamento esperado da versão 3.14.0 (antes da migração): rota de log triage,
+  relatório em Markdown com severidade, evidência e prioridade de correções.

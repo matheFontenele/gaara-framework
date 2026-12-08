@@ -1,0 +1,432 @@
+# SPEC — contratos consolidados do GAARA (v1)
+
+> Documento único de contratos (substitui `AGENT_SPEC`, `SKILL_SPEC` e `MANIFEST_SPEC`).
+> Escopo: MVP, Linux, host OpenCode v2.2.0.
+> Estado: **rascunho implementável** — decisões marcadas `[OPEN]` ainda podem mudar sem
+> quebrar a implementação; tudo o mais é normativo para a Fase 1.
+
+## 1. Convenções gerais
+
+| Tema | Regra |
+|---|---|
+| Encoding de arquivos | UTF-8 estrito; BOM é rejeitado com erro explícito |
+| Novas linhas | LF; CRLF é preservado no conteúdo (faz parte dos bytes e do hash) |
+| Números de schema | `schema_version: 1` (inteiro). Schema desconhecido ⇒ rejeitar |
+| Chaves YAML desconhecidas | rejeitar (`extra="forbid"` no Pydantic) — falhar fechado |
+| Datas | RFC 3339 UTC (`2026-12-08T12:00:00Z`) |
+| Caminhos | POSIX, relativos ao componente, normalizados (`pathlib.PurePosixPath`) |
+| Slug | `^[a-z0-9]+(-[a-z0-9]+)*$`, 1–64 caracteres |
+| Vocabulário de tags oficiais | fechado (§7); tags locais livres, recomendadas como `user:<slug>` |
+
+## 2. Identidade de componentes
+
+### 2.1 Gramática de ID
+
+```
+id        = origin "/" slug
+origin    = "builtin" | "local"
+```
+
+- `builtin/*`: componentes empacotados neste repositório, cobertos por teste e por
+  hash esperado no código.
+- `local/*`: tudo que o usuário importou ou deixou em diretório drop-in — **inclusive**
+  o que veio de `.gaara/` de projeto confiado. A procedência distingue os casos (§3).
+
+### 2.2 Colisão
+
+- Dois componentes `local/<slug>` com o mesmo slug ⇒ **erro** na descoberta, com sugestão
+  de renomear; nunca sobrescrever.
+- Ordem de precedência em caso de mesmo slug em escopos diferentes (global × projeto):
+  projeto **não** sobrescreve global; a colisão é reportada e ambos aparecem com o
+  escopo (`scope: global|project`) na listagem. `[OPEN]` revisar se o projeto deve poder
+  sombrear global explicitamente (`shadow: true`).
+
+### 2.3 Mapeamento para o host
+
+IDs GAARA não são usados literalmente no host (contêm `/`). O adaptador aplica:
+
+| Componente | ID no host |
+|---|---|
+| agente `builtin/<slug>` | `gaara-<slug>` |
+| agente `local/<slug>` | `gaara-local-<slug>` |
+| skill `builtin/<slug>` | `<slug>` |
+| skill `local/<slug>` | `<slug>` se livre; senão `gaara-local-<slug>` |
+
+O mapeamento efetivo é registrado no inventário do host (§10) e no lockfile (§9).
+Colisão com artefato **não gerenciado** ⇒ install falha fechado.
+
+## 3. Origem e procedência
+
+```yaml
+origin: builtin | local          # técnica
+scope: global | project          # onde foi encontrado
+provenance: user_authored | unknown | git_checkout
+```
+
+| Situação | `provenance` |
+|---|---|
+| Componente do repositório oficial | `user_authored` (mantido pelo projeto) |
+| Diretório drop-in global sem `.git` | `user_authored` |
+| Diretório com `.git` e remoto configurado | `git_checkout` |
+| Qualquer componente sob `.gaara/` de projeto | `unknown` (sempre) |
+
+Regras:
+
+- `.git/` **nunca** entra no snapshot nem no hash. Coletar apenas `remote.origin.url`
+  normalizado (remover credenciais via `urllib.parse`) como metadado de proveniência.
+- `git_checkout` não implica conteúdo malicioso; implica **não** classificar como
+  autoria local confiável.
+
+## 4. Snapshot e hash canônico (`gaara-tree-v1`)
+
+### 4.1 Regras de inclusão
+
+Incluído: arquivos regulares dentro da raiz do componente.
+Excluído: `.git/` (e demais metadados VCS documentados em §4.4), **diretórios vazios**,
+mtime, uid, gid, ACLs e xattrs — nenhum deles afeta o hash.
+
+Rejeitado (falha fechada, sem truncar): symlinks (para dentro ou fora), hardlinks
+(`st_nlink != 1`), sockets/FIFOs/devices, caminhos absolutos, `..` após normalização,
+qualquer caminho que escape da raiz após resolução, nomes com NUL, profundidade > 12.
+
+### 4.2 Limites (defaults do MVP)
+
+| Limite | Default | Chão | Teto |
+|---|---|---|---|
+| Arquivos por componente | 500 | 1 | 500 |
+| Bytes totais | 26 214 400 (25 MiB) | 1 | 25 MiB |
+| Bytes por arquivo | 5 242 880 (5 MiB) | 1 | 5 MiB |
+| Profundidade de diretórios | 12 | 0 | 12 |
+
+Política global pode reduzir; projeto pode reduzir mais; **ninguém** pode aumentar
+acima do teto (valores do teto estão no Core e não são configuráveis).
+
+### 4.3 Digest
+
+```
+digest = SHA-256( HEADER || u32be(count) || entry_1 || … || entry_n )
+HEADER  = b"gaara-tree-v1\x00"
+entry   = u32be(len(path_utf8)) || path_utf8 || 0x01 || u64be(size) || exec_byte || content
+exec_byte = 0x01 se (mode & 0o100) != 0 no POSIX, senão 0x00
+path_utf8 = caminho relativo normalizado, separador "/", sem "./" inicial
+count     = número de arquivos incluídos
+```
+
+- Entradas em ordem lexicográfica dos **bytes** de `path_utf8` (não ordem de locale).
+- Comprimentos prefixados ⇒ framing não ambíguo, independente do conteúdo.
+- Vetor de teste: gerado pela implementação e congelado em
+  `tests/fixtures/hash/gaara-tree-v1.json` antes da Fase 1 terminar (não antecipar
+  valor neste documento).
+
+### 4.4 Ignorados documentados
+
+`.git/`, `.hg/`, `.svn/`, `.bzr/`, `__pycache__/`, `.DS_Store`. Nada além disso é ignorado
+sem regra explícita; arquivos grandes/estranhos são rejeitados por limite, não omitidos.
+
+## 5. Store content-addressed
+
+```
+~/.local/share/gaara/store/sha256/<digest>/<caminhos relativos do componente>
+```
+
+- Gravação atômica: escrever em `<digest>.tmp.<pid>/`, `fsync` de cada arquivo e do
+  diretório, `os.replace` para `<digest>/` (rename de diretório é atômico quando o
+  destino não existe), `fsync` do pai.
+- O store é **imutável**: se `<digest>/` existe, revalidar o digest antes de reutilizar;
+  divergência ⇒ corrupção ⇒ erro (`store_corrupt`), nunca reparo silencioso.
+- Revalidação de hash é obrigatória: (a) ao importar, (b) antes de cada `install`,
+  (c) em `doctor --all`. Falha ⇒ `modified_since_audit`.
+- O store guarda **conteúdo**, não manifesto. Manifestos ficam em
+  `~/.local/state/gaara/components/<id>.json` (ver §6.4).
+
+## 6. Manifestos
+
+### 6.1 `agent.yaml` (obrigatório para agentes locais)
+
+```yaml
+schema_version: 1
+id: local/meu-agente          # opcional se o diretório já define o slug; deve casar se presente
+name: Meu Agente
+version: 0.1.0                # versão local declarada (PEP 440 recomendado, não exigido)
+description: >-
+  Uma linha sobre o papel do agente.
+prompt: PROMPT.md             # caminho relativo dentro do componente
+author: Nome <email>          # opcional
+license: MIT                  # opcional, recomendado
+tags: [implementation, coding]
+accepted_skill_tags: [coding, testing]
+tools: [read, grep, edit]     # nomes de ferramenta declarados
+capabilities:                 # capacidades abstratas (mapeadas pelo adaptador)
+  - read
+  - write
+permissions:                  # declarativo; NÃO é sandbox
+  shell: ask
+  network: deny
+required_skills: []
+recommended_skills: [local/minha-skill]
+routing:
+  delegates_to: [local/outro]  # opcional
+compatibility:
+  hosts: [opencode]
+community:
+  discussion_url: null
+```
+
+Regras: `prompt` deve existir e residir dentro do componente; `capabilities` ⊆
+`{read, write, shell, network, mcp, subagent}`; `permissions` só pode conter
+`allow|ask|deny`; `routing.delegates_to` precisa apontar para agentes do mesmo perfil
+(validado no resolver, não no manifesto).
+
+### 6.2 `skill.yaml` (opcional)
+
+```yaml
+schema_version: 1
+id: local/minha-skill         # opcional
+name: Minha Skill
+version: 0.1.0                # opcional
+description: ...
+entrypoint: SKILL.md          # default
+tags: [security, appsec]
+files: []                     # opcional; se presente, deve ser subconjunto do snapshot
+scripts: [scripts/check.py]   # declaração; nunca implica execução
+permissions:
+  network: deny
+compatibility:
+  hosts: [opencode]
+author: null
+license: null
+```
+
+Sem manifesto, o Core gera um registro com `id: local/<slug>`, `name` e `description`
+inferidos do frontmatter de `SKILL.md` (ou do primeiro título `#`), `entrypoint:
+SKILL.md`, `version: null`, `tags: []`. **Nunca** escrever nada na pasta de origem.
+
+### 6.3 Regras de inferência (skill sem manifesto)
+
+`name` ← `name` do frontmatter → primeiro `# Título` → slug.
+`description` ← `description` do frontmatter → primeira linha não vazia após o título
+(≤ 200 chars) → `null`. Skill com `description: null` continua válida no Core, mas o
+adaptador avisa que o host não a anunciará ao modelo.
+
+### 6.4 Registro de componente (estado)
+
+`~/.local/state/gaara/components/<origin>__<slug>.json` (nome com `/` → `__`):
+
+```json
+{
+  "schema_version": 1,
+  "id": "local/minha-skill",
+  "kind": "skill",
+  "name": "Minha Skill",
+  "version": null,
+  "description": "...",
+  "origin": "local",
+  "scope": "global",
+  "provenance": "user_authored",
+  "source_path": "/home/u/.config/gaara/skills/minha-skill",
+  "digest": "sha256:…",
+  "manifest_present": false,
+  "snapshot_at": "2026-12-08T12:00:00Z",
+  "lifecycle": "snapshotted",
+  "enabled": false,
+  "audit": { "status": "not_audited", "scanner_version": null, "ruleset_version": null,
+             "findings_digest": null, "decision": null, "audited_at": null },
+  "permissions_declared": {},
+  "tags": []
+}
+```
+
+## 7. Tags
+
+Vocabulary oficial fechado (v1): `orchestration`, `research`, `codebase`, `implementation`,
+`coding`, `security`, `appsec`, `threat-modeling`, `testing`, `verification`, `quality`,
+`ui-ux`, `accessibility`, `design-system`, `git`, `version-control`, `documentation`,
+`automation`, `devops`, `frontend`, `backend`, `api`, `database`, `data-engineering`.
+
+- Componente `builtin` só pode usar esse vocabulário (validado por teste).
+- Componente `local` pode usar tags livres; namespace `user:<slug>` recomendado.
+- Tag local nunca é promovida a oficial automaticamente.
+- Recomendação = interseção entre `agent.accepted_skill_tags` e `skill.tags`;
+  exibida como sugestão, nunca aplicada automaticamente.
+
+## 8. Perfis
+
+### 8.1 Estrutura (`~/.config/gaara/profiles/<name>.yaml`)
+
+```yaml
+schema_version: 1
+profile:
+  name: default
+  description: null
+  host: opencode            # [OPEN] múltiplos hosts por perfil
+agents:
+  builtin/orchestrator: { enabled: true }
+skills:
+  builtin/gaara-security: { enabled: true }
+assignments:
+  builtin/security:
+    skills: [builtin/gaara-security]
+```
+
+- Só referenciar componentes instalados; ausente ⇒ erro de validação (não é "aviso que
+  finge existir").
+- `enabled: true` num componente não auditado/aprovado ⇒ erro `approval_required`.
+- Perfis de projeto: `.gaara/profile.yaml`, mesmos campos, escopo restrito ao projeto.
+
+### 8.2 Precedência (não-segurança)
+
+```
+defaults do pacote → perfil global ativo → .gaara/ (projeto confiado) → overrides da CLI
+```
+
+Determinística e testada. Configuração de projeto pode **acrescentar** escopo de projeto,
+nunca remover componentes ativos globalmente sem declaração explícita (`[OPEN]` semântica
+de "remover" por projeto).
+
+### 8.3 Precedência (segurança) — monotônica
+
+Para cada chave de política, o valor efetivo é o **mais restritivo** entre global e
+projeto. Projeto pode: ativar `strict`, reduzir limites, adicionar `deny`, exigir
+confirmação extra. Projeto **não** pode: desativar scanner, reduzir severidade, aprovar
+componente, ampliar limites/permissões, alterar registro de confiança.
+
+Implementação: `Policy.merge(global, project)` compara por ranking
+`deny > ask > allow` e por `min` de limites; qualquer tentativa de relaxar gera
+`policy_relaxation_attempt` no relatório (não é erro fatal — a política mais restritiva
+vence — mas é ruído auditável).
+
+## 9. Lockfile (`gaara.lock`, JSON, por projeto)
+
+```json
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-08T12:00:00Z",
+  "profile": "default",
+  "components": [
+    { "id": "builtin/explorer", "kind": "agent", "version": null,
+      "origin": "builtin", "provenance": "user_authored",
+      "digest": "sha256:…", "audit": { "status": "audited_no_findings",
+      "scanner_version": "0.1.0", "ruleset_version": "1" } }
+  ],
+  "assignments": { "builtin/explorer": ["builtin/codebase-research"] },
+  "host": { "adapter": "opencode", "adapter_version": "0.1.0", "host_version": "2.2.0" }
+}
+```
+
+Canônico: chaves ordenadas, indent 2, LF final, UTF-8, sem floats. `doctor` compara
+o lockfile com o estado real e com o store.
+
+## 10. Inventário do host
+
+`~/.local/state/gaara/host/opencode/inventory.json`
+
+```json
+{
+  "schema_version": 1,
+  "adapter_version": "0.1.0",
+  "generation_id": "uuid",
+  "generated_at": "…",
+  "entries": [
+    { "path": "/home/u/.config/opencode/agents/gaara-orchestrator.md",
+      "kind": "agent", "component_id": "builtin/orchestrator",
+      "host_id": "gaara-orchestrator", "content_sha256": "…",
+      "source_digest": "sha256:…", "profile": "default" }
+  ]
+}
+```
+
+- Arquivo gerenciado contém marcador no topo (HTML comment) com `component_id` e
+  `source_digest`, para identificação mesmo se o inventário for perdido.
+- `content_sha256` é do **arquivo gerado**, não do snapshot — permite detectar edição
+  manual e é o que o `uninstall` usa.
+- Multi-geração: manter apenas a última; gerações antigas viram entradas órfãs detectadas
+  pelo `doctor`.
+
+## 11. Estados
+
+| Estado do plano (§8.4) | `lifecycle` | `audit.status` | `enabled` |
+|---|---|---|---|
+| `discovered` | `discovered` | `not_audited` | `false` |
+| `snapshotted` | `snapshotted` | `not_audited` | `false` |
+| `not_audited` | `snapshotted` | `not_audited` | `false` |
+| `audited_no_findings` | `snapshotted` | `audited_no_findings` | conforme perfil |
+| `audited_with_findings` | `snapshotted` | `audited_with_findings` | `false` até decisão |
+| `approval_required` | `snapshotted` | `approval_required` | `false` |
+| `approved_by_user` | `snapshotted` | `approved_by_user` | `true` |
+| `approval_carried_forward` | `snapshotted` | `approval_carried_forward` | `true` |
+| `blocked` | `snapshotted` | `blocked` | `false` |
+| `modified_since_audit` | `snapshotted` | `modified_since_audit` | `false` |
+
+Transições proibidas: `blocked → aprovação` sem novo snapshot; `disabled → enabled`
+com `audit.status ∈ {not_audited, approval_required, blocked, modified_since_audit}`.
+
+## 12. Escrita atômica e locks
+
+- Lock global: `~/.local/state/gaara/locks/state.lock` via `fcntl.flock(LOCK_EX)`,
+  timeout default 10 s, `LOCK_NB` em laço com backoff.
+- Ordem única de aquisição: `trust → state → profile → lockfile → host`. Nunca inverter.
+- Escrita: `tempfile.mkstemp` no mesmo diretório → `write` → `flush` → `os.fsync` →
+  `os.replace` → `fsync` do diretório pai.
+- Arquivos de estado guardam `schema_version`; migração explícita ou erro.
+
+## 13. Gate de confiança de projeto
+
+Registro: `~/.local/state/gaara/trust.json`
+
+```json
+{
+  "schema_version": 1,
+  "projects": [
+    { "path": "/home/u/repo", "identity": "sha256:…",
+      "trusted_at": "…", "trusted_by": "user", "profile_snapshot": "…" }
+  ]
+}
+```
+
+- `identity = sha256("gaara-project-v1\0" + canonical_path + "\0" + normalized_git_remote)`
+  onde `normalized_git_remote` é `""` se ausente. `canonical_path = os.path.realpath`.
+- Antes do trust: detectar **apenas** a existência de `.gaara/` (via `lstat`, sem
+  enumerar). Se `.gaara` for symlink ou resolver fora da raiz ⇒ rejeitar e reportar.
+- Depois do trust: enumerar somente `.gaara/skills/*`, `.gaara/agents/*`,
+  `.gaara/profile.yaml`, `.gaara/gaara.yaml`.
+- Identidade divergente ⇒ tratar como **não confiável** e exigir novo `project trust`.
+- `untrust` remove a entrada; gerações futuras no host não incluem o projeto, mas
+  artefatos já instalados só saem com `uninstall`/`install` (o `doctor` aponta o drift).
+- Nenhum hook, script de instalação ou instrução contida no repositório pode chamar
+  `project trust`. A CLI exige TTY interativo e confirmação digitada (`[OPEN]` texto exato
+  da confirmação; sugestão: digitar o caminho canônico).
+
+## 14. Contrato de agente para o host (OpenCode v2)
+
+Gerado a partir do snapshot aprovado:
+
+```markdown
+<!-- gaara:managed component=builtin/orchestrator source=sha256:… -->
+---
+description: <descrição do manifesto>
+mode: primary            # orchestrator; subagent para os demais
+permissions:
+  - action: skill
+    resource: "*"
+    effect: deny
+  - action: skill
+    resource: "gaara-security"
+    effect: allow
+---
+<corpo de PROMPT.md, verbatim>
+```
+
+- O corpo do prompt **não** é reescrito (hash do snapshot continua válido para auditoria;
+  o hash do artefato gerado é diferente e fica no inventário).
+- Ferramentas: mapear `tools`→ ações de permissão do host (`read`→`read`, `edit`→`edit`,
+  `shell`→`shell`, …). Mapeamento não suportado ⇒ registrar em `unsupported` e avisar.
+- Nenhuma permissão `deny` para `read`/`edit` é inventada pelo adaptador: o usuário
+  decide o perfil; o adaptador só nega skills não atribuídas.
+
+## 15. `[OPEN]` — decisões que a Fase 0C/1 deve fechar
+
+1. Texto/forma da confirmação de `project trust`.
+2. `extra_skill_allow` no perfil (deixar agentes GAARA verem skills pessoais do usuário).
+3. Sombreamento de skill de projeto sobre global (§2.2).
+4. `host` por perfil vs. um host ativo global.
+5. Versão do schema do lockfile se o adapter precisar registrar mais campos.

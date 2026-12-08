@@ -1,0 +1,154 @@
+# ARCHITECTURE — GAARA Framework
+
+> Complementa `docs/SPEC.md` (contratos) e `docs/SECURITY_MODEL.md` (ameaças).
+> Este documento responde "quem faz o quê e em que ordem", não "qual é o formato".
+
+## 1. Forma geral
+
+```
+        ┌──────────────────────────── CLI (Typer + Rich) ───────────────────────────┐
+        │  init · list · doctor · project · agent · skill · audit · profile · install │
+        └───────────────────────────────────┬───────────────────────────────────────┘
+                                            │  comandos → serviços (sem lógica na CLI)
+        ┌───────────────────────────────────▼───────────────────────────────────────┐
+        │                               CORE (puro)                                 │
+        │                                                                           │
+        │  discovery ─► manifest ─► store ─► security ─► resolver ─► profiles        │
+        │      │            │         │          │           │           │           │
+        │      └────────────┴─────────┴──────────┴───────────┴───────────┘           │
+        │                              models (Pydantic) + lockfile + policy          │
+        └───────────────────────────────────┬───────────────────────────────────────┘
+                                            │  AdapterAPI (abstrata)
+        ┌───────────────────────────────────▼───────────────────────────────────────┐
+        │                    adapters/opencode  (único adapter no MVP)               │
+        │  plan() → dry-run · apply(plan) · uninstall() · inspect() → drift          │
+        └───────────────────────────────────────────────────────────────────────────┘
+```
+
+Regra de ouro: **o Core não conhece OpenCode.** Nenhum import de `adapters` fora de
+`gaara/adapters/` e do wiring da CLI. Nenhuma string `opencode` fora do adapter e de
+`context_report`/`doctor` (que recebem dados do adapter, não hardcode).
+
+## 2. Módulos
+
+| Módulo | Responsabilidade | Não faz |
+|---|---|---|
+| `models` | Pydantic v2 de manifesto, perfil, estado, achado, relatório, lockfile, trust. `extra="forbid"`, validadores de slug/caminho | I/O |
+| `discovery` | varre raízes drop-in; detecta `.gaara/` sem enumerar; aplica gate de trust; resolve colisões | copiar conteúdo |
+| `manifest` | parse/validação de `agent.yaml`/`skill.yaml`; inferência de metadados para skill sem manifesto | decidir ativação |
+| `store` | snapshot determinístico, limites, rejeições, hash `gaara-tree-v1`, gravação atômica e imutável, revalidação | auditar |
+| `security` | scanner estático, regras, severidade, redação, comparação de achados, decisão/carried-forward | executar scripts |
+| `resolver` | estado efetivo do perfil: merge global→projeto, precedência, monotonicidade, dependências, sugestões por tag | aplicar no host |
+| `profiles` | CRUD de perfis globais/projeto, validação de referências | instalar |
+| `lockfile` | serialização canônica, diff com estado | decidir |
+| `context_report` | estimativa de contexto por agente/perfil (tokenizer do host ou proxy) | medir de verdade quando não há tokenizer |
+| `adapters/base.py` | `AdapterAPI` (ABC) + dataclasses `InstallPlan`, `PlannedOp`, `InventoryEntry`, `Drift` | implementar host |
+| `adapters/opencode` | tradução de perfil → arquivos, planejamento idempotente, apply/uninstall, drift, matriz de capacidades | ler origem viva |
+| `cli` | parsing de argumentos, formatação Rich, confirmações, exit codes | lógica de decisão |
+
+## 3. Fluxos
+
+### 3.1 `skill enable <id>` para item `discovered` (fluxo único)
+
+```
+1 discovery.list() ................. id, source_path, provenance
+2 store.snapshot(source) ........... valida caminhos/limites → digest → store imutável
+3 security.scan(digest) ............ achados estáticos (nunca executa)
+4 segurança: critical? ............. blocked → imprime, exit 1, fim
+5 apresenta resumo + confirmação .. TTY obrigatório em modo interativo
+6 profiles.enable(id) .............. só se hash == auditado
+7 state.persist(component) ......... lock + escrita atômica
+```
+
+Falha em qualquer passo ⇒ nenhum estado parcial. O snapshot pode existir sem ativação
+(é conteúdo, não decisão).
+
+### 3.2 `install --host opencode`
+
+```
+resolver.effective(profile, project)
+  → filtra enabled + approved (senão erro, nunca "instala assim mesmo")
+  → adapter.plan(effective)            # puro: nenhuma escrita
+      ↳ para cada componente: store.revalidate(digest)
+      ↳ calcula host_id, destino, conteúdo gerado, content_sha256
+      ↳ compara com inventário + fs → Create/Update/Remove/Noop/Conflict
+  → dry-run? imprime plano e sai
+  → adapter.apply(plan)                # backup + escrita atômica + inventário
+  → lockfile.write()                   # após apply, com a geração que ficou no host
+```
+
+`apply` é idempotente: rodar duas vezes produz `Noop` em tudo.
+
+### 3.3 `uninstall`
+
+```
+adapter.inspect() → entries
+para cada entry: recalcular sha256 do arquivo
+  == inventário → Remove
+  != inventário → Preserve (drift), relatório pede decisão
+nunca remover diretórios compartilhados (~/.config/opencode/skills, agents/)
+```
+
+## 4. Fronteiras de escrita
+
+| Caminho | Quem escreve | Como |
+|---|---|---|
+| `~/.config/gaara/**` | `profiles`, `config` | atômico + lock de perfil |
+| `~/.local/share/gaara/store/**` | `store` | atômico, imutável |
+| `~/.local/state/gaara/**` | `discovery`(estado), `security`(auditoria), `trust`, `inventory` | atômico + lock de estado |
+| `<projeto>/gaara.lock` | `lockfile` | atômico + lock de projeto |
+| `~/.config/opencode/**`, `<projeto>/.opencode/**` | **somente** `adapters/opencode` | backup + atômico + inventário |
+
+Nenhum outro módulo escreve no host. Se precisar, a operação pertence ao adapter.
+
+## 5. Direção de dependências
+
+```
+models  ◄── todos
+store   ◄── security, resolver, cli
+security◄── resolver, cli
+resolver◄── cli, adapters
+adapters◄── cli
+```
+
+- `models` não importa nada do projeto.
+- `security` não importa `adapters` nem `cli`.
+- `adapters/opencode` pode importar `store` (revalidar) e `models`; não pode importar
+  `discovery` (não deve ver caminhos de origem).
+- Ciclos são proibidos; teste de import (`tests/unit/test_import_graph.py`) na Fase 1.
+
+## 6. Taxonomia de erros e exit codes
+
+| Código | Classe | Uso |
+|---|---|---|
+| 0 | sucesso | — |
+| 1 | erro de uso | argumentos inválidos, TTY ausente |
+| 2 | validação | manifesto/perfil inválido, schema desconhecido |
+| 3 | segurança | `blocked`, `approval_required` não resolvido |
+| 4 | integridade | `modified_since_audit`, `store_corrupt` |
+| 5 | conflito | colisão de ID, artefato não gerenciado no destino, drift |
+| 6 | lock | timeout de lock |
+
+`doctor` retorna 0 mesmo com problemas (é diagnóstico), mas o relatório lista severidades;
+`doctor --strict` retorna 3 se houver problema de segurança.
+
+## 7. Extensibilidade (sem over-engineering)
+
+- **Novo host**: implementar `AdapterAPI` + matriz de capacidades. Nada mais.
+- **Novo componente oficial**: adicionar pasta em `packages/`, manifesto, digest esperado.
+- **Nova regra de scanner**: entrada declarativa (id, padrão, severidade, escopo);
+  nenhuma regra hardcoded no meio do fluxo.
+- **Novo tokenizer**: `context_report` escolhe por host; fallback `len/4` rotulado como
+  aproximação.
+
+O que **não** será construído: banco, servidor, daemon, scheduler, plugin system,
+runtime de agentes. Se um requisito exigir isso, primeiro provar com arquivo.
+
+## 8. Determinismo
+
+- Toda listagem ordenada por `id` (bytes).
+- Toda serialização canônica (SPEC §9).
+- Nenhuma dependência de mtime, locale, `os.listdir` order, variável de ambiente não
+  declarada.
+- Teste de reprodutibilidade: mesma entrada ⇒ byte-idêntico, exceto `generated_at`
+  (injetável para teste).

@@ -1,0 +1,55 @@
+# GAARA Framework
+
+GAARA is a local-first agent and skill manager for organizing reusable
+agent configurations and skills on a developer's machine.
+
+The project is intended to help developers discover, resolve, and manage
+agent and skill packages in a consistent way, while keeping project data
+local by default.
+
+## MVP scope
+
+- **Platform:** Linux-only MVP.
+- **Initial host:** OpenCode first.
+- **Status:** Phase 0 — initial project scaffolding.
+- **Availability:** Not yet ready for end-user use.
+
+The initial work establishes the project structure and development
+conventions. Features and interfaces will be specified before they are
+implemented.
+
+## Project documentation
+
+| Document | Contents |
+|---|---|
+| [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md) | product, scope, acceptance criteria |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | modules, flows, write boundaries |
+| [`docs/SPEC.md`](docs/SPEC.md) | contracts: IDs, manifests, profiles, hash, store, lockfile |
+| [`docs/SECURITY_MODEL.md`](docs/SECURITY_MODEL.md) | threat model, scanner rules, project trust, limitations |
+| [`docs/OPENCODE_SPIKE.md`](docs/OPENCODE_SPIKE.md) | host evidence (OpenCode v2.2.0) and integration decisions |
+| [`docs/GAARA_MIGRATION.md`](docs/GAARA_MIGRATION.md) | inventory of the existing security skill and migration plan |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | phases, status, risks |
+
+Phase 0 (spike + contracts) is complete except runtime validation, which is the
+next gate (0C vertical slice).
+
+## Development
+
+Python 3.12 or newer is required. Install the project and development
+dependencies with:
+
+```bash
+pip install -e ".[dev]"
+```
+
+Run the configured checks with:
+
+```bash
+ruff check .
+ruff format --check .
+pytest
+```
+
+## License
+
+License decision pending. See the project specification in `docs/`.
