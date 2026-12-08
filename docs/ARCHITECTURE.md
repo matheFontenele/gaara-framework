@@ -39,10 +39,11 @@ Regra de ouro: **o Core não conhece OpenCode.** Nenhum import de `adapters` for
 | `hashing` | `gaara-tree-v1` (framing binário, ordem por bytes, bit executável) | validar limites |
 | `store` | snapshot determinístico, limites, rejeições, revalidação, imutabilidade | auditar |
 | `registry` | descoberta em `<config>/skills`, registro por componente, lock de estado | copiar conteúdo |
-| `discovery` | *(Fase 1)* varredura de raízes, gate de trust, colisões | copiar conteúdo |
+| `discovery` | varredura de raízes globais + gate de `.gaara/`, proveniência, colisão de IDs | copiar conteúdo |
 | `manifest` | parse/validação de `agent.yaml`/`skill.yaml`; inferência de metadados para skill sem manifesto | decidir ativação |
-| `store` | snapshot determinístico, limites, rejeições, hash `gaara-tree-v1`, gravação atômica e imutável, revalidação | auditar |
 | `security` | scanner estático, regras, severidade, redação, comparação de achados, decisão/carried-forward | executar scripts |
+| `trust` | identidade de projeto (path + remote), `trust.json` fora do repositório, `trust/untrust/status` | aprovar componentes |
+| `timeutil` | timestamps RFC 3339 UTC (`Z`) para estado | decidir política |
 | `resolver` | estado efetivo do perfil: merge global→projeto, precedência, monotonicidade, dependências, sugestões por tag | aplicar no host |
 | `profiles` | CRUD de perfis globais/projeto, validação de referências | instalar |
 | `lockfile` | serialização canônica, diff com estado | decidir |

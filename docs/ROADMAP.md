@@ -49,13 +49,26 @@ Critério de saída: fluxo reproduzível documentado e limitações confirmadas 
 A implementação está em `src/gaara/{store,security,registry,adapters/opencode,cli}` com
 40 testes verdes; o que falta é apenas a prova com um modelo real.
 
-## Fase 1 — Core: modelos, descoberta, store, trust ⬜
+## Fase 1 — Core: modelos, descoberta, store, trust ✅ (subset implementado)
 
 Ordem interna sugerida: `models` → `store` (hash + limites + rejeições) → `discovery`
 → `manifest` → trust.
 
 Saída: descobrir, snapshotar, listar e validar sem host; hash determinístico com vetor
 congelado; testes de symlink/traversal/limites/exec-bit.
+
+Implementado nesta rodada (subset sem perfis/adapters, que ficam na Fase 2/5):
+
+- `models`: Pydantic v2 de `agent.yaml`/`skill.yaml` (`extra="forbid"`, enums,
+  validação de IDs/tags/permissões, caminhos relativos sem escape).
+- `manifest`: `load_agent`/`load_skill`, inferência de drop-in, `ManifestError` com
+  códigos estáveis (`agent_manifest_required`, `missing_prompt`, `id_mismatch`, …).
+- `trust`: identidade `sha256("gaara-project-v1"‖path‖git_remote)`, `trust.json` fora do
+  repositório, `trust/untrust/status`, re-trust quando a identidade muda.
+- `discovery`: raízes globais sempre legíveis; `.gaara/` só enumerado após trust;
+  `.gaara` symlink rejeitado; colisão de IDs reportada, nunca resolvida em silêncio.
+- CLI `agent add|list|enable` e `project trust|status|untrust`, além do slice 0C.
+- 64 testes verdes (manifestos, gate de trust, fluxo de agente, colisão, exit codes).
 
 ## Fase 2 — Perfis, associações, resolver ⬜
 

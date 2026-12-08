@@ -21,6 +21,11 @@ Versioning has not started; entries stay under `Unreleased` until the first rele
   opencode [--dry-run]` and `gaara doctor`, backed by the content-addressed store,
   `gaara-tree-v1` hashing with a frozen vector, a minimal static scanner and a managed
   host inventory. 40 tests green.
+- Phase 1 (subset): strict Pydantic manifests for `agent.yaml`/`skill.yaml`,
+  `load_agent`/`load_skill` with stable error codes, project trust
+  (`gaara project trust|status|untrust`) gating `.gaara/` discovery, provenance
+  detection, ID-collision reporting, and `gaara agent add|list|enable`. 64 tests green.
+  Profiles/resolver and agent materialization remain for Phase 2/5.
 
 ### Security
 

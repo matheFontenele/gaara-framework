@@ -1,19 +1,22 @@
-"""GAARA CLI — 0C vertical slice.
+"""GAARA CLI — Phase 0C/1 surface.
 
-Commands: ``skill list``, ``skill enable``, ``install --host opencode`` and ``doctor``.
+Commands: ``skill``, ``agent``, ``project``, ``install`` and ``doctor``.
 Exit codes follow docs/ARCHITECTURE.md §6.
 """
 
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
-from gaara import registry, security
+from gaara import discovery, manifest, registry, security, trust
 from gaara.adapters import opencode
+from gaara.manifest import ManifestError
+from gaara.models import Kind
 from gaara.paths import Paths, opencode_config_dir
 from gaara.registry import Component
 from gaara.store import SnapshotError, revalidate, snapshot
@@ -23,7 +26,13 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 skill_app = typer.Typer(help="Discover, snapshot, audit and enable skills.", no_args_is_help=True)
+agent_app = typer.Typer(help="Discover, import and enable local agents.", no_args_is_help=True)
+project_app = typer.Typer(
+    help="Explicit project trust for .gaara/ directories.", no_args_is_help=True
+)
 app.add_typer(skill_app, name="skill")
+app.add_typer(agent_app, name="agent")
+app.add_typer(project_app, name="project")
 
 console = Console()
 
@@ -40,10 +49,30 @@ def _paths() -> Paths:
     return paths
 
 
+def _project_root(value: str | None) -> Path | None:
+    if value is None:
+        return None
+    return Path(value).expanduser().resolve()
+
+
 def _short(digest: str | None) -> str:
     if not digest:
         return "-"
     return digest.removeprefix("sha256:")[:12]
+
+
+_AUDIT_LABELS = {
+    "not_audited": "-",
+    "audited_no_findings": "clean",
+    "audited_with_findings": "findings",
+    "approved_by_user": "approved",
+    "blocked": "blocked",
+    "modified_since_audit": "stale",
+}
+
+
+def _audit_label(status: str) -> str:
+    return _AUDIT_LABELS.get(status, status)
 
 
 def _print_findings(findings: list[security.Finding]) -> None:
@@ -73,30 +102,21 @@ def _print_findings(findings: list[security.Finding]) -> None:
         console.print(f"[dim]… {len(ordered) - 20} more findings[/dim]")
 
 
-@skill_app.command("list")
-def skill_list() -> None:
-    """List discovered and registered skills."""
-    paths = _paths()
-    discovered = {component.id: component for component in registry.discover_skills(paths)}
-    recorded = {component.id: component for component in registry.list_components(paths)}
-    merged = {**discovered, **recorded}
-    if not merged:
-        console.print(f"[dim]no skills found in {paths.skills_dir}[/dim]")
-        return
+def _print_issues(issues: list[discovery.Issue]) -> None:
+    for issue in issues:
+        console.print(f"[yellow]{issue.code}[/yellow] {issue.path}: {issue.message}")
 
-    table = Table(title="Skills")
-    for column in ("id", "state", "audit", "enabled", "digest"):
-        table.add_column(column)
-    for key in sorted(merged):
-        component = merged[key]
-        table.add_row(
-            component.id,
-            "snapshotted" if component.digest else component.lifecycle,
-            component.audit_status,
-            "yes" if component.enabled else "no",
-            _short(component.digest),
-        )
-    console.print(table)
+
+def _merged(
+    paths: Paths, project_root: Path | None
+) -> tuple[list[Component], list[discovery.Issue]]:
+    result = discovery.discover(paths, project_root)
+    merged: dict[str, Component] = {
+        candidate.id: registry.from_candidate(candidate) for candidate in result.candidates
+    }
+    for record in registry.list_components(paths):
+        merged[record.id] = record
+    return [merged[key] for key in sorted(merged)], result.issues
 
 
 def _snapshot_and_audit(paths: Paths, component: Component, *, strict: bool = False) -> str:
@@ -134,26 +154,25 @@ def _snapshot_and_audit(paths: Paths, component: Component, *, strict: bool = Fa
     return status
 
 
-@skill_app.command("enable")
-def skill_enable(
-    component_id: str = typer.Argument(..., help="Component id, e.g. local/minha-skill"),
-    yes: bool = typer.Option(False, "--yes", "-y", help="Skip the confirmation prompt."),
-    strict: bool = typer.Option(
-        False, "--strict", help="Apply strict thresholds for this decision."
-    ),
+def _enable(
+    paths: Paths,
+    component_id: str,
+    *,
+    yes: bool,
+    strict: bool,
+    project_root: Path | None,
+    noun: str,
 ) -> None:
-    """Snapshot, audit and enable one discovered skill (single flow)."""
-    paths = _paths()
-    component = registry.resolve(paths, component_id)
+    component = registry.resolve(paths, component_id, project_root)
     if component is None:
-        known = ", ".join(item.id for item in registry.discover_skills(paths)) or "none"
-        console.print(f"[red]unknown component:[/red] {component_id} (discovered: {known})")
+        known = ", ".join(item.id for item in _merged(paths, project_root)[0]) or "none"
+        console.print(f"[red]unknown {noun}:[/red] {component_id} (known: {known})")
         raise typer.Exit(EXIT_USAGE)
 
     if component.digest and component.audit_status in {"blocked", "modified_since_audit"}:
         console.print(
             f"[red]{component.id}[/red] is {component.audit_status}; "
-            "run `gaara skill refresh` first."
+            f"run `gaara {noun} refresh` first."
         )
         raise typer.Exit(EXIT_SECURITY)
 
@@ -179,18 +198,112 @@ def skill_enable(
     console.print(f"[green]enabled[/green] {component.id}")
 
 
+def _import_component(paths: Paths, raw_path: str, kind: Kind) -> None:
+    directory = Path(raw_path).expanduser()
+    if directory.is_symlink():
+        console.print(f"[red]symlinked directories are rejected:[/red] {directory}")
+        raise typer.Exit(EXIT_VALIDATION)
+    directory = directory.resolve()
+    if not directory.is_dir():
+        console.print(f"[red]not a directory:[/red] {directory}")
+        raise typer.Exit(EXIT_VALIDATION)
+
+    loader = manifest.load_skill if kind is Kind.skill else manifest.load_agent
+    try:
+        meta = loader(directory)
+    except ManifestError as error:
+        console.print(f"[red]{error.code}[/red]: {error}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+
+    provenance = discovery.detect_provenance(directory)
+    component = Component(
+        id=f"local/{meta.slug}",
+        kind=kind.value,
+        name=meta.name,
+        description=meta.description,
+        origin="local",
+        scope="global",
+        provenance=provenance.value,
+        source_path=str(directory),
+    )
+    existing = registry.load(paths, component.id)
+    if existing is not None and existing.source_path != component.source_path:
+        console.print(
+            f"[red]conflict[/red]: {component.id} already registered from {existing.source_path}"
+        )
+        raise typer.Exit(EXIT_CONFLICT)
+
+    _snapshot_and_audit(paths, component)
+    console.print(
+        f"[green]added[/green] {component.id} (disabled; run `gaara {kind.value} enable`)"
+    )
+
+
+def _list(paths: Paths, project_root: Path | None, kind: Kind, title: str) -> None:
+    components, issues = _merged(paths, project_root)
+    selected = [component for component in components if component.kind == kind.value]
+    if not selected:
+        console.print(f"[dim]no {title.lower()} found in {paths.config}[/dim]")
+        _print_issues(issues)
+        return
+
+    table = Table(title=title)
+    table.add_column("id", no_wrap=True)
+    table.add_column("scope", no_wrap=True)
+    table.add_column("state", no_wrap=True)
+    table.add_column("audit", overflow="fold")
+    table.add_column("enabled", no_wrap=True)
+    table.add_column("digest", no_wrap=True)
+    for component in selected:
+        table.add_row(
+            component.id,
+            component.scope,
+            "snapshotted" if component.digest else component.lifecycle,
+            _audit_label(component.audit_status),
+            "yes" if component.enabled else "no",
+            _short(component.digest),
+        )
+    console.print(table)
+    _print_issues(issues)
+
+
+@skill_app.command("list")
+def skill_list(
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """List discovered and registered skills."""
+    _list(_paths(), _project_root(project), Kind.skill, "Skills")
+
+
+@skill_app.command("enable")
+def skill_enable(
+    component_id: str = typer.Argument(..., help="Component id, e.g. local/minha-skill"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip the confirmation prompt."),
+    strict: bool = typer.Option(False, "--strict", help="Apply strict thresholds."),
+    project: str | None = typer.Option(None, help="Project root for .gaara/ skills."),
+) -> None:
+    """Snapshot, audit and enable one skill (single flow)."""
+    _enable(
+        _paths(),
+        component_id,
+        yes=yes,
+        strict=strict,
+        project_root=_project_root(project),
+        noun="skill",
+    )
+
+
 @skill_app.command("refresh")
 def skill_refresh(
     component_id: str = typer.Argument(..., help="Component id, e.g. local/minha-skill"),
-    strict: bool = typer.Option(
-        False, "--strict", help="Apply strict thresholds for this decision."
-    ),
+    strict: bool = typer.Option(False, "--strict", help="Apply strict thresholds."),
+    project: str | None = typer.Option(None, help="Project root for .gaara/ skills."),
 ) -> None:
     """Re-snapshot a skill from its source and audit the new content."""
     paths = _paths()
-    component = registry.resolve(paths, component_id)
+    component = registry.resolve(paths, component_id, _project_root(project))
     if component is None:
-        console.print(f"[red]unknown component:[/red] {component_id}")
+        console.print(f"[red]unknown skill:[/red] {component_id}")
         raise typer.Exit(EXIT_USAGE)
 
     before = component.digest
@@ -206,6 +319,106 @@ def skill_refresh(
         console.print("[green]snapshot unchanged[/green]")
 
 
+@skill_app.command("add")
+def skill_add(path: str = typer.Argument(..., help="Path to a skill directory.")) -> None:
+    """Import (snapshot + audit) a skill from an explicit path. Does not enable it."""
+    _import_component(_paths(), path, Kind.skill)
+
+
+@agent_app.command("list")
+def agent_list(
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """List discovered and registered agents."""
+    _list(_paths(), _project_root(project), Kind.agent, "Agents")
+
+
+@agent_app.command("add")
+def agent_add(
+    path: str = typer.Argument(..., help="Path to an agent directory with agent.yaml."),
+) -> None:
+    """Import a local agent (agent.yaml + prompt) from an explicit path."""
+    _import_component(_paths(), path, Kind.agent)
+
+
+@agent_app.command("enable")
+def agent_enable(
+    component_id: str = typer.Argument(..., help="Component id, e.g. local/meu-agente"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip the confirmation prompt."),
+    strict: bool = typer.Option(False, "--strict", help="Apply strict thresholds."),
+    project: str | None = typer.Option(None, help="Project root for .gaara/ agents."),
+) -> None:
+    """Audit and enable one agent."""
+    _enable(
+        _paths(),
+        component_id,
+        yes=yes,
+        strict=strict,
+        project_root=_project_root(project),
+        noun="agent",
+    )
+
+
+@project_app.command("trust")
+def project_trust(
+    path: str = typer.Argument(".", help="Project root to trust."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip the confirmation prompt."),
+) -> None:
+    """Allow reading .gaara/ of a project. Never approves components."""
+    paths = _paths()
+    target = Path(path).expanduser().resolve()
+    if not target.is_dir():
+        console.print(f"[red]not a directory:[/red] {target}")
+        raise typer.Exit(EXIT_USAGE)
+
+    current = trust.status(paths, target)
+    if current["trusted"]:
+        console.print(f"[green]already trusted[/green] {target}")
+        return
+
+    console.print(
+        f"project: {target}\n"
+        f"identity: {current['identity']}\n"
+        "Trust allows reading .gaara/ and discovering candidates. It does not approve\n"
+        "components, skip scanning/strict mode, or authorize scripts."
+    )
+    if not yes:
+        if not sys.stdin.isatty():
+            console.print("[red]confirmation required[/red]: use --yes in non-interactive mode")
+            raise typer.Exit(EXIT_USAGE)
+        if not typer.confirm("Trust this project?", default=False):
+            console.print("aborted; nothing trusted")
+            raise typer.Exit(0)
+
+    entry = trust.trust(paths, target)
+    console.print(f"[green]trusted[/green] {entry.path}")
+
+
+@project_app.command("untrust")
+def project_untrust(path: str = typer.Argument(".", help="Project root to untrust.")) -> None:
+    """Revoke trust; .gaara/ stops being read."""
+    paths = _paths()
+    if trust.untrust(paths, path):
+        console.print(f"[green]untrusted[/green] {Path(path).expanduser().resolve()}")
+    else:
+        console.print(f"[dim]not trusted[/dim] {Path(path).expanduser().resolve()}")
+
+
+@project_app.command("status")
+def project_status(path: str = typer.Argument(".", help="Project root to inspect.")) -> None:
+    """Show trust state and identity for a project."""
+    state = trust.status(_paths(), path)
+    console.print(f"path: {state['path']}")
+    console.print(f"identity: {state['identity']}")
+    console.print(f"has .gaara/: {'yes' if state['has_project_dir'] else 'no'}")
+    if state["trusted"]:
+        console.print("[green]trusted[/green]")
+    elif state["requires_re_trust"]:
+        console.print("[yellow]identity changed[/yellow]: run `gaara project trust` again")
+    else:
+        console.print("not trusted")
+
+
 @app.command("install")
 def install(
     host: str = typer.Option("opencode", help="Target host (only 'opencode' in the MVP)."),
@@ -217,12 +430,21 @@ def install(
         raise typer.Exit(EXIT_USAGE)
 
     paths = _paths()
-    enabled = [component for component in registry.list_components(paths) if component.enabled]
-    if not enabled:
-        console.print("[dim]nothing enabled; run `gaara skill enable <id>` first[/dim]")
+    components = registry.list_components(paths)
+    enabled = [component for component in components if component.enabled]
+    skills = [component for component in enabled if component.kind == Kind.skill.value]
+    agents = [component for component in enabled if component.kind == Kind.agent.value]
+
+    if agents:
+        console.print(
+            f"[yellow]{len(agents)} agent(s) enabled but agent materialization "
+            "lands in Phase 5[/yellow]"
+        )
+    if not skills:
+        console.print("[dim]nothing to install; run `gaara skill enable <id>` first[/dim]")
         return
 
-    for component in enabled:
+    for component in skills:
         try:
             plan = opencode.install_skill(paths, component, dry_run=dry_run)
         except opencode.AdapterError as error:
@@ -234,7 +456,7 @@ def install(
 
 @app.command("doctor")
 def doctor() -> None:
-    """Validate store integrity, managed files and the host version."""
+    """Validate store integrity, managed files and the host directory."""
     paths = _paths()
     problems = 0
 

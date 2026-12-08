@@ -89,7 +89,7 @@ def test_blocked_skill_is_never_enabled(paths: Paths) -> None:
 
     install = runner.invoke(app, ["install"])
     assert install.exit_code == 0
-    assert "nothing enabled" in install.stdout
+    assert "nothing to install" in install.stdout
 
 
 def test_executable_bit_survives_snapshot_and_install(paths: Paths) -> None:
@@ -145,4 +145,4 @@ def test_refresh_invalidates_approval_when_content_changes(paths: Paths) -> None
     assert after.enabled is False
 
     install = runner.invoke(app, ["install"])
-    assert "nothing enabled" in install.stdout
+    assert "nothing to install" in install.stdout

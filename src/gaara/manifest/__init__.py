@@ -1,16 +1,21 @@
-"""Manifest helpers needed by the 0C slice.
+"""Manifest parsing and validation (docs/SPEC.md §6).
 
-Full Pydantic models and `agent.yaml` validation land in Phase 1. What exists here is
-the minimal, dependency-light parsing used for skill discovery.
+`load_agent` requires `agent.yaml`; `load_skill` accepts a drop-in `SKILL.md` and infers
+name/description when `skill.yaml` is absent. Errors carry a stable ``code`` so the CLI
+can map them to exit codes and tests can assert on them.
 """
 
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import yaml
+from pydantic import ValidationError
+
+from gaara.models import AgentManifest, Kind, SkillManifest
 
 SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 MAX_SLUG = 64
@@ -83,3 +88,121 @@ def infer_skill_meta(skill_dir: Path) -> dict[str, str | None]:
     if description:
         description = " ".join(description.split())[:MAX_DESCRIPTION]
     return {"name": name, "description": description}
+
+
+class ManifestError(Exception):
+    """Invalid or incomplete component. ``code`` is stable for tests and exit codes."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass(frozen=True, slots=True)
+class ComponentMeta:
+    kind: Kind
+    slug: str
+    name: str
+    description: str | None
+    entrypoint: str
+    manifest: AgentManifest | SkillManifest | None
+    tags: tuple[str, ...] = ()
+    capabilities: tuple[str, ...] = ()
+
+    @property
+    def declared_permissions(self) -> dict[str, str]:
+        if self.manifest is None:
+            return {}
+        return {key: value.value for key, value in self.manifest.permissions.items()}
+
+
+def _read_yaml(path: Path) -> dict[str, Any]:
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as error:
+        raise ManifestError("unreadable_manifest", f"{path}: {error}") from error
+    if not isinstance(data, dict):
+        raise ManifestError("invalid_manifest", f"{path}: top-level YAML must be a mapping")
+    return data
+
+
+def _validate_inside(base: Path, relative: str, code: str) -> Path:
+    target = (base / relative).resolve()
+    try:
+        target.relative_to(base.resolve())
+    except ValueError as error:
+        raise ManifestError(code, f"{relative!r} escapes the component directory") from error
+    if target.is_symlink() or not target.is_file():
+        raise ManifestError(code, f"missing or symlinked file: {relative}")
+    return target
+
+
+def _check_slug(manifest_id: str | None, directory: Path, kind: Kind) -> str:
+    directory_slug = slugify(directory.name)
+    if manifest_id is None:
+        return directory_slug
+    slug = manifest_id.split("/", 1)[1]
+    if slug != directory_slug:
+        raise ManifestError(
+            "id_mismatch",
+            f"manifest id {manifest_id!r} does not match directory {directory.name!r}",
+        )
+    return slug
+
+
+def load_agent(directory: Path) -> ComponentMeta:
+    """Load and validate an agent directory. `agent.yaml` is mandatory."""
+    manifest_path = directory / "agent.yaml"
+    if not manifest_path.is_file() or manifest_path.is_symlink():
+        raise ManifestError("agent_manifest_required", f"agent.yaml missing in {directory}")
+    try:
+        manifest = AgentManifest.model_validate(_read_yaml(manifest_path))
+    except ValidationError as error:
+        raise ManifestError("invalid_manifest", str(error)) from error
+    _validate_inside(directory, manifest.prompt, "missing_prompt")
+    slug = _check_slug(manifest.id, directory, Kind.agent)
+    return ComponentMeta(
+        kind=Kind.agent,
+        slug=slug,
+        name=manifest.name,
+        description=manifest.description,
+        entrypoint=manifest.prompt,
+        manifest=manifest,
+        tags=tuple(manifest.tags),
+        capabilities=tuple(capability.value for capability in manifest.capabilities),
+    )
+
+
+def load_skill(directory: Path) -> ComponentMeta:
+    """Load a skill directory. `skill.yaml` is optional; `SKILL.md` is required."""
+    skill_file = directory / "SKILL.md"
+    if skill_file.is_symlink() or not skill_file.is_file():
+        raise ManifestError("skill_entrypoint_missing", f"SKILL.md missing in {directory}")
+
+    manifest_path = directory / "skill.yaml"
+    if manifest_path.is_file() and not manifest_path.is_symlink():
+        try:
+            manifest = SkillManifest.model_validate(_read_yaml(manifest_path))
+        except ValidationError as error:
+            raise ManifestError("invalid_manifest", str(error)) from error
+        _validate_inside(directory, manifest.entrypoint, "missing_entrypoint")
+        slug = _check_slug(manifest.id, directory, Kind.skill)
+        return ComponentMeta(
+            kind=Kind.skill,
+            slug=slug,
+            name=manifest.name,
+            description=manifest.description,
+            entrypoint=manifest.entrypoint,
+            manifest=manifest,
+            tags=tuple(manifest.tags),
+        )
+
+    inferred = infer_skill_meta(directory)
+    return ComponentMeta(
+        kind=Kind.skill,
+        slug=slugify(directory.name),
+        name=str(inferred["name"]),
+        description=inferred["description"],
+        entrypoint="SKILL.md",
+        manifest=None,
+    )

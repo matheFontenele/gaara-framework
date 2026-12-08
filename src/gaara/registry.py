@@ -8,19 +8,30 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from gaara.fsutil import atomic_write_text, file_lock
-from gaara.manifest import infer_skill_meta, slugify
 from gaara.paths import Paths
+from gaara.timeutil import utcnow
+
+if TYPE_CHECKING:
+    from gaara.discovery import Candidate
 
 SCHEMA_VERSION = 1
 
 
-def utcnow() -> str:
-    return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+__all__ = [
+    "Component",
+    "SCHEMA_VERSION",
+    "component_file",
+    "from_candidate",
+    "list_components",
+    "load",
+    "resolve",
+    "save",
+    "utcnow",
+]
 
 
 @dataclass(slots=True)
@@ -94,36 +105,30 @@ def list_components(paths: Paths) -> list[Component]:
     return sorted(components, key=lambda component: component.id)
 
 
-def discover_skills(paths: Paths) -> list[Component]:
-    """Enumerate ``<config>/skills/*/SKILL.md``. Nothing outside that root is read."""
-    found: list[Component] = []
-    if not paths.skills_dir.is_dir():
-        return found
-    for entry in sorted(paths.skills_dir.iterdir()):
-        if entry.is_symlink() or not entry.is_dir():
-            continue
-        if not (entry / "SKILL.md").is_file():
-            continue
-        slug = slugify(entry.name)
-        meta = infer_skill_meta(entry)
-        found.append(
-            Component(
-                id=f"local/{slug}",
-                kind="skill",
-                name=str(meta["name"]),
-                description=meta["description"],
-                source_path=str(entry),
-            )
-        )
-    return found
+def from_candidate(candidate: Candidate) -> Component:
+    """Convert a discovery candidate into a (not yet snapshotted) record."""
+    return Component(
+        id=candidate.id,
+        kind=candidate.kind.value,
+        name=candidate.name,
+        description=candidate.description,
+        origin=candidate.origin,
+        scope=candidate.scope.value,
+        provenance=candidate.provenance.value,
+        source_path=str(candidate.source_path),
+    )
 
 
-def resolve(paths: Paths, component_id: str) -> Component | None:
-    """Return the registry record, falling back to a discovered entry."""
+def resolve(
+    paths: Paths, component_id: str, project_root: Path | str | None = None
+) -> Component | None:
+    """Return the registry record, falling back to a discovered candidate."""
+    from gaara.discovery import discover
+
     record = load(paths, component_id)
     if record is not None:
         return record
-    for candidate in discover_skills(paths):
-        if candidate.id == component_id:
-            return candidate
+    candidate = discover(paths, project_root).get(component_id)
+    if candidate is not None:
+        return from_candidate(candidate)
     return None
