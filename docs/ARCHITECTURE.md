@@ -34,7 +34,12 @@ Regra de ouro: **o Core não conhece OpenCode.** Nenhum import de `adapters` for
 | Módulo | Responsabilidade | Não faz |
 |---|---|---|
 | `models` | Pydantic v2 de manifesto, perfil, estado, achado, relatório, lockfile, trust. `extra="forbid"`, validadores de slug/caminho | I/O |
-| `discovery` | varre raízes drop-in; detecta `.gaara/` sem enumerar; aplica gate de trust; resolve colisões | copiar conteúdo |
+| `paths` | resolução XDG + override de teste; diretórios do host | cachear valores |
+| `fsutil` | escrita atômica, `fsync` de diretório, `flock` com timeout | decidir política |
+| `hashing` | `gaara-tree-v1` (framing binário, ordem por bytes, bit executável) | validar limites |
+| `store` | snapshot determinístico, limites, rejeições, revalidação, imutabilidade | auditar |
+| `registry` | descoberta em `<config>/skills`, registro por componente, lock de estado | copiar conteúdo |
+| `discovery` | *(Fase 1)* varredura de raízes, gate de trust, colisões | copiar conteúdo |
 | `manifest` | parse/validação de `agent.yaml`/`skill.yaml`; inferência de metadados para skill sem manifesto | decidir ativação |
 | `store` | snapshot determinístico, limites, rejeições, hash `gaara-tree-v1`, gravação atômica e imutável, revalidação | auditar |
 | `security` | scanner estático, regras, severidade, redação, comparação de achados, decisão/carried-forward | executar scripts |

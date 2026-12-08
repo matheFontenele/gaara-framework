@@ -297,7 +297,10 @@ correspondente (campo `extra_skill_allow` no perfil — decisão adiada, ver §8
 
 O ambiente não tem credencial de modelo utilizável (`DEEPSEEK_API_KEY` ausente e o
 endpoint local `127.0.0.1:20128` não respondeu), então **não** foi feita execução real
-de agente. Ficam como critério de conclusão do marco 0C:
+de agente.
+
+A implementação do 0C (store/hash/scanner/CLI/artefato) está pronta e coberta por teste;
+o que falta é apenas a prova com modelo real:
 
 1. Uma sessão real descobre a skill instalada e a carrega por `@skill-id`.
 2. Um agente com `skill: *` + `deny` para o ID **não** carrega a skill negada
@@ -306,6 +309,10 @@ de agente. Ficam como critério de conclusão do marco 0C:
 4. Um `SKILL.md` com arquivos de apoio entrega a amostra de caminhos esperada.
 5. `read` de outro `SKILL.md` por agente negado se comporta como descrito em §5
    (prova da limitação, para documentar honestamente).
+
+Para repetir a prova quando houver credencial: rode o smoke test de
+`docs/ROADMAP.md` (Fase 0C), aponte `GAARA_OPENCODE_CONFIG_HOME` para o config real do
+host e abra uma sessão com o agente que tem `allow` para o ID instalado.
 
 ## 8. Perguntas abertas (não bloqueiam 0B)
 

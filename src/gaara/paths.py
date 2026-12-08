@@ -1,0 +1,85 @@
+"""Filesystem layout resolution (XDG, Linux-only MVP).
+
+Every path is resolved at call time so tests can point ``GAARA_*_HOME`` at a tmp dir
+without touching a real user profile.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+APP = "gaara"
+
+
+def _home(env_var: str, xdg_var: str, fallback: str) -> Path:
+    if value := os.environ.get(env_var):
+        return Path(value).expanduser()
+    if value := os.environ.get(xdg_var):
+        return Path(value).expanduser() / APP
+    return Path.home() / fallback / APP
+
+
+@dataclass(frozen=True, slots=True)
+class Paths:
+    """Resolved GAARA directories."""
+
+    config: Path
+    data: Path
+    state: Path
+
+    @classmethod
+    def resolve(cls) -> Paths:
+        return cls(
+            config=_home("GAARA_CONFIG_HOME", "XDG_CONFIG_HOME", ".config"),
+            data=_home("GAARA_DATA_HOME", "XDG_DATA_HOME", ".local/share"),
+            state=_home("GAARA_STATE_HOME", "XDG_STATE_HOME", ".local/state"),
+        )
+
+    # --- drop-in roots -----------------------------------------------------
+    @property
+    def skills_dir(self) -> Path:
+        return self.config / "skills"
+
+    @property
+    def agents_dir(self) -> Path:
+        return self.config / "agents"
+
+    # --- content store -----------------------------------------------------
+    @property
+    def store_root(self) -> Path:
+        return self.data / "store" / "sha256"
+
+    # --- mutable state -----------------------------------------------------
+    @property
+    def components_dir(self) -> Path:
+        return self.state / "components"
+
+    @property
+    def locks_dir(self) -> Path:
+        return self.state / "locks"
+
+    @property
+    def host_dir(self) -> Path:
+        return self.state / "host" / "opencode"
+
+    def ensure(self) -> None:
+        for path in (
+            self.skills_dir,
+            self.agents_dir,
+            self.store_root,
+            self.components_dir,
+            self.locks_dir,
+            self.host_dir,
+        ):
+            path.mkdir(parents=True, exist_ok=True)
+
+
+def opencode_config_dir() -> Path:
+    """Where the OpenCode host reads its config. Overridable for tests."""
+    if value := os.environ.get("GAARA_OPENCODE_CONFIG_HOME"):
+        return Path(value).expanduser()
+    if value := os.environ.get("XDG_CONFIG_HOME"):
+        return Path(value).expanduser() / "opencode"
+    return Path.home() / ".config" / "opencode"

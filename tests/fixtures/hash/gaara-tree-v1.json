@@ -1,0 +1,20 @@
+{
+  "header": "gaara-tree-v1",
+  "description": "Canonical vector: SKILL.md, refs/notes.txt, scripts/check.py (0755 in digest_exec, 0644 in digest_plain).",
+  "files": [
+    [
+      "SKILL.md",
+      62
+    ],
+    [
+      "refs/notes.txt",
+      6
+    ],
+    [
+      "scripts/check.py",
+      12
+    ]
+  ],
+  "digest_exec": "sha256:f43ac091e746a9695df4b54b359e8187df480e064960a42182378fa026737712",
+  "digest_plain": "sha256:bad0fea963823252c428c2cea7990ee4eafb0eaf686fc176eb2d5934670dd262"
+}

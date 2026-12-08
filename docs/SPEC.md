@@ -115,8 +115,8 @@ count     = número de arquivos incluídos
 - Entradas em ordem lexicográfica dos **bytes** de `path_utf8` (não ordem de locale).
 - Comprimentos prefixados ⇒ framing não ambíguo, independente do conteúdo.
 - Vetor de teste: gerado pela implementação e congelado em
-  `tests/fixtures/hash/gaara-tree-v1.json` antes da Fase 1 terminar (não antecipar
-  valor neste documento).
+  `tests/fixtures/hash/gaara-tree-v1.json` (valores `digest_exec` e `digest_plain`;
+  teste `tests/unit/test_hashing.py::test_frozen_vector`).
 
 ### 4.4 Ignorados documentados
 
@@ -335,8 +335,11 @@ o lockfile com o estado real e com o store.
 }
 ```
 
-- Arquivo gerenciado contém marcador no topo (HTML comment) com `component_id` e
+- Agentes gerenciados contêm marcador no topo (HTML comment) com `component_id` e
   `source_digest`, para identificação mesmo se o inventário for perdido.
+- Skills **não** podem levar marcador: o frontmatter YAML precisa começar no primeiro
+  byte de `SKILL.md`. Para elas, o inventário é a autoridade, e o `uninstall`/`doctor`
+  confirmam por hash de conteúdo em vez de confiar só no registro.
 - `content_sha256` é do **arquivo gerado**, não do snapshot — permite detectar edição
   manual e é o que o `uninstall` usa.
 - Multi-geração: manter apenas a última; gerações antigas viram entradas órfãs detectadas

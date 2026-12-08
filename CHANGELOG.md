@@ -17,10 +17,22 @@ Versioning has not started; entries stay under `Unreleased` until the first rele
   (`tests/golden/`, `schemas/golden_scenario.schema.json`).
 - Phase 0B: consolidated contracts (`docs/SPEC.md`), security model
   (`docs/SECURITY_MODEL.md`), architecture, product spec and roadmap.
+- Phase 0C: vertical slice — `gaara skill list|enable|refresh`, `gaara install --host
+  opencode [--dry-run]` and `gaara doctor`, backed by the content-addressed store,
+  `gaara-tree-v1` hashing with a frozen vector, a minimal static scanner and a managed
+  host inventory. 40 tests green.
+
+### Security
+
+- Snapshots reject symlinks, hardlinks, special files, path depth/file-size/count
+  overruns; the store is revalidated before materialization.
+- Critical findings block activation; the host artifact is refused when the destination
+  is not GAARA-managed.
 
 ### Notes
 
-- Runtime validation of the spike (real model session) is deferred to milestone 0C
-  because no usable model credential was available in this environment.
+- Runtime validation of the spike (real model session) is deferred: no usable model
+  credential was available in this environment.
 - Full secret scan of the upstream skill repository history is still pending before any
   public release.
+- `uninstall` and project trust are not implemented yet (Phase 1/5).

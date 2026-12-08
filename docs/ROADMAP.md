@@ -30,20 +30,24 @@ Decisões fechadas: IDs/colisões, hash `gaara-tree-v1`, limites, store imutáve
 trust (identidade = caminho canônico + remoto), política monotônica, lockfile JSON
 canônico, inventário do host, mapeamento de IDs para o host, estado de auditoria.
 
-## Fase 0C — Vertical slice OpenCode ⬜ (próximo)
+## Fase 0C — Vertical slice OpenCode 🟡 (implementado; validação de runtime pendente)
 
-Escopo mínimo executável, sem perfis completos e sem scanner completo:
+Escopo mínimo executável, sem perfis completos e sem scanner completo.
 
-1. `gaara skill enable <id>` num drop-in global: snapshot + hash + scan mínimo + resumo
-   + confirmação.
-2. Geração de artefato OpenCode a partir do snapshot aprovado.
-3. Sessão real do host carrega a skill (`@id`) — **requer credencial de modelo**.
-4. Agente com `deny` **não** carrega a skill negada (prova de enforcement).
-5. Registrar `assign` como exposição, não isolamento.
-6. Atualizar `SPEC.md`/matriz com o que a implementação revelar.
+| Item | Estado |
+|---|---|
+| `gaara skill enable <id>`: snapshot + hash + scan mínimo + resumo + confirmação | ✅ |
+| `gaara skill refresh`: novo snapshot invalida aprovação anterior | ✅ |
+| `gaara install --host opencode [--dry-run]` a partir do snapshot aprovado | ✅ |
+| `gaara doctor`: revalidação de store + inventário do host | ✅ |
+| Artefato em `<opencode>/skills/<id>/` idêntico ao snapshot (bit executável preservado) | ✅ |
+| Idempotência e recusa de destino não gerenciado | ✅ |
+| Sessão real do host carrega a skill (`@id`) | ⬜ requer credencial de modelo |
+| Agente com `deny` **não** carrega a skill negada (enforcement em runtime) | ⬜ idem |
 
 Critério de saída: fluxo reproduzível documentado e limitações confirmadas em runtime.
-Se não houver modelo disponível, 0C fica bloqueada nesse item e o resto pode avançar.
+A implementação está em `src/gaara/{store,security,registry,adapters/opencode,cli}` com
+40 testes verdes; o que falta é apenas a prova com um modelo real.
 
 ## Fase 1 — Core: modelos, descoberta, store, trust ⬜
 
