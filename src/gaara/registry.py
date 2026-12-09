@@ -40,6 +40,7 @@ class Component:
     kind: str
     name: str
     description: str | None = None
+    tags: list[str] = field(default_factory=list)
     origin: str = "local"
     scope: str = "global"
     provenance: str = "unknown"
@@ -112,6 +113,7 @@ def from_candidate(candidate: Candidate) -> Component:
         kind=candidate.kind.value,
         name=candidate.name,
         description=candidate.description,
+        tags=list(candidate.meta.tags),
         origin=candidate.origin,
         scope=candidate.scope.value,
         provenance=candidate.provenance.value,

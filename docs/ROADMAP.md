@@ -1,6 +1,6 @@
 # ROADMAP — GAARA Framework
 
-> Estado em 2026-12-08. Fases 0A/0B concluídas nesta rodada (0C é o próximo gate).
+> Estado em 2026-12-09. Fases 0A–1 concluídas; Fase 2 (perfis/resolver) com core implementado.
 
 ## Legenda
 
@@ -70,10 +70,28 @@ Implementado nesta rodada (subset sem perfis/adapters, que ficam na Fase 2/5):
 - CLI `agent add|list|enable` e `project trust|status|untrust`, além do slice 0C.
 - 64 testes verdes (manifestos, gate de trust, fluxo de agente, colisão, exit codes).
 
-## Fase 2 — Perfis, associações, resolver ⬜
+## Fase 2 — Perfis, associações, resolver ✅ (core implementado; mutação de perfil fica na Fase 4)
 
-Merge global→projeto, monotonicidade, `skill list --agent`, sugestões por tag,
-dependências antes de ativar/remover.
+Merge global→projeto, monotonicidade de política, `skill list --agent`, sugestões por tag
+e dependências (`required_skills`/`routing.delegates_to`) verificadas como diagnóstico.
+
+Implementado nesta rodada:
+
+- `models`: `Policy`/`PolicyLimits` (tetos fail-closed de §4.2) e o schema de perfil
+  (`ProfileModel`, `ProfileMeta`, `ComponentToggle`, `AssignmentEntry`), `extra="forbid"`.
+- `profiles`: CRUD de perfis globais (`<config>/profiles/<name>.yaml`), leitura de
+  `.gaara/profile.yaml` de projeto (sem impor trust), validação de nome/slug/host.
+- `resolver`: `resolve` (camadas default → global → projeto confiável → overrides CLI),
+  merge monotônico (`Policy.merge` mais restritivo + `policy_relaxation_attempt`),
+  `project_disable_ignored`, `project_profile_untrusted`, `reference_missing`,
+  `known_components`, `assigned_skills`, `candidate_skills` (interseção de tags) e
+  `check_dependencies` (`dependency_missing`/`delegates_to_missing`).
+- CLI: `skill list --agent [--profile]` (atribuídas + candidatas) e
+  `profile list|show|validate` com mapeamento de exit codes.
+- 113 testes verdes.
+
+Adiado: comandos de mutação de perfil (`profile set`, `assign`/`unassign`) e a geração do
+lockfile (`gaara.lock`) ficam na Fase 4/5; o `install` continua no caminho do registro.
 
 ## Fase 3 — Security Engine essencial ⬜
 

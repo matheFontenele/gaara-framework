@@ -26,6 +26,14 @@ Versioning has not started; entries stay under `Unreleased` until the first rele
   (`gaara project trust|status|untrust`) gating `.gaara/` discovery, provenance
   detection, ID-collision reporting, and `gaara agent add|list|enable`. 64 tests green.
   Profiles/resolver and agent materialization remain for Phase 2/5.
+- Phase 2 (core): monotonic security policy (`Policy`/`PolicyLimits`, fail-closed ceilings),
+  profile schema and CRUD (`profiles`: global `<config>/profiles/<name>.yaml` + project
+  `.gaara/profile.yaml`), and the effective-profile resolver (`resolve` with layer
+  precedence default → global → trusted project → CLI overrides, unioned toggles,
+  `project_disable_ignored`, `project_profile_untrusted`, `reference_missing`,
+  `policy_relaxation_attempt`, `assigned_skills`, `candidate_skills` tag suggestions and
+  `check_dependencies`). CLI: `skill list --agent [--profile]` plus
+  `profile list|show|validate`. 113 tests green.
 
 ### Security
 
@@ -40,4 +48,5 @@ Versioning has not started; entries stay under `Unreleased` until the first rele
   credential was available in this environment.
 - Full secret scan of the upstream skill repository history is still pending before any
   public release.
-- `uninstall` and project trust are not implemented yet (Phase 1/5).
+- `uninstall` is not implemented yet (Phase 5); profile mutation commands (`profile set`,
+  `assign`/`unassign`) and `gaara.lock` generation land in Phase 4/5.

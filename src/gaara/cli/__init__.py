@@ -1,6 +1,6 @@
-"""GAARA CLI — Phase 0C/1 surface.
+"""GAARA CLI — Phase 0C/1/2 surface.
 
-Commands: ``skill``, ``agent``, ``project``, ``install`` and ``doctor``.
+Commands: ``skill``, ``agent``, ``project``, ``profile``, ``install`` and ``doctor``.
 Exit codes follow docs/ARCHITECTURE.md §6.
 """
 
@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
-from gaara import discovery, manifest, registry, security, trust
+from gaara import discovery, manifest, profiles, registry, resolver, security, trust
 from gaara.adapters import opencode
 from gaara.manifest import ManifestError
 from gaara.models import Kind
@@ -30,9 +31,13 @@ agent_app = typer.Typer(help="Discover, import and enable local agents.", no_arg
 project_app = typer.Typer(
     help="Explicit project trust for .gaara/ directories.", no_args_is_help=True
 )
+profile_app = typer.Typer(
+    help="Inspect and validate effective profiles (global → project).", no_args_is_help=True
+)
 app.add_typer(skill_app, name="skill")
 app.add_typer(agent_app, name="agent")
 app.add_typer(project_app, name="project")
+app.add_typer(profile_app, name="profile")
 
 console = Console()
 
@@ -105,6 +110,56 @@ def _print_findings(findings: list[security.Finding]) -> None:
 def _print_issues(issues: list[discovery.Issue]) -> None:
     for issue in issues:
         console.print(f"[yellow]{issue.code}[/yellow] {issue.path}: {issue.message}")
+
+
+def _print_diagnostics(diagnostics: list[resolver.Diagnostic]) -> None:
+    for diagnostic in diagnostics:
+        subject = f" {diagnostic.subject}" if diagnostic.subject else ""
+        console.print(f"[yellow]{diagnostic.code}[/yellow]{subject}: {diagnostic.message}")
+
+
+def _fail_profile(paths: Paths, name: str, error: Exception) -> NoReturn:
+    """Map a resolver/profile error to the taxonomy exit codes (ARCHITECTURE §6)."""
+    code = getattr(error, "code", "profile_error")
+    if code == "profile_not_found":
+        available = ", ".join(_profile_names(paths)) or "none"
+        console.print(f"[red]profile not found:[/red] {name} (available: {available})")
+        raise typer.Exit(EXIT_USAGE)
+    console.print(f"[red]{code}[/red]: {error}")
+    raise typer.Exit(EXIT_VALIDATION)
+
+
+def _resolve_effective(
+    paths: Paths, name: str, project_root: Path | None
+) -> resolver.EffectiveProfile:
+    try:
+        return resolver.resolve(paths, profile=name, project_root=project_root)
+    except (resolver.ResolveError, profiles.ProfileError) as error:
+        _fail_profile(paths, name, error)
+
+
+def _profile_names(paths: Paths) -> list[str]:
+    return [getattr(name, "name", name) for name in profiles.list_global(paths)]
+
+
+def _print_bool_map(title: str, mapping: dict[str, bool]) -> None:
+    if not mapping:
+        console.print(f"[dim]no {title.lower()}[/dim]")
+        return
+    table = Table(title=title)
+    table.add_column("id", no_wrap=True)
+    table.add_column("enabled", no_wrap=True)
+    for key in sorted(mapping):
+        table.add_row(key, "yes" if mapping[key] else "no")
+    console.print(table)
+
+
+def _format_limits(limits: object) -> str:
+    if hasattr(limits, "model_dump"):
+        limits = limits.model_dump()
+    if isinstance(limits, dict):
+        return ", ".join(f"{key}={value}" for key, value in sorted(limits.items()))
+    return str(limits)
 
 
 def _merged(
@@ -270,9 +325,49 @@ def _list(paths: Paths, project_root: Path | None, kind: Kind, title: str) -> No
 @skill_app.command("list")
 def skill_list(
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
+    agent: str | None = typer.Option(
+        None, "--agent", help="Show the assigned/candidate skill view for one agent id."
+    ),
+    profile: str = typer.Option("default", "--profile", help="Profile to resolve for --agent."),
 ) -> None:
-    """List discovered and registered skills."""
-    _list(_paths(), _project_root(project), Kind.skill, "Skills")
+    """List discovered and registered skills, or one agent's skill view."""
+    paths = _paths()
+    project_root = _project_root(project)
+    if agent is None:
+        _list(paths, project_root, Kind.skill, "Skills")
+        return
+    _list_agent_skills(paths, agent, profile, project_root)
+
+
+def _list_agent_skills(
+    paths: Paths, agent_id: str, profile: str, project_root: Path | None
+) -> None:
+    effective = _resolve_effective(paths, profile, project_root)
+
+    assigned = resolver.assigned_skills(effective, agent_id)
+    if assigned:
+        table = Table(title=f"Assigned skills — {agent_id}")
+        table.add_column("id", no_wrap=True)
+        table.add_column("enabled", no_wrap=True)
+        for skill_id in assigned:
+            table.add_row(skill_id, "yes" if effective.skills.get(skill_id, False) else "no")
+        console.print(table)
+    else:
+        console.print(f"[dim]no assigned skills for {agent_id}[/dim]")
+
+    suggestions = resolver.candidate_skills(paths, effective, agent_id, project_root=project_root)
+    if suggestions:
+        table = Table(title="Candidate skills (tag suggestions)")
+        table.add_column("id", no_wrap=True)
+        table.add_column("matched tags")
+        for suggestion in suggestions:
+            table.add_row(suggestion.id, ", ".join(suggestion.tags_matched))
+        console.print(table)
+        console.print("[dim]suggestions only — never applied automatically[/dim]")
+    else:
+        console.print("[dim]no candidate skills[/dim]")
+
+    _print_diagnostics(effective.diagnostics)
 
 
 @skill_app.command("enable")
@@ -417,6 +512,81 @@ def project_status(path: str = typer.Argument(".", help="Project root to inspect
         console.print("[yellow]identity changed[/yellow]: run `gaara project trust` again")
     else:
         console.print("not trusted")
+
+
+@profile_app.command("list")
+def profile_list() -> None:
+    """List global profiles (from <config>/profiles/)."""
+    paths = _paths()
+    names = _profile_names(paths)
+    if not names:
+        console.print(f"[dim]no global profiles in {profiles.profiles_dir(paths)}[/dim]")
+        return
+    table = Table(title="Profiles")
+    table.add_column("name", no_wrap=True)
+    for name in names:
+        table.add_row(name)
+    console.print(table)
+
+
+@profile_app.command("show")
+def profile_show(
+    name: str = typer.Argument(..., help="Profile name (e.g. default)."),
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """Resolve a profile and print the effective configuration."""
+    paths = _paths()
+    effective = _resolve_effective(paths, name, _project_root(project))
+
+    console.print(f"profile: {effective.name}")
+    console.print(f"host: {effective.host}")
+    console.print(f"layers: {', '.join(effective.layers) if effective.layers else 'none'}")
+
+    _print_bool_map("Agents", effective.agents)
+    _print_bool_map("Skills", effective.skills)
+
+    if effective.assignments:
+        table = Table(title="Assignments")
+        table.add_column("agent", no_wrap=True)
+        table.add_column("skills")
+        for agent_id in sorted(effective.assignments):
+            table.add_row(agent_id, ", ".join(effective.assignments[agent_id]) or "-")
+        console.print(table)
+    else:
+        console.print("[dim]no assignments[/dim]")
+
+    policy = effective.policy
+    console.print(
+        "policy: "
+        f"strict={policy.strict} "
+        f"scanner_enabled={policy.scanner_enabled} "
+        f"limits={_format_limits(policy.limits)}"
+    )
+    _print_diagnostics(effective.diagnostics)
+
+
+@profile_app.command("validate")
+def profile_validate(
+    profile: str = typer.Option("default", "--profile", help="Profile to validate."),
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """Resolve a profile and check references and dependencies."""
+    paths = _paths()
+    project_root = _project_root(project)
+    try:
+        effective = resolver.resolve(paths, profile=profile, project_root=project_root)
+    except (resolver.ResolveError, profiles.ProfileError) as error:
+        _fail_profile(paths, profile, error)
+
+    known = resolver.known_components(paths, project_root=project_root)
+    diagnostics = list(effective.diagnostics)
+    diagnostics.extend(resolver.check_dependencies(effective, known))
+    _print_diagnostics(diagnostics)
+
+    fatal = {"reference_missing", "dependency_missing", "delegates_to_missing"}
+    if any(diagnostic.code in fatal for diagnostic in diagnostics):
+        raise typer.Exit(EXIT_VALIDATION)
+    console.print("[green]ok[/green]")
 
 
 @app.command("install")

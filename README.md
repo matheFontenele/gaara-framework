@@ -11,7 +11,8 @@ local by default.
 
 - **Platform:** Linux-only MVP.
 - **Initial host:** OpenCode first.
-- **Status:** Phase 0 — initial project scaffolding.
+- **Status:** Phase 2 (core) — discovery/store, profiles, assignments and the resolver.
+  The management CLI is still partial; see [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - **Availability:** Not yet ready for end-user use.
 
 The initial work establishes the project structure and development
@@ -30,8 +31,8 @@ implemented.
 | [`docs/GAARA_MIGRATION.md`](docs/GAARA_MIGRATION.md) | inventory of the existing security skill and migration plan |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | phases, status, risks |
 
-Phase 0 (spike + contracts) is complete except runtime validation, which is the
-next gate (0C vertical slice).
+Phase 0 (spike + contracts), Phase 0C (vertical slice) and Phase 1 (core discovery/store)
+are complete. Phase 2 implements profiles, assignments and the effective-profile resolver.
 
 ## Development
 

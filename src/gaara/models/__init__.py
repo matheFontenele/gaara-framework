@@ -10,7 +10,7 @@ import re
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 ID_PATTERN = re.compile(r"^(builtin|local)/[a-z0-9]+(-[a-z0-9]+)*$")
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -46,6 +46,20 @@ OFFICIAL_TAGS = frozenset(
 )
 
 PERMISSION_ACTIONS = frozenset({"read", "write", "shell", "network", "mcp", "subagent"})
+
+# Policy ceilings (docs/SPEC.md §4.2). The defaults *are* the hard ceilings: nobody —
+# not the global profile, not a project, not the CLI — can raise a limit above them.
+MAX_FILES_CEIL = 500
+MAX_TOTAL_BYTES_CEIL = 26_214_400
+MAX_FILE_BYTES_CEIL = 5_242_880
+MAX_DEPTH_CEIL = 12
+
+_LIMIT_CEILINGS = {
+    "max_files": MAX_FILES_CEIL,
+    "max_total_bytes": MAX_TOTAL_BYTES_CEIL,
+    "max_file_bytes": MAX_FILE_BYTES_CEIL,
+    "max_depth": MAX_DEPTH_CEIL,
+}
 
 
 class Capability(StrEnum):
@@ -263,3 +277,134 @@ class SkillManifest(BaseModel):
 
 def is_official_tag(tag: str) -> bool:
     return tag in OFFICIAL_TAGS
+
+
+class PolicyLimits(BaseModel):
+    """Snapshot limits, fail-closed above the hard ceilings (docs/SPEC.md §4.2)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    max_files: int = MAX_FILES_CEIL
+    max_total_bytes: int = MAX_TOTAL_BYTES_CEIL
+    max_file_bytes: int = MAX_FILE_BYTES_CEIL
+    max_depth: int = MAX_DEPTH_CEIL
+
+    @field_validator("max_files", "max_total_bytes", "max_file_bytes", "max_depth")
+    @classmethod
+    def _validate_limit(cls, value: int, info: ValidationInfo) -> int:
+        ceiling = _LIMIT_CEILINGS[info.field_name]
+        if value < 1 or value > ceiling:
+            msg = f"{info.field_name} must be between 1 and {ceiling}, got {value}"
+            raise ValueError(msg)
+        return value
+
+
+class Policy(BaseModel):
+    """Effective security policy. Monotonic: layers can only harden it (SPEC §8.3)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    strict: bool = False
+    scanner_enabled: bool = True
+    limits: PolicyLimits = Field(default_factory=PolicyLimits)
+
+    @classmethod
+    def merge(cls, base: Policy, override: Policy) -> tuple[Policy, list[str]]:
+        """Return ``(most_restrictive, relaxations)``.
+
+        ``relaxations`` holds one human-readable message per override attempt that tried
+        to loosen a value (disable ``strict``/scanner or raise a limit); the more
+        restrictive ``base`` value is always kept. Empty when the override only tightens.
+        """
+        relaxations: list[str] = []
+        if base.strict and not override.strict:
+            relaxations.append("strict cannot be disabled; keeping strict=true")
+        if base.scanner_enabled and not override.scanner_enabled:
+            relaxations.append("scanner cannot be disabled; keeping scanner_enabled=true")
+
+        effective: dict[str, int] = {}
+        for name in _LIMIT_CEILINGS:
+            current = getattr(base.limits, name)
+            proposed = getattr(override.limits, name)
+            if proposed > current:
+                relaxations.append(f"{name} cannot be raised above {current}; keeping {current}")
+                effective[name] = current
+            else:
+                effective[name] = proposed
+
+        merged = cls(
+            strict=base.strict or override.strict,
+            # True (scanner on) is the restrictive value, so keep it if any layer enables it.
+            scanner_enabled=base.scanner_enabled or override.scanner_enabled,
+            limits=PolicyLimits(**effective),
+        )
+        return merged, relaxations
+
+
+class ProfileMeta(BaseModel):
+    """Identity block of a profile (docs/SPEC.md §8.1)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str
+    description: str | None = None
+    host: str = "opencode"
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, value: str) -> str:
+        if not SLUG_PATTERN.fullmatch(value):
+            msg = f"invalid profile name: {value!r}"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("host")
+    @classmethod
+    def _validate_host(cls, value: str) -> str:
+        if not HOST_SLUG_PATTERN.fullmatch(value):
+            msg = f"invalid host: {value!r}"
+            raise ValueError(msg)
+        return value
+
+
+class ComponentToggle(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    enabled: bool = True
+
+
+class AssignmentEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    skills: list[str] = Field(default_factory=list)
+
+    @field_validator("skills")
+    @classmethod
+    def _validate_skills(cls, value: list[str]) -> list[str]:
+        for item in value:
+            if not ID_PATTERN.fullmatch(item):
+                msg = f"invalid skill id: {item!r}"
+                raise ValueError(msg)
+        return value
+
+
+class ProfileModel(BaseModel):
+    """On-disk profile document (docs/SPEC.md §8.1)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: Literal[1] = 1
+    profile: ProfileMeta
+    policy: Policy = Field(default_factory=Policy)
+    agents: dict[str, ComponentToggle] = Field(default_factory=dict)
+    skills: dict[str, ComponentToggle] = Field(default_factory=dict)
+    assignments: dict[str, AssignmentEntry] = Field(default_factory=dict)
+
+    @field_validator("agents", "skills", "assignments")
+    @classmethod
+    def _validate_keys(cls, value: dict[str, object]) -> dict[str, object]:
+        for key in value:
+            if not ID_PATTERN.fullmatch(key):
+                msg = f"invalid component id: {key!r}"
+                raise ValueError(msg)
+        return value
