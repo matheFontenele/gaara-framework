@@ -1,6 +1,7 @@
 # ROADMAP — GAARA Framework
 
-> Estado em 2026-12-09. Fases 0A–1 concluídas; Fase 2 (perfis/resolver) com core implementado.
+> Estado em 2026-12-09. Fases 0A–1 concluídas; Fase 2 (perfis/resolver) e Fase 3
+> (security engine) com core implementado e revisão de segurança aplicada.
 
 ## Legenda
 
@@ -93,10 +94,30 @@ Implementado nesta rodada:
 Adiado: comandos de mutação de perfil (`profile set`, `assign`/`unassign`) e a geração do
 lockfile (`gaara.lock`) ficam na Fase 4/5; o `install` continua no caminho do registro.
 
-## Fase 3 — Security Engine essencial ⬜
+## Fase 3 — Security Engine essencial ✅ (calibração fica na Fase 6)
 
 Regras `SEC-*`, severidade, redação, decisão e `carried_forward`, `strict`.
-Calibrar contra `gaara-security` (21 scripts, `--online`) sem silenciar achados.
+
+Implementado nesta rodada:
+
+- Catálogo completo de regras de conteúdo: `SEC-UNI/INJ/SH/SEC/NET/FS/OBF/SCR`, com
+  `confidence` por achado e redação **global por linha** (qualquer linha que case com o
+  padrão de segredo tem a evidência de *todos* os achados substituída por
+  `<redacted len=N>`; `Authorization`/`Bearer` e payloads ofuscados inclusos).
+- Regras de agente: `SEC-AGT-001` (ferramentas/capacidades/permissões amplas, inclui
+  `write`), `SEC-AGT-002` (capability sem tool/permissão de apoio), `SEC-AGT-003`
+  (`subagent: allow`).
+- `ScanResult.findings_digest` (sensível ao conteúdo mesmo redigido via `raw_sha256`),
+  `carry_forward`/`reassess` (aprovação carregada quando o ruleset muda sem achado
+  novo/pior) e `decide` (balanço `balanced`/`strict` de §3.2).
+- Fluxo CLI: `skill/agent enable|refresh` alimentam as regras de agente a partir do
+  **snapshot** (nunca da fonte viva) e resolvem `strict` do perfil/projeto efetivo;
+  confirmação em `strict` exige digitar o ID. Novo `gaara audit [--json] [--strict]`.
+- Testes em `tests/security/` (regras, agente, redação, determinismo, carried-forward) +
+  `tests/fixtures/security/`. 181 testes verdes.
+
+Adiado: calibração contra `gaara-security` (21 scripts, `--online`) e expansão de
+permissões não-ampla no `carry_forward` (limitação declarada, §8.3).
 
 ## Fase 4 — CLI e `doctor` ⬜
 

@@ -150,8 +150,12 @@ def _check_slug(manifest_id: str | None, directory: Path, kind: Kind) -> str:
     return slug
 
 
-def load_agent(directory: Path) -> ComponentMeta:
-    """Load and validate an agent directory. `agent.yaml` is mandatory."""
+def load_agent(directory: Path, *, slug: str | None = None) -> ComponentMeta:
+    """Load and validate an agent directory. `agent.yaml` is mandatory.
+
+    ``slug`` lets a caller load a relocated copy (e.g. a store snapshot whose
+    directory name is the content hash) and skip the directory-name check.
+    """
     manifest_path = directory / "agent.yaml"
     if not manifest_path.is_file() or manifest_path.is_symlink():
         raise ManifestError("agent_manifest_required", f"agent.yaml missing in {directory}")
@@ -160,7 +164,8 @@ def load_agent(directory: Path) -> ComponentMeta:
     except ValidationError as error:
         raise ManifestError("invalid_manifest", str(error)) from error
     _validate_inside(directory, manifest.prompt, "missing_prompt")
-    slug = _check_slug(manifest.id, directory, Kind.agent)
+    if slug is None:
+        slug = _check_slug(manifest.id, directory, Kind.agent)
     return ComponentMeta(
         kind=Kind.agent,
         slug=slug,
@@ -173,8 +178,12 @@ def load_agent(directory: Path) -> ComponentMeta:
     )
 
 
-def load_skill(directory: Path) -> ComponentMeta:
-    """Load a skill directory. `skill.yaml` is optional; `SKILL.md` is required."""
+def load_skill(directory: Path, *, slug: str | None = None) -> ComponentMeta:
+    """Load a skill directory. `skill.yaml` is optional; `SKILL.md` is required.
+
+    ``slug`` lets a caller load a relocated copy (e.g. a store snapshot whose
+    directory name is the content hash) and skip the directory-name check.
+    """
     skill_file = directory / "SKILL.md"
     if skill_file.is_symlink() or not skill_file.is_file():
         raise ManifestError("skill_entrypoint_missing", f"SKILL.md missing in {directory}")
@@ -186,10 +195,12 @@ def load_skill(directory: Path) -> ComponentMeta:
         except ValidationError as error:
             raise ManifestError("invalid_manifest", str(error)) from error
         _validate_inside(directory, manifest.entrypoint, "missing_entrypoint")
-        slug = _check_slug(manifest.id, directory, Kind.skill)
+        resolved_slug = (
+            slug if slug is not None else _check_slug(manifest.id, directory, Kind.skill)
+        )
         return ComponentMeta(
             kind=Kind.skill,
-            slug=slug,
+            slug=resolved_slug,
             name=manifest.name,
             description=manifest.description,
             entrypoint=manifest.entrypoint,
@@ -200,7 +211,7 @@ def load_skill(directory: Path) -> ComponentMeta:
     inferred = infer_skill_meta(directory)
     return ComponentMeta(
         kind=Kind.skill,
-        slug=slugify(directory.name),
+        slug=slug if slug is not None else slugify(directory.name),
         name=str(inferred["name"]),
         description=inferred["description"],
         entrypoint="SKILL.md",

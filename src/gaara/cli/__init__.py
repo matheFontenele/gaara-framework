@@ -6,6 +6,7 @@ Exit codes follow docs/ARCHITECTURE.md §6.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import NoReturn
@@ -174,25 +175,90 @@ def _merged(
     return [merged[key] for key in sorted(merged)], result.issues
 
 
+def _slug_of(component: Component) -> str:
+    return component.id.split("/", 1)[-1]
+
+
+def _load_meta(root: Path, kind: Kind, slug: str) -> manifest.ComponentMeta | None:
+    """Best-effort manifest load from a snapshot dir; never from the live source.
+
+    The engine only ever sees snapshot bytes (TOCTOU/T4, determinism §3.4). ``slug``
+    is passed so the directory-name check is skipped for the hash-named snapshot.
+    """
+    loader = manifest.load_skill if kind is Kind.skill else manifest.load_agent
+    try:
+        return loader(root, slug=slug)
+    except ManifestError:
+        return None
+
+
+def _stored_findings(component: Component) -> list[security.Finding]:
+    """Rebuild Findings from the persisted dicts; skip malformed entries."""
+    findings: list[security.Finding] = []
+    for raw in component.findings:
+        try:
+            findings.append(security.Finding(**raw))
+        except (TypeError, ValueError):
+            continue
+    return findings
+
+
+def _print_permissions(meta: manifest.ComponentMeta | None) -> None:
+    """Declared-capability summary for agents (docs/SECURITY_MODEL.md §3, T3)."""
+    if meta is None or meta.manifest is None:
+        console.print("[dim]permissions: manifest could not be loaded[/dim]")
+        return
+    capabilities = ", ".join(meta.capabilities) or "none"
+    permissions = (
+        ", ".join(f"{key}={value}" for key, value in sorted(meta.declared_permissions.items()))
+        or "none"
+    )
+    console.print(f"capabilities: {capabilities}")
+    console.print(f"permissions: {permissions}")
+
+
 def _snapshot_and_audit(paths: Paths, component: Component, *, strict: bool = False) -> str:
-    """Snapshot, scan and persist the audit result. Exits on rejection/block."""
+    """Snapshot, scan and persist the audit result. Exits on rejection/block.
+
+    Phase 3 flow: feed agent rules from the manifest, scan the snapshot with
+    ``scan_component`` and ``reassess`` against the previous audit so a scanner
+    upgrade that does not change the finding set keeps the prior approval
+    (``approval_carried_forward``), per docs/SECURITY_MODEL.md §8.5.
+    """
     if not component.source_path:
         console.print(f"[red]{component.id}[/red] has no source path")
         raise typer.Exit(EXIT_VALIDATION)
+
+    # Previous audit only matters once a snapshot/digest already exists.
+    previous = None
+    if component.digest:
+        previous = {
+            "audit_status": component.audit_status,
+            "findings": component.findings,
+            "findings_digest": component.findings_digest,
+        }
+
+    kind = Kind(component.kind)
+
     try:
         snap = snapshot(component.source_path, paths)
     except SnapshotError as error:
         console.print(f"[red]snapshot rejected[/red] ({error.code}): {error}")
         raise typer.Exit(EXIT_VALIDATION) from error
 
+    # Load the manifest from the snapshot bytes, never the live source (T4 / §3.4).
+    meta = _load_meta(snap.path, kind, _slug_of(component))
+
     console.print(f"snapshot {snap.digest} — {snap.file_count} files, {snap.total_bytes} bytes")
-    result = security.scan_directory(snap.path)
-    status = security.decide(result.findings, strict=strict)
+    result = security.scan_component(snap.path, kind=kind, manifest=meta.manifest if meta else None)
+    status = security.reassess(previous, result, strict=strict)
     console.print(
         f"scanner {result.files_scanned} files, "
         + ", ".join(f"{name}={count}" for name, count in result.counts.items() if count)
     )
     _print_findings(result.findings)
+    if kind is Kind.agent:
+        _print_permissions(meta)
 
     component.digest = snap.digest
     component.lifecycle = "snapshotted"
@@ -201,11 +267,18 @@ def _snapshot_and_audit(paths: Paths, component: Component, *, strict: bool = Fa
     component.findings = [finding.to_dict() for finding in result.findings]
     component.scanner_version = security.SCANNER_VERSION
     component.ruleset_version = security.RULESET_VERSION
+    component.findings_digest = result.findings_digest
+    component.audited_at = registry.utcnow()
     registry.save(paths, component)
 
     if status == "blocked":
         console.print("[red]blocked[/red]: critical findings cannot be enabled")
         raise typer.Exit(EXIT_SECURITY)
+    if status == "approval_carried_forward":
+        console.print(
+            "[green]approval carried forward[/green]: scanner/rule change only; "
+            "prior approval still valid"
+        )
     return status
 
 
@@ -233,8 +306,29 @@ def _enable(
 
     if not component.digest:
         _snapshot_and_audit(paths, component, strict=strict)
+    else:
+        # Already snapshotted: re-decide the stored findings under the effective
+        # policy so a later trusted strict project/profile cannot be bypassed by the
+        # documented `add` -> `enable` flow (F4 residual).
+        decision = security.decide(_stored_findings(component), strict=strict)
+        if decision == "blocked":
+            console.print(f"[red]blocked[/red]: {component.id} findings cannot be enabled")
+            raise typer.Exit(EXIT_SECURITY)
+        if decision == "approval_required" and component.audit_status not in {
+            "approved_by_user",
+            "approval_carried_forward",
+        }:
+            if not yes:
+                console.print("[yellow]not enabled[/yellow]: strict policy requires approval")
+                raise typer.Exit(EXIT_SECURITY)
+            component.audit_status = "approved_by_user"
+        elif component.audit_status == "approval_carried_forward":
+            console.print(
+                "[green]approval carried forward[/green]: prior approval valid, no new prompt"
+            )
 
-    if not component.activatable:
+    carried_forward = component.audit_status == "approval_carried_forward"
+    if not (component.activatable or carried_forward):
         if not yes:
             console.print("[yellow]not enabled[/yellow]: decision pending")
             raise typer.Exit(EXIT_SECURITY)
@@ -244,7 +338,15 @@ def _enable(
         if not sys.stdin.isatty():
             console.print("[red]confirmation required[/red]: use --yes in non-interactive mode")
             raise typer.Exit(EXIT_USAGE)
-        if not typer.confirm(f"Enable {component.id} ({component.audit_status})?", default=False):
+        if strict:
+            # Strict mode requires typing the id (docs/SPEC.md §3.2).
+            typed = typer.prompt(
+                f"Type {component.id} to enable {component.id} ({component.audit_status})"
+            )
+            if typed.strip() != component.id:
+                console.print("aborted; confirmation did not match")
+                raise typer.Exit(0)
+        elif not typer.confirm(f"Enable {component.id} ({component.audit_status})?", default=False):
             console.print("aborted; nothing enabled")
             raise typer.Exit(0)
 
@@ -376,14 +478,18 @@ def skill_enable(
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip the confirmation prompt."),
     strict: bool = typer.Option(False, "--strict", help="Apply strict thresholds."),
     project: str | None = typer.Option(None, help="Project root for .gaara/ skills."),
+    profile: str = typer.Option("default", "--profile", help="Profile to resolve the policy from."),
 ) -> None:
     """Snapshot, audit and enable one skill (single flow)."""
+    paths = _paths()
+    project_root = _project_root(project)
+    effective_strict = strict or _resolve_effective(paths, profile, project_root).policy.strict
     _enable(
-        _paths(),
+        paths,
         component_id,
         yes=yes,
-        strict=strict,
-        project_root=_project_root(project),
+        strict=effective_strict,
+        project_root=project_root,
         noun="skill",
     )
 
@@ -393,16 +499,19 @@ def skill_refresh(
     component_id: str = typer.Argument(..., help="Component id, e.g. local/minha-skill"),
     strict: bool = typer.Option(False, "--strict", help="Apply strict thresholds."),
     project: str | None = typer.Option(None, help="Project root for .gaara/ skills."),
+    profile: str = typer.Option("default", "--profile", help="Profile to resolve the policy from."),
 ) -> None:
     """Re-snapshot a skill from its source and audit the new content."""
     paths = _paths()
-    component = registry.resolve(paths, component_id, _project_root(project))
+    project_root = _project_root(project)
+    component = registry.resolve(paths, component_id, project_root)
     if component is None:
         console.print(f"[red]unknown skill:[/red] {component_id}")
         raise typer.Exit(EXIT_USAGE)
 
+    effective_strict = strict or _resolve_effective(paths, profile, project_root).policy.strict
     before = component.digest
-    _snapshot_and_audit(paths, component, strict=strict)
+    _snapshot_and_audit(paths, component, strict=effective_strict)
 
     if before is None:
         console.print(f"[green]audited[/green] {component.id} ({component.audit_status})")
@@ -442,14 +551,18 @@ def agent_enable(
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip the confirmation prompt."),
     strict: bool = typer.Option(False, "--strict", help="Apply strict thresholds."),
     project: str | None = typer.Option(None, help="Project root for .gaara/ agents."),
+    profile: str = typer.Option("default", "--profile", help="Profile to resolve the policy from."),
 ) -> None:
     """Audit and enable one agent."""
+    paths = _paths()
+    project_root = _project_root(project)
+    effective_strict = strict or _resolve_effective(paths, profile, project_root).policy.strict
     _enable(
-        _paths(),
+        paths,
         component_id,
         yes=yes,
-        strict=strict,
-        project_root=_project_root(project),
+        strict=effective_strict,
+        project_root=project_root,
         noun="agent",
     )
 
@@ -587,6 +700,67 @@ def profile_validate(
     if any(diagnostic.code in fatal for diagnostic in diagnostics):
         raise typer.Exit(EXIT_VALIDATION)
     console.print("[green]ok[/green]")
+
+
+@app.command("audit")
+def audit(
+    component_id: str = typer.Argument(..., help="Component id, e.g. local/minha-skill"),
+    json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
+    strict: bool = typer.Option(False, "--strict", help="Apply strict decision thresholds."),
+    project: str | None = typer.Option(None, help="Project root for .gaara/ components."),
+    profile: str = typer.Option("default", "--profile", help="Profile to resolve the policy from."),
+) -> None:
+    """Scan a component snapshot and report findings + decision (diagnostic; exit 0)."""
+    paths = _paths()
+    project_root = _project_root(project)
+    component = registry.resolve(paths, component_id, project_root)
+    if component is None:
+        if json_output:
+            print(json.dumps({"error": "unknown_component", "component_id": component_id}))
+        else:
+            console.print(f"[red]unknown component:[/red] {component_id}")
+        raise typer.Exit(EXIT_USAGE)
+
+    kind = Kind(component.kind)
+
+    if component.digest:
+        try:
+            root = revalidate(paths, component.digest)
+        except SnapshotError as error:
+            console.print(f"[red]store error[/red] ({error.code}): {error}")
+            raise typer.Exit(EXIT_INTEGRITY) from error
+    elif component.source_path:
+        try:
+            root = snapshot(component.source_path, paths).path
+        except SnapshotError as error:
+            console.print(f"[red]snapshot rejected[/red] ({error.code}): {error}")
+            raise typer.Exit(EXIT_VALIDATION) from error
+    else:
+        console.print(f"[red]{component.id}[/red] has no source path")
+        raise typer.Exit(EXIT_VALIDATION)
+
+    # Manifest comes from the snapshot bytes, never the live source (T4 / §3.4).
+    meta = _load_meta(root, kind, _slug_of(component))
+    effective_strict = strict or _resolve_effective(paths, profile, project_root).policy.strict
+    result = security.scan_component(root, kind=kind, manifest=meta.manifest if meta else None)
+    decision = security.decide(result.findings, strict=effective_strict)
+
+    if json_output:
+        payload = {**result.to_dict(), "decision": decision}
+        payload["component_id"] = component_id
+        payload["findings_digest"] = result.findings_digest
+        print(json.dumps(payload, indent=2, sort_keys=True))
+        return
+
+    console.print(f"component: {component.id} ({kind.value})")
+    _print_findings(result.findings)
+    if kind is Kind.agent:
+        _print_permissions(meta)
+    counts = ", ".join(f"{name}={count}" for name, count in result.counts.items() if count)
+    console.print(f"summary {result.files_scanned} files, {counts or 'clean'}")
+    console.print(f"worst: {result.worst or 'none'}")
+    console.print(f"findings_digest: {result.findings_digest}")
+    console.print(f"decision: {decision}")
 
 
 @app.command("install")

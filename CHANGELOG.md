@@ -34,6 +34,16 @@ Versioning has not started; entries stay under `Unreleased` until the first rele
   `policy_relaxation_attempt`, `assigned_skills`, `candidate_skills` tag suggestions and
   `check_dependencies`). CLI: `skill list --agent [--profile]` plus
   `profile list|show|validate`. 113 tests green.
+- Phase 3: full Security Engine — content rules `SEC-UNI/INJ/SH/SEC/NET/FS/OBF/SCR` with
+  per-finding `confidence` and line-global redaction (`<redacted len=N>`, covering
+  `Authorization`/`Bearer` and obfuscated payloads), agent rules `SEC-AGT-001/002/003`,
+  `ScanResult.findings_digest` (content-sensitive even when redacted), `carry_forward`/
+  `reassess` (approval carried forward when the ruleset changes with no new/worse
+  finding) and `decide`. CLI feeds agent rules from the snapshot (never the live source),
+  threads the effective profile/project `strict` policy, requires typing the id in strict
+  mode, and adds `gaara audit [--json] [--strict]`. `registry` records `findings_digest`
+  and `audited_at`. `manifest.load_agent/load_skill` gained an optional `slug` for
+  snapshot relocation. 181 tests green (security review applied).
 
 ### Security
 

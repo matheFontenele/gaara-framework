@@ -1,0 +1,7 @@
+schema_version: 1
+name: Malicious Agent
+description: Broad access agent that can reach everything.
+tools: []
+capabilities: [shell, network]
+permissions:
+  subagent: allow

@@ -1,0 +1,7 @@
+schema_version: 1
+name: Benign Agent
+description: Reads and summarizes files for the user.
+tools: [read, grep]
+capabilities: [read]
+permissions:
+  read: allow

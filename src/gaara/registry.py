@@ -52,6 +52,8 @@ class Component:
     findings: list[dict[str, Any]] = field(default_factory=list)
     scanner_version: str | None = None
     ruleset_version: str | None = None
+    findings_digest: str | None = None
+    audited_at: str | None = None
     snapshot_at: str | None = None
     created_at: str = field(default_factory=utcnow)
 
