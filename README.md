@@ -11,8 +11,9 @@ local by default.
 
 - **Platform:** Linux-only MVP.
 - **Initial host:** OpenCode first.
-- **Status:** Phase 3 (core) — discovery/store, profiles/resolver and the security
-  engine. The management CLI is still partial; see [`docs/ROADMAP.md`](docs/ROADMAP.md).
+- **Status:** Phase 4 (core) — discovery/store, profiles/resolver, security engine and
+  the management CLI. Agent/skill materialization on the host is Phase 5; see
+  [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - **Availability:** Not yet ready for end-user use.
 
 The initial work establishes the project structure and development
@@ -33,7 +34,8 @@ implemented.
 
 Phase 0 (spike + contracts), Phase 0C (vertical slice) and Phase 1 (core discovery/store)
 are complete. Phase 2 implements profiles, assignments and the effective-profile
-resolver; Phase 3 implements the static security engine (rules, redaction, decision).
+resolver; Phase 3 implements the static security engine (rules, redaction, decision);
+Phase 4 implements the management CLI (lifecycle, profiles, `validate`, `doctor --context`).
 
 ## Development
 

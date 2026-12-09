@@ -18,6 +18,7 @@ from pydantic import ValidationError
 
 from gaara.fsutil import atomic_write_text, file_lock
 from gaara.models import (
+    SLUG_PATTERN,
     AssignmentEntry,
     ComponentToggle,
     Policy,
@@ -186,3 +187,55 @@ def save_global(paths: Paths, profile: Profile) -> None:
     path = global_profile_path(paths, profile.name)
     with file_lock(paths.locks_dir / "profile.lock"):
         atomic_write_text(path, text)
+
+
+def _validate_name(name: str) -> None:
+    """Reject anything that is not a profile slug (reuses ``models.SLUG_PATTERN``)."""
+    if not SLUG_PATTERN.fullmatch(name):
+        raise ProfileError("invalid_profile_name", f"invalid profile name: {name!r}")
+
+
+def active_profile_path(paths: Paths) -> Path:
+    """File holding the name of the active global profile (plain text)."""
+    return paths.state / "active_profile"
+
+
+def get_active(paths: Paths) -> str:
+    """Return the active profile name, falling back to ``default`` when unset."""
+    try:
+        name = active_profile_path(paths).read_text(encoding="utf-8").strip()
+    except OSError:
+        return DEFAULT_PROFILE_NAME
+    return name or DEFAULT_PROFILE_NAME
+
+
+def set_active(paths: Paths, name: str) -> None:
+    """Persist the active profile name atomically under the profile lock."""
+    _validate_name(name)
+    with file_lock(paths.locks_dir / "profile.lock"):
+        atomic_write_text(active_profile_path(paths), f"{name}\n")
+
+
+def create(
+    paths: Paths,
+    name: str,
+    *,
+    host: str = "opencode",
+    description: str | None = None,
+) -> Profile:
+    """Create a minimal global profile. Raises ``profile_exists`` if one is present."""
+    _validate_name(name)
+    if global_profile_path(paths, name).exists():
+        raise ProfileError("profile_exists", f"profile {name!r} already exists")
+    profile = Profile(
+        name=name,
+        description=description,
+        host=host,
+        agents={},
+        skills={},
+        assignments={},
+        policy=Policy(),
+        scope="global",
+    )
+    save_global(paths, profile)
+    return profile

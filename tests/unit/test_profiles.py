@@ -144,3 +144,53 @@ def test_project_profile_symlink_rejected(tmp_path: Path) -> None:
     with pytest.raises(ProfileError) as caught:
         profiles.load_project(project)
     assert caught.value.code == "project_config_symlink"
+
+
+def test_active_profile_default_unset(paths: Paths) -> None:
+    assert not profiles.active_profile_path(paths).exists()
+    assert profiles.get_active(paths) == profiles.DEFAULT_PROFILE_NAME
+
+
+def test_active_profile_roundtrip(paths: Paths) -> None:
+    profiles.set_active(paths, "implementation")
+    assert profiles.active_profile_path(paths).is_file()
+    assert profiles.get_active(paths) == "implementation"
+
+    # Blank content falls back to the default name.
+    profiles.active_profile_path(paths).write_text("  \n", encoding="utf-8")
+    assert profiles.get_active(paths) == profiles.DEFAULT_PROFILE_NAME
+
+
+def test_set_active_rejects_invalid_name(paths: Paths) -> None:
+    with pytest.raises(ProfileError) as caught:
+        profiles.set_active(paths, "Not A Slug")
+    assert caught.value.code == "invalid_profile_name"
+    assert not profiles.active_profile_path(paths).exists()
+
+
+def test_create_writes_loadable_profile(paths: Paths) -> None:
+    created = profiles.create(paths, "implementation", description="perfil")
+    assert created.name == "implementation"
+    assert created.description == "perfil"
+    assert created.scope == "global"
+    assert created.agents == {} and created.skills == {} and created.assignments == {}
+    assert created.policy == Policy()
+
+    assert profiles.global_profile_path(paths, "implementation").is_file()
+    loaded = profiles.load_global(paths, "implementation")
+    assert loaded.name == "implementation"
+    assert loaded.description == "perfil"
+    assert profiles.list_global(paths) == ["implementation"]
+
+
+def test_create_existing_raises(paths: Paths) -> None:
+    profiles.create(paths, "implementation")
+    with pytest.raises(ProfileError) as caught:
+        profiles.create(paths, "implementation")
+    assert caught.value.code == "profile_exists"
+
+
+def test_create_rejects_invalid_name(paths: Paths) -> None:
+    with pytest.raises(ProfileError) as caught:
+        profiles.create(paths, "Not_Slug")
+    assert caught.value.code == "invalid_profile_name"

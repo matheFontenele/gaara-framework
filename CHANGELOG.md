@@ -44,6 +44,14 @@ Versioning has not started; entries stay under `Unreleased` until the first rele
   mode, and adds `gaara audit [--json] [--strict]`. `registry` records `findings_digest`
   and `audited_at`. `manifest.load_agent/load_skill` gained an optional `slug` for
   snapshot relocation. 181 tests green (security review applied).
+- Phase 4: management CLI surface. Lifecycle `agent|skill disable|remove [--force]`
+  (remove refuses a still-referenced component; never deletes the source), `skill
+  assign|unassign` (edits the active profile; refuses blocked skills), `init`, `list`,
+  `validate`, `audit --all [--json]`, and `profile create|use` with an active-profile
+  state (`profiles.get_active`/`set_active`; commands default to it). `doctor --context`
+  estimates per-agent context cost (`context_report.estimate`, ≈ bytes/4, labelled
+  approximate) with per-profile totals and top contributors. `enable` warns on missing
+  agent dependencies (non-fatal). 204 tests green.
 
 ### Security
 

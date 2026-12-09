@@ -15,7 +15,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from gaara import discovery, manifest, profiles, registry, resolver, security, trust
+from gaara import context_report, discovery, manifest, profiles, registry, resolver, security, trust
 from gaara.adapters import opencode
 from gaara.manifest import ManifestError
 from gaara.models import Kind
@@ -131,16 +131,34 @@ def _fail_profile(paths: Paths, name: str, error: Exception) -> NoReturn:
 
 
 def _resolve_effective(
-    paths: Paths, name: str, project_root: Path | None
+    paths: Paths,
+    name: str,
+    project_root: Path | None,
+    overrides: dict | None = None,
 ) -> resolver.EffectiveProfile:
     try:
-        return resolver.resolve(paths, profile=name, project_root=project_root)
+        return resolver.resolve(paths, profile=name, project_root=project_root, overrides=overrides)
     except (resolver.ResolveError, profiles.ProfileError) as error:
         _fail_profile(paths, name, error)
 
 
 def _profile_names(paths: Paths) -> list[str]:
     return [getattr(name, "name", name) for name in profiles.list_global(paths)]
+
+
+def _active_name(paths: Paths, override: str | None) -> str:
+    """Explicit ``--profile`` wins; otherwise the stored active profile (default)."""
+    return override or profiles.get_active(paths)
+
+
+def _load_editable_profile(paths: Paths, name: str) -> profiles.Profile:
+    """Load a global profile for editing; the implicit ``default`` is created on save."""
+    try:
+        return profiles.load_global(paths, name)
+    except profiles.ProfileError as error:
+        if error.code == "profile_not_found" and name == profiles.DEFAULT_PROFILE_NAME:
+            return profiles.default_profile()
+        _fail_profile(paths, name, error)
 
 
 def _print_bool_map(title: str, mapping: dict[str, bool]) -> None:
@@ -290,12 +308,29 @@ def _enable(
     strict: bool,
     project_root: Path | None,
     noun: str,
+    profile: str,
 ) -> None:
     component = registry.resolve(paths, component_id, project_root)
     if component is None:
         known = ", ".join(item.id for item in _merged(paths, project_root)[0]) or "none"
         console.print(f"[red]unknown {noun}:[/red] {component_id} (known: {known})")
         raise typer.Exit(EXIT_USAGE)
+
+    if component.kind == Kind.agent.value:
+        # §7.1: report unsatisfied dependencies as warnings; never block the enable.
+        # Treat this agent as enabled so ``check_dependencies`` evaluates it.
+        effective = _resolve_effective(
+            paths, profile, project_root, overrides={"agents": {component.id: True}}
+        )
+        known_map = resolver.known_components(paths, project_root)
+        wanted = [
+            diagnostic
+            for diagnostic in resolver.check_dependencies(effective, known_map)
+            if component.id in diagnostic.message
+        ]
+        if wanted:
+            console.print("[yellow]dependency warnings[/yellow] (non-fatal)")
+            _print_diagnostics(wanted)
 
     if component.digest and component.audit_status in {"blocked", "modified_since_audit"}:
         console.print(
@@ -430,7 +465,7 @@ def skill_list(
     agent: str | None = typer.Option(
         None, "--agent", help="Show the assigned/candidate skill view for one agent id."
     ),
-    profile: str = typer.Option("default", "--profile", help="Profile to resolve for --agent."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile to resolve for --agent."),
 ) -> None:
     """List discovered and registered skills, or one agent's skill view."""
     paths = _paths()
@@ -438,7 +473,7 @@ def skill_list(
     if agent is None:
         _list(paths, project_root, Kind.skill, "Skills")
         return
-    _list_agent_skills(paths, agent, profile, project_root)
+    _list_agent_skills(paths, agent, _active_name(paths, profile), project_root)
 
 
 def _list_agent_skills(
@@ -478,12 +513,13 @@ def skill_enable(
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip the confirmation prompt."),
     strict: bool = typer.Option(False, "--strict", help="Apply strict thresholds."),
     project: str | None = typer.Option(None, help="Project root for .gaara/ skills."),
-    profile: str = typer.Option("default", "--profile", help="Profile to resolve the policy from."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
 ) -> None:
     """Snapshot, audit and enable one skill (single flow)."""
     paths = _paths()
     project_root = _project_root(project)
-    effective_strict = strict or _resolve_effective(paths, profile, project_root).policy.strict
+    name = _active_name(paths, profile)
+    effective_strict = strict or _resolve_effective(paths, name, project_root).policy.strict
     _enable(
         paths,
         component_id,
@@ -491,6 +527,7 @@ def skill_enable(
         strict=effective_strict,
         project_root=project_root,
         noun="skill",
+        profile=name,
     )
 
 
@@ -499,7 +536,7 @@ def skill_refresh(
     component_id: str = typer.Argument(..., help="Component id, e.g. local/minha-skill"),
     strict: bool = typer.Option(False, "--strict", help="Apply strict thresholds."),
     project: str | None = typer.Option(None, help="Project root for .gaara/ skills."),
-    profile: str = typer.Option("default", "--profile", help="Profile to resolve the policy from."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
 ) -> None:
     """Re-snapshot a skill from its source and audit the new content."""
     paths = _paths()
@@ -509,7 +546,8 @@ def skill_refresh(
         console.print(f"[red]unknown skill:[/red] {component_id}")
         raise typer.Exit(EXIT_USAGE)
 
-    effective_strict = strict or _resolve_effective(paths, profile, project_root).policy.strict
+    name = _active_name(paths, profile)
+    effective_strict = strict or _resolve_effective(paths, name, project_root).policy.strict
     before = component.digest
     _snapshot_and_audit(paths, component, strict=effective_strict)
 
@@ -551,12 +589,13 @@ def agent_enable(
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip the confirmation prompt."),
     strict: bool = typer.Option(False, "--strict", help="Apply strict thresholds."),
     project: str | None = typer.Option(None, help="Project root for .gaara/ agents."),
-    profile: str = typer.Option("default", "--profile", help="Profile to resolve the policy from."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
 ) -> None:
     """Audit and enable one agent."""
     paths = _paths()
     project_root = _project_root(project)
-    effective_strict = strict or _resolve_effective(paths, profile, project_root).policy.strict
+    name = _active_name(paths, profile)
+    effective_strict = strict or _resolve_effective(paths, name, project_root).policy.strict
     _enable(
         paths,
         component_id,
@@ -564,6 +603,7 @@ def agent_enable(
         strict=effective_strict,
         project_root=project_root,
         noun="agent",
+        profile=name,
     )
 
 
@@ -680,16 +720,17 @@ def profile_show(
 
 @profile_app.command("validate")
 def profile_validate(
-    profile: str = typer.Option("default", "--profile", help="Profile to validate."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile to validate."),
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
 ) -> None:
     """Resolve a profile and check references and dependencies."""
     paths = _paths()
     project_root = _project_root(project)
+    name = _active_name(paths, profile)
     try:
-        effective = resolver.resolve(paths, profile=profile, project_root=project_root)
+        effective = resolver.resolve(paths, profile=name, project_root=project_root)
     except (resolver.ResolveError, profiles.ProfileError) as error:
-        _fail_profile(paths, profile, error)
+        _fail_profile(paths, name, error)
 
     known = resolver.known_components(paths, project_root=project_root)
     diagnostics = list(effective.diagnostics)
@@ -704,15 +745,27 @@ def profile_validate(
 
 @app.command("audit")
 def audit(
-    component_id: str = typer.Argument(..., help="Component id, e.g. local/minha-skill"),
+    component_id: str | None = typer.Argument(None, help="Component id; omit with --all."),
+    all_components: bool = typer.Option(False, "--all", help="Audit every registered component."),
     json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
     strict: bool = typer.Option(False, "--strict", help="Apply strict decision thresholds."),
     project: str | None = typer.Option(None, help="Project root for .gaara/ components."),
-    profile: str = typer.Option("default", "--profile", help="Profile to resolve the policy from."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
 ) -> None:
     """Scan a component snapshot and report findings + decision (diagnostic; exit 0)."""
     paths = _paths()
     project_root = _project_root(project)
+    name = _active_name(paths, profile)
+    effective_strict = strict or _resolve_effective(paths, name, project_root).policy.strict
+
+    if all_components:
+        _audit_all(paths, effective_strict, json_output)
+        return
+
+    if component_id is None:
+        console.print("[red]missing component id[/red]: pass an id or --all")
+        raise typer.Exit(EXIT_USAGE)
+
     component = registry.resolve(paths, component_id, project_root)
     if component is None:
         if json_output:
@@ -741,7 +794,6 @@ def audit(
 
     # Manifest comes from the snapshot bytes, never the live source (T4 / §3.4).
     meta = _load_meta(root, kind, _slug_of(component))
-    effective_strict = strict or _resolve_effective(paths, profile, project_root).policy.strict
     result = security.scan_component(root, kind=kind, manifest=meta.manifest if meta else None)
     decision = security.decide(result.findings, strict=effective_strict)
 
@@ -761,6 +813,358 @@ def audit(
     console.print(f"worst: {result.worst or 'none'}")
     console.print(f"findings_digest: {result.findings_digest}")
     console.print(f"decision: {decision}")
+
+
+def _audit_payload(paths: Paths, component: Component, strict: bool) -> dict:
+    """Scan one component; returns the JSON payload. Raises ``SnapshotError``."""
+    kind = Kind(component.kind)
+    if component.digest:
+        root = revalidate(paths, component.digest)
+    elif component.source_path:
+        root = snapshot(component.source_path, paths).path
+    else:
+        raise SnapshotError("no_source", f"{component.id} has no source path")
+
+    meta = _load_meta(root, kind, _slug_of(component))
+    result = security.scan_component(root, kind=kind, manifest=meta.manifest if meta else None)
+    decision = security.decide(result.findings, strict=strict)
+    payload = {**result.to_dict(), "decision": decision}
+    payload["component_id"] = component.id
+    payload["kind"] = kind.value
+    payload["findings_digest"] = result.findings_digest
+    return payload
+
+
+def _audit_all(paths: Paths, strict: bool, json_output: bool) -> None:
+    """Run the single-audit logic over every registered component (diagnostic)."""
+    components = registry.list_components(paths)
+    payloads: list[dict] = []
+    for component in components:
+        try:
+            payloads.append(_audit_payload(paths, component, strict))
+        except SnapshotError as error:
+            payloads.append(
+                {"component_id": component.id, "error": error.code, "message": str(error)}
+            )
+
+    if json_output:
+        print(json.dumps(payloads, indent=2, sort_keys=True))
+        return
+
+    if not payloads:
+        console.print("[dim]no registered components to audit[/dim]")
+        return
+    table = Table(title="Audit — all components")
+    for column in ("component", "kind", "decision", "findings", "worst"):
+        table.add_column(column, overflow="fold")
+    for payload in payloads:
+        if "error" in payload:
+            table.add_row(payload["component_id"], "-", f"[red]{payload['error']}[/red]", "-", "-")
+            continue
+        table.add_row(
+            payload["component_id"],
+            payload["kind"],
+            payload["decision"],
+            str(payload.get("counts", {}).get("total", 0)),
+            str(payload.get("worst") or "none"),
+        )
+    console.print(table)
+    console.print(f"[dim]{len(payloads)} component(s) audited[/dim]")
+
+
+def _references(paths: Paths, component_id: str, kind: str, project_root: Path | None) -> list[str]:
+    """Human-readable references that block removing ``component_id``."""
+    references: list[str] = []
+    known = resolver.known_components(paths, project_root)
+    if kind == Kind.skill.value:
+        for other in known.values():
+            if other.kind == Kind.agent.value and component_id in other.required_skills:
+                references.append(f"required_skills of {other.id}")
+        for name in _profile_names(paths):
+            try:
+                profile = profiles.load_global(paths, name)
+            except profiles.ProfileError:
+                continue
+            for agent_id, skills in profile.assignments.items():
+                if component_id in skills:
+                    references.append(f"assigned to {agent_id} in profile {name!r}")
+    else:
+        for other in known.values():
+            if other.kind == Kind.agent.value and component_id in other.delegates_to:
+                references.append(f"delegates_to of {other.id}")
+    return references
+
+
+def _disable(paths: Paths, component_id: str, project_root: Path | None, noun: str) -> None:
+    component = registry.resolve(paths, component_id, project_root)
+    if component is None:
+        console.print(f"[red]unknown {noun}:[/red] {component_id}")
+        raise typer.Exit(EXIT_USAGE)
+    if not component.enabled:
+        console.print(f"[dim]already disabled[/dim] {component.id}")
+        return
+    component.enabled = False
+    registry.save(paths, component)
+    console.print(f"[green]disabled[/green] {component.id}")
+
+
+def _remove(
+    paths: Paths,
+    component_id: str,
+    project_root: Path | None,
+    *,
+    force: bool,
+    noun: str,
+) -> None:
+    component = registry.resolve(paths, component_id, project_root)
+    if component is None:
+        console.print(f"[red]unknown {noun}:[/red] {component_id}")
+        raise typer.Exit(EXIT_USAGE)
+
+    references = _references(paths, component.id, component.kind, project_root)
+    if references and not force:
+        console.print(f"[red]cannot remove {component.id}[/red]: still referenced by")
+        for reference in references:
+            console.print(f"  - {reference}")
+        console.print("[dim]pass --force to remove anyway[/dim]")
+        raise typer.Exit(EXIT_CONFLICT)
+
+    registry.remove(paths, component.id)
+    console.print(f"[green]removed[/green] {component.id}")
+
+
+def _assign(
+    paths: Paths,
+    skill_id: str,
+    agent_id: str,
+    profile_name: str,
+    project_root: Path | None,
+    *,
+    assign: bool,
+) -> None:
+    known = resolver.known_components(paths, project_root)
+    for component_id, wanted in ((skill_id, Kind.skill), (agent_id, Kind.agent)):
+        component = known.get(component_id)
+        if component is None or component.kind != wanted.value:
+            console.print(f"[red]unknown {wanted.value}:[/red] {component_id}")
+            raise typer.Exit(EXIT_USAGE)
+
+    skill = registry.resolve(paths, skill_id, project_root)
+    if skill is not None and skill.audit_status in {"blocked", "modified_since_audit"}:
+        console.print(
+            f"[red]refusing to assign[/red] {skill_id}: audit state is {skill.audit_status!r}"
+        )
+        raise typer.Exit(EXIT_SECURITY)
+
+    profile = _load_editable_profile(paths, profile_name)
+    current = list(profile.assignments.get(agent_id, []))
+    if assign:
+        if skill_id in current:
+            console.print(f"[dim]already assigned[/dim] {skill_id} -> {agent_id}")
+            return
+        current.append(skill_id)
+        verb = "assigned"
+    else:
+        if skill_id not in current:
+            console.print(f"[dim]not assigned[/dim] {skill_id} -> {agent_id}")
+            return
+        current.remove(skill_id)
+        verb = "unassigned"
+
+    if current:
+        profile.assignments[agent_id] = current
+    else:
+        profile.assignments.pop(agent_id, None)
+    profiles.save_global(paths, profile)
+    console.print(f"[green]{verb}[/green] {skill_id} -> {agent_id} (profile {profile_name!r})")
+
+
+def _doctor_context(paths: Paths, profile: str, project_root: Path | None) -> None:
+    """Print the approximate per-agent context cost (docs/ROADMAP.md Fase 4)."""
+    effective = _resolve_effective(paths, profile, project_root)
+    report = context_report.estimate(paths, effective, project_root=project_root)
+
+    table = Table(title=f"Context estimate — {report.profile}")
+    for column in ("agent", "prompt bytes", "skills", "total bytes", "≈ tokens"):
+        table.add_column(column, justify="left" if column == "agent" else "right")
+    for agent in sorted(report.agents, key=lambda item: item.approx_total_tokens, reverse=True):
+        table.add_row(
+            agent.agent_id,
+            str(agent.prompt_bytes),
+            str(len(agent.skills)),
+            str(agent.total_bytes),
+            str(agent.approx_total_tokens),
+        )
+    console.print(table)
+    console.print(
+        f"profile total: {report.total_bytes} bytes, ≈ {report.approx_total_tokens} tokens"
+    )
+    if report.top_contributors:
+        console.print("top contributors:")
+        for name, size in report.top_contributors:
+            console.print(f"  - {name}: {size} bytes")
+    if report.approximate:
+        console.print("[dim]≈ tokens = bytes/4, not exact token count[/dim]")
+
+
+@app.command("init")
+def init() -> None:
+    """Create the directory layout and the ``default`` profile (idempotent)."""
+    paths = _paths()
+    if profiles.DEFAULT_PROFILE_NAME not in _profile_names(paths):
+        try:
+            profiles.create(paths, profiles.DEFAULT_PROFILE_NAME)
+        except profiles.ProfileError as error:
+            console.print(f"[red]{error.code}[/red]: {error}")
+            raise typer.Exit(EXIT_VALIDATION) from error
+    console.print(f"config: {paths.config}")
+    console.print(f"data: {paths.data}")
+    console.print(f"state: {paths.state}")
+    console.print(f"active profile: {profiles.get_active(paths)}")
+
+
+@app.command("list")
+def list_components(
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """List every discovered/registered component (agents and skills)."""
+    paths = _paths()
+    components, issues = _merged(paths, _project_root(project))
+    if not components:
+        console.print(f"[dim]no components found in {paths.config}[/dim]")
+        _print_issues(issues)
+        return
+    table = Table(title="Components")
+    for column in ("kind", "id", "scope", "state", "audit", "enabled"):
+        table.add_column(column, overflow="fold")
+    for component in components:
+        table.add_row(
+            component.kind,
+            component.id,
+            component.scope,
+            "snapshotted" if component.digest else component.lifecycle,
+            _audit_label(component.audit_status),
+            "yes" if component.enabled else "no",
+        )
+    console.print(table)
+    _print_issues(issues)
+
+
+@app.command("validate")
+def validate(
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """Validate every on-disk profile: schema, references and dependencies."""
+    paths = _paths()
+    project_root = _project_root(project)
+    fatal = {"reference_missing", "dependency_missing", "delegates_to_missing"}
+    problems = 0
+    names = _profile_names(paths) or [profiles.DEFAULT_PROFILE_NAME]
+    for name in names:
+        try:
+            effective = resolver.resolve(paths, profile=name, project_root=project_root)
+        except (resolver.ResolveError, profiles.ProfileError) as error:
+            console.print(f"[red]{name}:[/red] {getattr(error, 'code', 'error')}: {error}")
+            problems += 1
+            continue
+        known = resolver.known_components(paths, project_root)
+        diagnostics = list(effective.diagnostics)
+        diagnostics.extend(resolver.check_dependencies(effective, known))
+        relevant = [diagnostic for diagnostic in diagnostics if diagnostic.code in fatal]
+        if relevant:
+            console.print(f"[red]profile {name}:[/red]")
+            _print_diagnostics(relevant)
+            problems += len(relevant)
+    if problems:
+        raise typer.Exit(EXIT_VALIDATION)
+    console.print("[green]ok[/green]")
+
+
+@skill_app.command("disable")
+def skill_disable(
+    component_id: str = typer.Argument(..., help="Skill id, e.g. local/minha-skill"),
+    project: str | None = typer.Option(None, help="Project root for .gaara/ skills."),
+) -> None:
+    """Disable a skill without deleting its package."""
+    _disable(_paths(), component_id, _project_root(project), "skill")
+
+
+@skill_app.command("remove")
+def skill_remove(
+    component_id: str = typer.Argument(..., help="Skill id, e.g. local/minha-skill"),
+    force: bool = typer.Option(False, "--force", help="Remove even if still referenced."),
+    project: str | None = typer.Option(None, help="Project root for .gaara/ skills."),
+) -> None:
+    """Remove a skill from managed state; the source directory is never deleted."""
+    _remove(_paths(), component_id, _project_root(project), force=force, noun="skill")
+
+
+@skill_app.command("assign")
+def skill_assign(
+    skill_id: str = typer.Argument(..., help="Skill id to assign."),
+    agent_id: str = typer.Argument(..., help="Agent id to assign the skill to."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+) -> None:
+    """Associate a skill to an agent in a profile. Never enables/installs the skill."""
+    paths = _paths()
+    _assign(paths, skill_id, agent_id, _active_name(paths, profile), None, assign=True)
+
+
+@skill_app.command("unassign")
+def skill_unassign(
+    skill_id: str = typer.Argument(..., help="Skill id to unassign."),
+    agent_id: str = typer.Argument(..., help="Agent id to unassign from."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+) -> None:
+    """Dissociate a skill from an agent in a profile."""
+    paths = _paths()
+    _assign(paths, skill_id, agent_id, _active_name(paths, profile), None, assign=False)
+
+
+@agent_app.command("disable")
+def agent_disable(
+    component_id: str = typer.Argument(..., help="Agent id, e.g. local/meu-agente"),
+    project: str | None = typer.Option(None, help="Project root for .gaara/ agents."),
+) -> None:
+    """Disable an agent without deleting its package."""
+    _disable(_paths(), component_id, _project_root(project), "agent")
+
+
+@agent_app.command("remove")
+def agent_remove(
+    component_id: str = typer.Argument(..., help="Agent id, e.g. local/meu-agente"),
+    force: bool = typer.Option(False, "--force", help="Remove even if still referenced."),
+    project: str | None = typer.Option(None, help="Project root for .gaara/ agents."),
+) -> None:
+    """Remove an agent from managed state; the source directory is never deleted."""
+    _remove(_paths(), component_id, _project_root(project), force=force, noun="agent")
+
+
+@profile_app.command("create")
+def profile_create(name: str = typer.Argument(..., help="New profile name.")) -> None:
+    """Create a new global profile."""
+    paths = _paths()
+    if name in _profile_names(paths):
+        console.print(f"[red]profile already exists:[/red] {name}")
+        raise typer.Exit(EXIT_VALIDATION)
+    try:
+        profiles.create(paths, name)
+    except profiles.ProfileError as error:
+        console.print(f"[red]{error.code}[/red]: {error}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+    console.print(f"[green]created[/green] {name}")
+
+
+@profile_app.command("use")
+def profile_use(name: str = typer.Argument(..., help="Profile name to activate.")) -> None:
+    """Set the active global profile."""
+    paths = _paths()
+    if name != profiles.DEFAULT_PROFILE_NAME and name not in _profile_names(paths):
+        available = ", ".join(_profile_names(paths)) or "none"
+        console.print(f"[red]profile not found:[/red] {name} (available: {available})")
+        raise typer.Exit(EXIT_USAGE)
+    profiles.set_active(paths, name)
+    console.print(f"[green]active profile:[/green] {name}")
 
 
 @app.command("install")
@@ -799,10 +1203,17 @@ def install(
 
 
 @app.command("doctor")
-def doctor() -> None:
+def doctor(
+    context: bool = typer.Option(False, "--context", help="Estimate per-agent context cost."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile to resolve."),
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
     """Validate store integrity, managed files and the host directory."""
     paths = _paths()
     problems = 0
+
+    if context:
+        _doctor_context(paths, _active_name(paths, profile), _project_root(project))
 
     table = Table(title="Snapshots")
     table.add_column("component")

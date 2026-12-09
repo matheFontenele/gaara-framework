@@ -1,7 +1,7 @@
 # ROADMAP — GAARA Framework
 
-> Estado em 2026-12-09. Fases 0A–1 concluídas; Fase 2 (perfis/resolver) e Fase 3
-> (security engine) com core implementado e revisão de segurança aplicada.
+> Estado em 2026-12-09. Fases 0A–4 com core implementado (Fase 3 com revisão de
+> segurança aplicada); Fase 5 (adapter OpenCode) é o próximo gate.
 
 ## Legenda
 
@@ -119,9 +119,27 @@ Implementado nesta rodada:
 Adiado: calibração contra `gaara-security` (21 scripts, `--online`) e expansão de
 permissões não-ampla no `carry_forward` (limitação declarada, §8.3).
 
-## Fase 4 — CLI e `doctor` ⬜
+## Fase 4 — CLI e `doctor` ✅ (install/uninstall/`doctor --host` ficam na Fase 5)
 
 Todos os comandos + `doctor --context` + confirmações + exit codes.
+
+Implementado nesta rodada:
+
+- Ciclo de vida: `agent|skill disable|remove [--force]` (remove recusa componente ainda
+  referenciado por `assignments`/`required_skills`/`routing.delegates_to`; nunca apaga a
+  origem), `skill assign|unassign` (edita o perfil ativo; recusa skill bloqueada; não
+  habilita/instala).
+- `init`, `list` (agentes+skills), `validate` (perfis em disco: schema/referências/
+  dependências), `audit --all [--json]`.
+- Perfis: `profile create|use` com **perfil ativo** (`get_active`/`set_active`); os
+  comandos passam a resolver o perfil ativo por padrão (`--profile` sobrepõe).
+- `doctor --context [--profile] [--project]`: estimativa aproximada por agente
+  (`context_report.estimate`, ≈ bytes/4, rotulada como aproximação) + total do perfil e
+  principais contribuintes.
+- `enable` de agente emite avisos de dependência (não-fatal). 204 testes verdes.
+
+Nota: `remove` considera referências de perfis globais; atribuições de perfil de projeto
+não são verificadas sem `--project` (ajustar quando necessário).
 
 ## Fase 5 — Adapter OpenCode ⬜
 

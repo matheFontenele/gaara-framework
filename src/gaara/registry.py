@@ -28,6 +28,7 @@ __all__ = [
     "from_candidate",
     "list_components",
     "load",
+    "remove",
     "resolve",
     "save",
     "utcnow",
@@ -106,6 +107,20 @@ def list_components(paths: Paths) -> list[Component]:
         for path in sorted(paths.components_dir.glob("*.json"))
     ]
     return sorted(components, key=lambda component: component.id)
+
+
+def remove(paths: Paths, component_id: str) -> bool:
+    """Delete the registry JSON for ``component_id`` under the state lock.
+
+    Only managed state is touched: the external source directory is never deleted.
+    Returns ``True`` when a record existed and was removed.
+    """
+    path = component_file(paths, component_id)
+    with file_lock(paths.locks_dir / "state.lock"):
+        if not path.is_file():
+            return False
+        path.unlink()
+        return True
 
 
 def from_candidate(candidate: Candidate) -> Component:
