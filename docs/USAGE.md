@@ -1,0 +1,131 @@
+# USAGE — GAARA Framework
+
+Quickstart and command reference for the Linux MVP. Contracts live in
+[`SPEC.md`](SPEC.md); acceptance criteria in [`ACCEPTANCE.md`](ACCEPTANCE.md).
+
+> Experimental/local MVP. Linux only. Not on PyPI; see [`RELEASE.md`](RELEASE.md).
+
+## Requirements
+
+- Linux (the only supported OS for the MVP).
+- Python 3.12+.
+- OpenCode `v2.2.0` as the host adapter target (see [`OPENCODE_SPIKE.md`](OPENCODE_SPIKE.md)).
+
+## Install (development)
+
+```bash
+pip install -e ".[dev]"
+gaara --help
+```
+
+## Environment
+
+All state is local and XDG-based; override the base directories with env vars:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GAARA_CONFIG_HOME` | `$XDG_CONFIG_HOME/gaara` | global profiles, active profile |
+| `GAARA_DATA_HOME` | `$XDG_DATA_HOME/gaara` | content-addressed store, registry |
+| `GAARA_STATE_HOME` | `$XDG_STATE_HOME/gaara` | locks, host inventory state |
+| `GAARA_OPENCODE_CONFIG_HOME` | `~/.config/opencode` | host config dir (adapter writes here) |
+| `GAARA_PACKAGES_HOME` | unset | enables discovery of `builtin/*` from a packages tree |
+
+`builtin/*` discovery is **opt-in**. To use the bundled starter pack from a checkout:
+
+```bash
+export GAARA_PACKAGES_HOME="$PWD/packages"
+```
+
+## Quickstart
+
+```bash
+# 0. Discover drop-in components from the configured dirs (and builtins if enabled)
+gaara init                 # create dirs, print where things live
+gaara list                 # agents + skills discovered
+
+# 1. Bring in a skill/agent (snapshot + hash + audit)
+gaara skill add ./my-skill
+gaara skill enable local/my-skill        # shows the audit summary; confirm to approve
+#    (strict mode requires typing the component id)
+
+# 2. Compose a profile and assign skills to agents
+gaara profile create starter
+gaara profile use starter
+gaara skill assign local/my-skill --agent local/my-agent
+gaara skill list --agent local/my-agent  # assigned + tag-based candidates
+
+# 3. Materialize into the host (OpenCode)
+gaara install --host opencode --dry-run  # show the plan, write nothing
+gaara install --host opencode            # writes skills/ + agents/ under the host dir
+
+# 4. Inspect and tear down
+gaara doctor --host opencode             # host drift + legacy symlink warning
+gaara doctor --context                   # approximate per-agent context cost
+gaara uninstall --host opencode          # removes managed files; preserves edited ones
+```
+
+`install --project <dir>` also writes `gaara.lock` (see `SPEC.md` §9).
+
+## Commands
+
+### Global
+
+| Command | Purpose |
+|---|---|
+| `gaara init` | create the config/data/state dirs and report paths |
+| `gaara list` | list discovered agents and skills |
+| `gaara validate` | validate manifests and profile references |
+| `gaara audit [--all] [--json] [--strict]` | scan components; `--all` re-audits everything |
+| `gaara install [--host opencode] [--dry-run] [--project DIR] [--profile NAME]` | materialize into the host |
+| `gaara uninstall [--host opencode] [--project DIR]` | remove managed host artifacts |
+| `gaara doctor [--context] [--host opencode] [--project DIR] [--profile NAME]` | health, drift, context estimate |
+
+### `skill`
+
+| Command | Purpose |
+|---|---|
+| `skill list [--agent ID] [--profile NAME]` | list skills; with `--agent`, show assigned + candidates |
+| `skill add PATH` | snapshot + audit a skill from a path |
+| `skill enable ID` | audit + request approval (strict types the id) |
+| `skill refresh ID` | re-snapshot and re-audit; may invalidate approval |
+| `skill disable ID` | stop hosting it (keeps the source) |
+| `skill remove ID [--force]` | remove a component (refuses if still referenced) |
+| `skill assign ID --agent AGENT` | assign to an agent in the active profile |
+| `skill unassign ID --agent AGENT` | remove the assignment |
+
+### `agent`
+
+`agent list`, `agent add PATH`, `agent enable ID`, `agent disable ID`,
+`agent remove ID [--force]` — same lifecycle as skills.
+
+### `project`
+
+`project trust`, `project untrust`, `project status` — gate reading a project's
+`.gaara/`. Trusting a project does **not** approve its components.
+
+### `profile`
+
+`profile list`, `profile show NAME`, `profile validate`, `profile create NAME`,
+`profile use NAME` (sets the active profile that other commands default to).
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | success |
+| 1 | usage error (bad args, missing TTY) |
+| 2 | validation error (invalid manifest/profile/schema) |
+| 3 | security (`blocked`, unresolved `approval_required`) |
+| 4 | integrity (`modified_since_audit`, `store_corrupt`) |
+| 5 | conflict (id collision, unmanaged host target, drift) |
+| 6 | lock timeout |
+
+`doctor` exits 0 even with problems; `doctor --strict` exits 3 on a security issue.
+
+## Security notes
+
+- **Scripts are never executed** during discovery, snapshot, audit, or install.
+- Findings are redacted (`<redacted len=N>`); the report never leaks secret material.
+- Per-agent skill scope (`skill: deny *` + `allow <id>`) is **exposure/attention
+  control, not confidentiality** — a skill that can read broadly may still read other
+  `SKILL.md` files. See [`SECURITY_MODEL.md`](SECURITY_MODEL.md) and `OPENCODE_SPIKE.md` §5.

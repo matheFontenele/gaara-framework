@@ -116,14 +116,14 @@ o comportamento observável de hoje.
 
 | Item | Situação |
 |---|---|
-| Licença da skill | MIT / © 2026 Matheus Fontenele — compatível com o framework (licença do framework `[OPEN]`, mas MIT é candidata natural) |
+| Licença da skill | MIT / © 2026 Matheus Fontenele — compatível com o framework, que também adota **MIT** (`LICENSE`) |
 | Autoria | mesmo autor do framework; sem material de terceiros identificado em `scripts/`, `references/` |
 | `docs/baseline/` | relatórios derivados de **DVWA** — verificar obrigações de atribuição antes de distribuir publicamente; recomendação: **não** empacotar baselines no componente |
 | `references/advisories/*.json` | dados de CVE com URLs NVD; redistribuição de dados NVD tem termos próprios — verificar antes de publicação |
 | Segredos no working tree | nenhum credencial real; achados são fixtures (`AKIA…EXAMPLE`, `sk-secret-value-…`, chaves PEM sintéticas) |
-| Segredos no histórico | busca heurística (`git log -S`) não encontrou credencial real; **não** é auditoria completa — fazer varredura completa (gitleaks/trufflehog) antes de release público |
+| Segredos no histórico | varredura completa do histórico (70 commits, 709 blobs) com `tools/scan_secrets_history.py` (stdlib, sem gitleaks/trufflehog): **38 achados, todos fixtures sintéticas** em `tests/`, `docs/baseline/` e `docs/triage-notes.md`; **0 credencial real**; exit 0. Padrões: AWS `AKIA…`, cabeçalho PEM + corpo base64, GitHub `ghp_`/`github_pat_`, OpenAI `sk-`, e `password/secret/token=` com valor não-placeholder. Nenhuma chave privada real no corpo histórico. |
 | `.gitignore` | cobre `dist/`, `.pytest_cache/`, `.venv/`, `.env*`, `TODO.local.md` — `dist/` não está versionado |
-| Bloqueadores para publicação | (1) atribuição dos baselines DVWA; (2) termos dos advisories NVD; (3) varredura completa de segredos em histórico |
+| Bloqueadores para publicação | (1) baselines DVWA: resolvido por **não** empacotar (ver `docs/THIRD_PARTY_NOTICES.md`); (2) termos dos advisories NVD: **pendente** — verificar redistribuição antes de publicação; (3) varredura de segredos em histórico: **concluída**, 0 credencial real (ver linha "Segredos no histórico"); (4) licença do framework: **resolvida — MIT** (`LICENSE`, `pyproject.toml`); resta apenas verificar termos NVD antes de publicação pública |
 
 ## 3. Decisão de migração
 

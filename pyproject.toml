@@ -5,6 +5,9 @@ build-backend = "hatchling.build"
 [project]
 name = "gaara-framework"
 dynamic = ["version"]
+description = "Local-first agent and skill manager (Linux MVP, OpenCode-first)."
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
   "pydantic>=2.7",
@@ -23,6 +26,21 @@ gaara = "gaara.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/gaara"]
 
+# sdist carries the builtin starter pack + docs/tests/schemas so a source
+# distribution is self-contained. The wheel ships only src/gaara (runtime);
+# builtin/* discovery stays opt-in via GAARA_PACKAGES_HOME (see RELEASE.md).
+[tool.hatch.build.targets.sdist]
+include = [
+  "src",
+  "packages",
+  "docs",
+  "tests",
+  "schemas",
+  "pyproject.toml",
+  "README.md",
+  "CHANGELOG.md",
+]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
@@ -38,7 +56,18 @@ select = ["E", "F", "I", "UP", "B", "SIM", "S"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# No --cov here on purpose: plain `pytest` stays fast. CI runs coverage as an
+# explicit command (`pytest --cov=gaara --cov-report=term-missing`).
 addopts = "-q"
+
+[tool.coverage.run]
+source = ["gaara"]
+
+[tool.coverage.report]
+show_missing = true
+# Floor measured at 89% (2026-12-10); set 2 points below so the gate is
+# meaningful but not brittle. Raise as coverage improves.
+fail_under = 87
 
 [tool.hatch.version]
 path = "src/gaara/__init__.py"

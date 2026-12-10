@@ -74,6 +74,17 @@ Versioning has not started; entries stay under `Unreleased` until the first rele
   freezes the `gaara-tree-v1` digests of the 10 builtins (`test_builtin_digests.py` detects
   drift). `doctor --host opencode` warns about the legacy `~/.config/opencode/skills/gaara`
   symlink (detection only). 252 tests green.
+- Phase 7: quality + local MVP release. `docs/ACCEPTANCE.md` maps all 25 criteria to owning
+  tests and `tests/acceptance/test_acceptance_map.py` fails on a stale citation (anti
+  doc-rot); new acceptance tests cover multi-agent assignment, explicit dry-run, pinned
+  host version, scope matrix, 2-process concurrency, Linux runtime guard and a no-exec
+  trap. CI now pins `ubuntu-24.04`/3.12, enforces a coverage gate (`fail_under = 87`,
+  measured ≈ 89%), a tracked-secret guard, and a `package` job (`python -m build`, wheel +
+  sdist). Usage docs (`docs/USAGE.md`), release docs (`docs/RELEASE.md`), framework license
+  **MIT** (`LICENSE`, `pyproject`), `docs/THIRD_PARTY_NOTICES.md`, and a stdlib secrets
+  history scan (`tools/scan_secrets_history.py`, result in `GAARA_MIGRATION.md` §2). Version
+  bumped to `0.1.0`; sdist ships `packages/` (builtins stay opt-in in the wheel). 262 tests
+  green.
 
 ### Security
 

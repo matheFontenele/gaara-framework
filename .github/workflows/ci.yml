@@ -16,3 +16,25 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+      - name: Coverage gate
+        run: pytest --cov=gaara --cov-report=term-missing
+      - name: Secret absence guard
+        run: |
+          if git ls-files | grep -E '^(dist/|build/)|\.pem$|\.key$|(^|/)\.env$'; then
+            echo "::error::tracked secret or build artifact found"
+            exit 1
+          fi
+
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build
+      - run: python -m build
+      - name: Assert wheel + sdist produced
+        run: |
+          ls dist/
+          ls dist/*.whl dist/*.tar.gz

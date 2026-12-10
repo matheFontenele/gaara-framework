@@ -1,7 +1,8 @@
 # ROADMAP — GAARA Framework
 
-> Estado em 2026-12-10. Fases 0A–6 com core implementado (Fases 3 e 5 revisadas por
-> segurança); Fase 7 (qualidade e release MVP) é o próximo gate.
+> Estado em 2026-12-10. Fases 0A–7 com core implementado (Fases 3 e 5 revisadas por
+> segurança). MVP local/experimental entregue; publicação pública depende dos itens de
+> licença/atribuição e da suíte golden LLM (sob demanda).
 
 ## Legenda
 
@@ -201,9 +202,34 @@ Adiado: suíte golden **LLM** (N/K) exige credencial de modelo; CI cobre só a v
 estrutural (`tests/golden/`). Remoção do symlink legado é instrução ao usuário, não
 automática. Empacotar `packages/` no wheel fica para a Fase 7.
 
-## Fase 7 — Qualidade e release MVP ⬜
+## Fase 7 — Qualidade e release MVP ✅ (golden LLM e publicação pública pendentes)
 
 Cobertura dos 25 critérios, CI completo, docs de uso, licença/atribuições, release local.
+
+Implementado nesta rodada:
+
+- **Rastreabilidade dos 25 critérios**: `docs/ACCEPTANCE.md` mapeia cada critério ao(s)
+  teste(s) dono(s); o meta-teste `tests/acceptance/test_acceptance_map.py` falha se uma
+  citação `caminho::teste` deixar de existir (anti doc-rot). Testes novos para os critérios
+  sem dono: multi-agente (6), dry-run explícito (15), versão fixada (16), matriz de escopo
+  (17), concorrência 2-processos (21), runtime-guard Linux (22), no-exec (23).
+- **CI completo** (`.github/workflows/ci.yml`): `ruff check` + `ruff format --check` +
+  `pytest`; gate de cobertura `pytest --cov=gaara` (`fail_under = 87`, medido ≈ 89%);
+  guarda de ausência de segredos (`git ls-files` barra `dist/`, `build/`, `*.pem`,
+  `*.key`, `.env`); job `package` que roda `python -m build` e exige wheel+sdist.
+- **Docs de uso**: `docs/USAGE.md` (quickstart, referência de comandos, env, exit codes,
+  notas de segurança) e `docs/RELEASE.md` (build local, artefatos, instalação, opt-in de
+  builtins).
+- **Licença/atribuições/segredos**: framework sob **MIT** (`LICENSE`, `pyproject`);
+  `docs/THIRD_PARTY_NOTICES.md` (skill MIT + dados NVD + exclusões);
+  `tools/scan_secrets_history.py` (varredura stdlib-only do histórico da skill) com
+  resultado registrado em `GAARA_MIGRATION.md` §2.
+- **Release local**: `__version__ = 0.1.0`; sdist carrega `packages/` (starter pack); wheel
+  leva só `src/gaara` (builtins continuam opt-in por `GAARA_PACKAGES_HOME`). 262 testes
+  verdes.
+
+Adiado: execução golden **LLM** (exige credencial, N/K) permanece sob demanda; publicação
+pública (PyPI) depende de verificar termos NVD/DVWA e não é objetivo do MVP local.
 
 ---
 
@@ -219,5 +245,5 @@ Cobertura dos 25 critérios, CI completo, docs de uso, licença/atribuições, r
 
 ## Decisões adiadas (não bloqueiam)
 
-Marca/domínio/comando, licença do framework, N/K dos golden LLM, overrides/forks,
-outros hosts, tradução PT→EN, runtime próprio.
+Marca/domínio/comando, N/K dos golden LLM, overrides/forks, outros hosts, tradução
+PT→EN, runtime próprio. (Licença do framework: **resolvida — MIT**.)
