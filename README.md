@@ -11,11 +11,12 @@ local by default.
 
 - **Platform:** Linux-only MVP.
 - **Initial host:** OpenCode first.
-- **Status:** Phase 6 (core) — discovery/store, profiles/resolver, security engine, the
-  management CLI, the OpenCode adapter, and the starter pack (5 agents + 5 skills) with the
-  migrated `builtin/gaara-security`. Remaining: quality + MVP release (Phase 7). See
-  [`docs/ROADMAP.md`](docs/ROADMAP.md).
-- **Availability:** Not yet ready for end-user use.
+- **Status:** MVP complete (Phases 0–7): discovery/store, profiles/resolver, security
+  engine, the management CLI, the OpenCode adapter, and the starter pack (5 agents + 5
+  skills) with the migrated `builtin/gaara-security`. Post-MVP adds per-agent model
+  overrides, agent-centric skill management, and an opt-in OpenCode panel plugin.
+  See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+- **Availability:** usable for the Linux + OpenCode workflow; interfaces may still change.
 
 The initial work establishes the project structure and development
 conventions. Features and interfaces will be specified before they are
@@ -44,6 +45,12 @@ Phase 4 implements the management CLI (lifecycle, profiles, `validate`, `doctor 
 Phase 5 implements the OpenCode adapter (agent + skill materialization, install/uninstall);
 Phase 6 packages the starter pack (5 agents + 5 skills) and migrates `builtin/gaara-security`;
 Phase 7 adds acceptance traceability, coverage/CI gates and the local MVP release.
+
+Post-MVP work adds per-agent model overrides (`agent.yaml` `model:` plus a profile `models:`
+map applied at install), agent-centric skill management (`gaara agent skills list/add/remove`
+with short names and `--apply`), and an opt-in OpenCode panel plugin (`gaara plugin install`)
+that lists agents and their skills in the sidebar and manages them from the command palette
+(`ctrl+g`). See [`docs/USAGE.md`](docs/USAGE.md).
 
 ## Development
 
