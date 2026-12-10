@@ -18,6 +18,7 @@ from rich.table import Table
 from gaara import (
     context_report,
     discovery,
+    hostplugin,
     lockfile,
     manifest,
     profiles,
@@ -47,10 +48,15 @@ project_app = typer.Typer(
 profile_app = typer.Typer(
     help="Inspect and validate effective profiles (global → project).", no_args_is_help=True
 )
+plugin_app = typer.Typer(
+    help="Install the GAARA OpenCode panel plugin (opt-in; edits host config).",
+    no_args_is_help=True,
+)
 app.add_typer(skill_app, name="skill")
 app.add_typer(agent_app, name="agent")
 app.add_typer(project_app, name="project")
 app.add_typer(profile_app, name="profile")
+app.add_typer(plugin_app, name="plugin")
 
 console = Console()
 
@@ -1407,3 +1413,45 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+@plugin_app.command("install")
+def plugin_install(
+    host: str = typer.Option("opencode", help="Target host (only 'opencode' in the MVP)."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show the plan without writing."),
+) -> None:
+    """Copy the GAARA panel plugin and register it in the host ``cli.json``."""
+    if host != "opencode":
+        console.print(f"[red]unsupported host:[/red] {host}")
+        raise typer.Exit(EXIT_USAGE)
+    paths = _paths()
+    try:
+        ops = hostplugin.install(paths, config_dir=opencode_config_dir(), dry_run=dry_run)
+    except RuntimeError as error:
+        console.print(f"[red]plugin install failed[/red]: {error}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+    prefix = "[dim]would [/dim]" if dry_run else ""
+    for op in ops:
+        console.print(f"{prefix}{op}")
+    if not dry_run:
+        console.print("[green]ok[/green] OpenCode reloads config automatically (or run /reload)")
+
+
+@plugin_app.command("uninstall")
+def plugin_uninstall(
+    host: str = typer.Option("opencode", help="Target host (only 'opencode' in the MVP)."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show the plan without writing."),
+) -> None:
+    """Remove the GAARA panel plugin and its host config entry."""
+    if host != "opencode":
+        console.print(f"[red]unsupported host:[/red] {host}")
+        raise typer.Exit(EXIT_USAGE)
+    paths = _paths()
+    try:
+        ops = hostplugin.uninstall(paths, config_dir=opencode_config_dir(), dry_run=dry_run)
+    except RuntimeError as error:
+        console.print(f"[red]plugin uninstall failed[/red]: {error}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+    prefix = "[dim]would [/dim]" if dry_run else ""
+    for op in ops:
+        console.print(f"{prefix}{op}")
