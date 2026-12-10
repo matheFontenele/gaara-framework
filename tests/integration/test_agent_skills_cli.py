@@ -96,6 +96,18 @@ def test_agent_skills_remove_short_names(paths: Paths) -> None:
     assert "no assigned skills" in listed.stdout
 
 
+def test_short_name_lifecycle_enable_disable_remove(paths: Paths) -> None:
+    _agent(paths)
+    _skill(paths)
+
+    assert runner.invoke(app, ["agent", "enable", AGENT_SLUG, "--yes"]).exit_code == 0
+    assert runner.invoke(app, ["skill", "enable", SKILL_SLUG, "--yes"]).exit_code == 0
+    assert runner.invoke(app, ["skill", "disable", SKILL_SLUG]).exit_code == 0
+    assert runner.invoke(app, ["agent", "disable", AGENT_SLUG]).exit_code == 0
+    assert runner.invoke(app, ["skill", "remove", SKILL_SLUG]).exit_code == 0
+    assert runner.invoke(app, ["agent", "remove", AGENT_SLUG]).exit_code == 0
+
+
 def test_agent_skills_add_unknown_skill_exits_usage(paths: Paths) -> None:
     _agent(paths)
     bad = runner.invoke(app, ["agent", "skills", "add", AGENT_SLUG, "nao-existe"])

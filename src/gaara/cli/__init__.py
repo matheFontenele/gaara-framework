@@ -592,7 +592,8 @@ def skill_list(
     if agent is None:
         _list(paths, project_root, Kind.skill, "Skills")
         return
-    _list_agent_skills(paths, agent, _active_name(paths, profile), project_root)
+    agent_id = _resolve_component_id(paths, agent, Kind.agent.value, project_root)
+    _list_agent_skills(paths, agent_id, _active_name(paths, profile), project_root)
 
 
 def _list_agent_skills(
@@ -654,6 +655,7 @@ def skill_enable(
     """Snapshot, audit and enable one skill (single flow)."""
     paths = _paths()
     project_root = _project_root(project)
+    component_id = _resolve_component_id(paths, component_id, Kind.skill.value, project_root)
     name = _active_name(paths, profile)
     effective_strict = strict or _resolve_effective(paths, name, project_root).policy.strict
     _enable(
@@ -677,6 +679,7 @@ def skill_refresh(
     """Re-snapshot a skill from its source and audit the new content."""
     paths = _paths()
     project_root = _project_root(project)
+    component_id = _resolve_component_id(paths, component_id, Kind.skill.value, project_root)
     component = registry.resolve(paths, component_id, project_root)
     if component is None:
         console.print(f"[red]unknown skill:[/red] {component_id}")
@@ -730,6 +733,7 @@ def agent_enable(
     """Audit and enable one agent."""
     paths = _paths()
     project_root = _project_root(project)
+    component_id = _resolve_component_id(paths, component_id, Kind.agent.value, project_root)
     name = _active_name(paths, profile)
     effective_strict = strict or _resolve_effective(paths, name, project_root).policy.strict
     _enable(
@@ -1232,7 +1236,10 @@ def skill_disable(
     project: str | None = typer.Option(None, help="Project root for .gaara/ skills."),
 ) -> None:
     """Disable a skill without deleting its package."""
-    _disable(_paths(), component_id, _project_root(project), "skill")
+    paths = _paths()
+    project_root = _project_root(project)
+    component_id = _resolve_component_id(paths, component_id, Kind.skill.value, project_root)
+    _disable(paths, component_id, project_root, "skill")
 
 
 @skill_app.command("remove")
@@ -1242,7 +1249,10 @@ def skill_remove(
     project: str | None = typer.Option(None, help="Project root for .gaara/ skills."),
 ) -> None:
     """Remove a skill from managed state; the source directory is never deleted."""
-    _remove(_paths(), component_id, _project_root(project), force=force, noun="skill")
+    paths = _paths()
+    project_root = _project_root(project)
+    component_id = _resolve_component_id(paths, component_id, Kind.skill.value, project_root)
+    _remove(paths, component_id, project_root, force=force, noun="skill")
 
 
 @skill_app.command("assign")
@@ -1253,6 +1263,8 @@ def skill_assign(
 ) -> None:
     """Associate a skill to an agent in a profile. Never enables/installs the skill."""
     paths = _paths()
+    skill_id = _resolve_component_id(paths, skill_id, Kind.skill.value, None)
+    agent_id = _resolve_component_id(paths, agent_id, Kind.agent.value, None)
     _assign(paths, skill_id, agent_id, _active_name(paths, profile), None, assign=True)
 
 
@@ -1264,6 +1276,8 @@ def skill_unassign(
 ) -> None:
     """Dissociate a skill from an agent in a profile."""
     paths = _paths()
+    skill_id = _resolve_component_id(paths, skill_id, Kind.skill.value, None)
+    agent_id = _resolve_component_id(paths, agent_id, Kind.agent.value, None)
     _assign(paths, skill_id, agent_id, _active_name(paths, profile), None, assign=False)
 
 
@@ -1273,7 +1287,10 @@ def agent_disable(
     project: str | None = typer.Option(None, help="Project root for .gaara/ agents."),
 ) -> None:
     """Disable an agent without deleting its package."""
-    _disable(_paths(), component_id, _project_root(project), "agent")
+    paths = _paths()
+    project_root = _project_root(project)
+    component_id = _resolve_component_id(paths, component_id, Kind.agent.value, project_root)
+    _disable(paths, component_id, project_root, "agent")
 
 
 @agent_app.command("remove")
@@ -1283,7 +1300,10 @@ def agent_remove(
     project: str | None = typer.Option(None, help="Project root for .gaara/ agents."),
 ) -> None:
     """Remove an agent from managed state; the source directory is never deleted."""
-    _remove(_paths(), component_id, _project_root(project), force=force, noun="agent")
+    paths = _paths()
+    project_root = _project_root(project)
+    component_id = _resolve_component_id(paths, component_id, Kind.agent.value, project_root)
+    _remove(paths, component_id, project_root, force=force, noun="agent")
 
 
 def _resolve_component_id(paths: Paths, ref: str, kind: str, project_root: Path | None) -> str:
