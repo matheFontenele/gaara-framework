@@ -19,7 +19,9 @@ def test_install_copies_files_and_is_idempotent(tmp_path):
     assert hostplugin.install(paths, config_dir=config_dir) != []
     dest = hostplugin.managed_plugin_dir(paths)
     assert dest.is_dir()
-    assert {p.name for p in dest.iterdir()} == {"tui.tsx", "agents.mjs"}
+    assert {p.name for p in dest.iterdir()} == {"tui.tsx", "agents.mjs", "runner.json"}
+    runner = json.loads((dest / "runner.json").read_text())
+    assert isinstance(runner["command"], list) and runner["command"]
 
     hostplugin.install(paths, config_dir=config_dir)  # second time
     data = json.loads((config_dir / "cli.json").read_text())

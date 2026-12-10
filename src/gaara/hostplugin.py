@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 from pathlib import Path
 
 from gaara.fsutil import atomic_write_text
@@ -23,11 +24,24 @@ PLUGIN_ID = "gaara-panel"
 PLUGIN_FILES = ("tui.tsx", "agents.mjs")
 CONFIG_FILE = "cli.json"
 BACKUP_SUFFIX = ".gaara-bak"
+RUNNER_FILE = "runner.json"
 
 
 def plugin_source_dir() -> Path:
     """The plugin files shipped inside the installed package."""
     return Path(__file__).resolve().parent / "plugin" / "opencode"
+
+
+def runner_command() -> list[str]:
+    """How the panel plugin invokes GAARA: the console script, else ``python -m gaara``.
+
+    The plugin runs in the host (JS) and shells out to the CLI; ``python -m gaara``
+    works because ``src/gaara/__main__.py`` exists.
+    """
+    found = shutil.which("gaara")
+    if found:
+        return [found]
+    return [sys.executable, "-m", "gaara"]
 
 
 def managed_plugin_dir(paths: Paths) -> Path:
@@ -86,6 +100,7 @@ def install(paths: Paths, *, config_dir: Path, dry_run: bool = False) -> list[st
     plugins = _plugins_list(data, cli_path)
 
     ops: list[str] = [f"copy {source} -> {dest}"]
+    ops.append(f"write {dest / RUNNER_FILE}")
     if url in plugins:
         ops.append(f"noop {url} already registered")
     else:
@@ -96,6 +111,9 @@ def install(paths: Paths, *, config_dir: Path, dry_run: bool = False) -> list[st
     dest.mkdir(parents=True, exist_ok=True)
     for name in PLUGIN_FILES:
         shutil.copy2(source / name, dest / name)
+    atomic_write_text(
+        dest / RUNNER_FILE, json.dumps({"command": runner_command()}, indent=2) + "\n"
+    )
 
     if url not in plugins:
         data["plugins"] = [*plugins, url]

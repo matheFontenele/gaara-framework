@@ -1,10 +1,11 @@
 // GAARA sidebar panel — a TUI-only OpenCode V2 plugin (see docs/planning/2026-12-10-gaara-*).
-// Registers a collapsible list of GAARA agents (`gaara-*`) in the native `sidebar.content`
-// slot: click a row to expand its skills. The active session agent's caret turns blue.
-// Reads only host data; never writes. If the API is missing, it registers nothing.
+// Shows GAARA agents (`gaara-*`) with collapsible skills in the native `sidebar.content`
+// slot, and manages an agent's skills from the command palette (`ctrl+g`) by shelling out
+// to the GAARA CLI. Reads host data; only writes through the CLI. Fail-safe if APIs missing.
 import { Plugin } from "@opencode/plugin/tui";
 import { createSignal, For, Show } from "solid-js";
 import { readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { gaaraAgents, shortName, toggleInSet } from "./agents.mjs";
@@ -25,6 +26,25 @@ function profileName() {
   } catch {
     return "default";
   }
+}
+
+// Written by `gaara plugin install`; without it the panel stays read-only.
+function runnerCommand() {
+  try {
+    const raw = readFileSync(
+      join(stateHome(), "host", "opencode", "plugins", "gaara-panel", "runner.json"),
+      "utf8",
+    );
+    const data = JSON.parse(raw);
+    if (Array.isArray(data.command) && data.command.length > 0) return data.command;
+  } catch {
+    // fall through
+  }
+  return null;
+}
+
+function skillIdOf(skill) {
+  return skill?.id ?? skill?.name ?? skill?.slug ?? "";
 }
 
 export default Plugin.define({
@@ -49,6 +69,90 @@ export default Plugin.define({
     };
     await refresh();
     const timer = setInterval(refresh, REFRESH_MS);
+
+    const manage = async () => {
+      const rows = gaaraAgents(agentData.list(location) ?? []);
+      if (rows.length === 0) {
+        context.ui.toast.show({ message: "Gaara: no agents", variant: "warning" });
+        return;
+      }
+      const agentId = await context.ui.dialog.select({
+        title: "Gaara — pick an agent",
+        options: rows.map((row) => ({ title: row.id, value: row.id, description: row.model })),
+      });
+      if (!agentId) return;
+
+      const agent = rows.find((row) => row.id === agentId);
+      const assigned = agent?.skills ?? [];
+      let available = [];
+      try {
+        await context.data.location.skill.sync?.(location);
+        available = (context.data.location.skill.list(location) ?? [])
+          .map(skillIdOf)
+          .filter((id) => id && !assigned.includes(id));
+      } catch {
+        available = [];
+      }
+      const options = [
+        ...assigned.map((skill) => ({ title: `remove  ${skill}`, value: `remove:${skill}` })),
+        ...available.map((skill) => ({ title: `add     ${skill}`, value: `add:${skill}` })),
+      ];
+      if (options.length === 0) {
+        context.ui.toast.show({ message: "Gaara: nothing to change", variant: "info" });
+        return;
+      }
+      const choice = await context.ui.dialog.select({
+        title: `Gaara — skills of ${agentId}`,
+        options,
+      });
+      if (!choice) return;
+
+      const runner = runnerCommand();
+      if (!runner) {
+        context.ui.toast.show({
+          message: "Gaara runner missing — run `gaara plugin install`",
+          variant: "error",
+        });
+        return;
+      }
+      const [verb, skill] = choice.split(/:(.+)/);
+      const args = [
+        ...runner.slice(1),
+        "agent",
+        "skills",
+        verb === "add" ? "add" : "remove",
+        agentId,
+        skill,
+      ];
+      if (verb === "add") args.push("--apply", "--yes");
+      const result = spawnSync(runner[0], args, { encoding: "utf8" });
+      const ok = result.status === 0;
+      const detail = (ok ? result.stdout : result.stderr || result.stdout || "").trim();
+      context.ui.toast.show({
+        title: ok ? "Gaara" : "Gaara error",
+        message: detail ? detail.split("\n").slice(-1)[0].slice(0, 160) : `${verb} ${skill}`,
+        variant: ok ? "success" : "error",
+      });
+      if (ok) await refresh();
+    };
+
+    try {
+      context.keymap.layer(() => ({
+        mode: "global",
+        commands: [
+          {
+            id: "gaara.manage",
+            title: "Gaara: manage agent skills",
+            group: "Gaara",
+            bind: "ctrl+g",
+            palette: true,
+            run: manage,
+          },
+        ],
+      }));
+    } catch {
+      // Keymap unavailable in this host: the panel stays read-only.
+    }
 
     // Repaint promptly when the session switches its active agent (best-effort; the
     // refresh tick also covers it if this event name is unavailable in a given host).

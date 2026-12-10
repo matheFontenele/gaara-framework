@@ -124,8 +124,9 @@ does all three in one command.
 
 ## Panel in OpenCode (plugin)
 
-Opt-in plugin that shows GAARA's agents (`gaara-*`) and their models in the native
-OpenCode sidebar slot (`sidebar.content`). It only reads host data; it never writes.
+Opt-in plugin that shows GAARA's agents (`gaara-*`) with collapsible skills in the native
+OpenCode sidebar slot (`sidebar.content`), and manages an agent's skills from the command
+palette. The panel only reads host data; mutations go through the GAARA CLI.
 
 ```sh
 gaara plugin install --host opencode     # copy the plugin + register it in cli.json
@@ -133,6 +134,10 @@ gaara plugin uninstall --host opencode   # remove it (preserves other plugins)
 gaara plugin install --dry-run           # plan only
 ```
 
+- In OpenCode, press `ctrl+g` (or run the palette command **Gaara: manage agent skills**):
+  pick an agent, then a skill to **add** (assign + enable + install) or **remove** (unassign).
+- This works by shelling out to this GAARA (`runner.json`, written by `plugin install`).
+  Without it the panel stays read-only.
 - This is the only command that edits host configuration (OpenCode `cli.json`, `plugins`).
   It is idempotent and takes a one-time `cli.json.gaara-bak` backup. Normal `gaara install`
   never touches host config.
