@@ -1,0 +1,6 @@
+schema_version: 1
+id: builtin/coding-standards
+name: Coding Standards
+description: Minimal diffs that match existing conventions and leave no dead code behind.
+tags: [coding, implementation, quality]
+entrypoint: SKILL.md

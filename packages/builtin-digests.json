@@ -1,0 +1,12 @@
+{
+  "builtin/codebase-research": "sha256:d9e2430ddab0a5abf8fc3f5eda1f255bedbb62ef2b219cd0e5a5d5679b4b96b4",
+  "builtin/coding-standards": "sha256:d8451c710dbe54016393fc4edf18c2c07fb9b0d521a650a3c7a7b1d7dfff2f6b",
+  "builtin/explorer": "sha256:c9a30300bef9effd6755b51136ac8009440b9dc1cece20b617e303f5ad6ff20a",
+  "builtin/gaara-security": "sha256:473d5fc83757030fe65d663917e5dd4174e04940a012740d343db2a49fb759d1",
+  "builtin/implementer": "sha256:520c647961255efa0e1636ade6c85fd4e98bda7930b52c028eadc1c6cb6b2d2d",
+  "builtin/orchestrator": "sha256:5f1464f59b3e5e458614f2926f5efe036a3190576e4b2541951d49da9b46eb9d",
+  "builtin/security": "sha256:57daae832f0e5483a10afa2215bd8f68ced0b36b291a426e68333c88239f947a",
+  "builtin/test-strategy": "sha256:3386b73ade09e7c06cf5f60d688b72a1dea54f01e86c8bd0cd2f058fd38fcf19",
+  "builtin/tester": "sha256:80a8d3b0b68cc04386be32c2424b5a8463333c38d6f27851d1e236d360981393",
+  "builtin/verification": "sha256:ef79999eac050e0d390f39f314a2eaf9c6e088649fdb3847fe1b1b87e2b5a53e"
+}

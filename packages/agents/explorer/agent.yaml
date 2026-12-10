@@ -1,0 +1,11 @@
+schema_version: 1
+id: builtin/explorer
+name: Explorer
+description: Read-only codebase reconnaissance that maps structure, entry points, and conventions without changing files.
+mode: subagent
+tags: [research, codebase]
+accepted_skill_tags: [research, codebase]
+capabilities: [read]
+permissions:
+  shell: ask
+  network: deny

@@ -1,0 +1,6 @@
+schema_version: 1
+id: builtin/codebase-research
+name: Codebase Research
+description: Map an unfamiliar repo, find entry points and conventions, and report findings with evidence.
+tags: [research, codebase]
+entrypoint: SKILL.md

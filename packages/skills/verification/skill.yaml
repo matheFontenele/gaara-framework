@@ -1,0 +1,6 @@
+schema_version: 1
+id: builtin/verification
+name: Verification
+description: Plan and run project-specific checks from the narrowest test to the full suite, with exact commands and exit codes.
+tags: [verification, quality]
+entrypoint: SKILL.md

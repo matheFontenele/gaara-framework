@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from gaara import trust
+from gaara import builtin, trust
 from gaara.manifest import ComponentMeta, ManifestError, load_agent, load_skill
 from gaara.models import Kind, Provenance, Scope
 from gaara.paths import Paths
@@ -82,6 +82,7 @@ def _scan_root(
     scope: Scope,
     result: DiscoveryResult,
     seen: dict[str, Candidate],
+    provenance: Provenance | None = None,
 ) -> None:
     if not root.is_dir():
         return
@@ -116,23 +117,60 @@ def _scan_root(
             )
             continue
 
-        provenance = Provenance.unknown if scope is Scope.project else detect_provenance(entry)
+        if provenance is not None:
+            resolved = provenance
+        elif scope is Scope.project:
+            resolved = Provenance.unknown
+        else:
+            resolved = detect_provenance(entry)
         candidate = Candidate(
             id=component_id,
             meta=meta,
             origin=origin,
             scope=scope,
             source_path=entry,
-            provenance=provenance,
+            provenance=resolved,
         )
         result.candidates.append(candidate)
         seen[component_id] = candidate
 
 
-def discover(paths: Paths, project_root: Path | str | None = None) -> DiscoveryResult:
-    """Discover global components, plus project components only when trusted."""
+def discover(
+    paths: Paths,
+    project_root: Path | str | None = None,
+    *,
+    builtin_root: Path | None = None,
+) -> DiscoveryResult:
+    """Discover global components, plus project components only when trusted.
+
+    Builtin ``packages/`` components are added only when a builtin root is available
+    (explicit argument, else ``GAARA_PACKAGES_HOME``). They never shadow or collide
+    with ``local/*`` (different ids) and are always ``user_authored``.
+    """
     result = DiscoveryResult()
     seen: dict[str, Candidate] = {}
+
+    if builtin_root is None:
+        builtin_root = builtin.package_root()
+    if builtin_root is not None:
+        _scan_root(
+            builtin_root / "skills",
+            Kind.skill,
+            "builtin",
+            Scope.global_,
+            result,
+            seen,
+            provenance=Provenance.user_authored,
+        )
+        _scan_root(
+            builtin_root / "agents",
+            Kind.agent,
+            "builtin",
+            Scope.global_,
+            result,
+            seen,
+            provenance=Provenance.user_authored,
+        )
 
     _scan_root(paths.skills_dir, Kind.skill, "local", Scope.global_, result, seen)
     _scan_root(paths.agents_dir, Kind.agent, "local", Scope.global_, result, seen)

@@ -1369,6 +1369,12 @@ def doctor(
     console.print(table)
 
     if host == "opencode":
+        legacy = opencode_config_dir() / "skills" / "gaara"
+        if legacy.is_symlink():
+            console.print(
+                f"[yellow]legacy unmanaged symlink[/yellow]: {legacy} -> "
+                f"{legacy.resolve()} (remove manually after migrating to `builtin/gaara-security`)"
+            )
         drift = opencode.inspect(paths)
         if drift:
             table = Table(title="Host drift")

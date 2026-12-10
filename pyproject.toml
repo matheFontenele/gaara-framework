@@ -26,6 +26,9 @@ packages = ["src/gaara"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Vendored skill payload (packages/skills/gaara-security) is shipped verbatim and must
+# not be refactored or lint-silenced; exclude it from framework lint/format.
+extend-exclude = ["packages/skills/gaara-security"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "S"]

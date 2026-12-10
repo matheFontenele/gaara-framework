@@ -1,0 +1,35 @@
+schema_version: 1
+profile:
+  name: starter
+  host: opencode
+agents:
+  builtin/orchestrator:
+    enabled: true
+  builtin/explorer:
+    enabled: true
+  builtin/implementer:
+    enabled: true
+  builtin/security:
+    enabled: true
+  builtin/tester:
+    enabled: true
+skills:
+  builtin/codebase-research:
+    enabled: true
+  builtin/coding-standards:
+    enabled: true
+  builtin/gaara-security:
+    enabled: true
+  builtin/verification:
+    enabled: true
+  builtin/test-strategy:
+    enabled: true
+assignments:
+  builtin/explorer:
+    skills: [builtin/codebase-research]
+  builtin/implementer:
+    skills: [builtin/coding-standards]
+  builtin/security:
+    skills: [builtin/gaara-security]
+  builtin/tester:
+    skills: [builtin/verification, builtin/test-strategy]

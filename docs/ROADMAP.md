@@ -1,7 +1,7 @@
 # ROADMAP — GAARA Framework
 
-> Estado em 2026-12-10. Fases 0A–5 com core implementado (Fase 3 e Fase 5 com revisão de
-> segurança aplicada); Fase 6 (starter pack + migração da Gaara) é o próximo gate.
+> Estado em 2026-12-10. Fases 0A–6 com core implementado (Fases 3 e 5 revisadas por
+> segurança); Fase 7 (qualidade e release MVP) é o próximo gate.
 
 ## Legenda
 
@@ -170,10 +170,36 @@ Adiado/limitação: enforcement real de `skill: deny` (carregar/não carregar) e
 com modelo; mutação de inventário é serializada mas `plan`→`apply` não é atômico (backup
 cobre o TOCTOU).
 
-## Fase 6 — Starter pack + migração da Gaara ⬜
+## Fase 6 — Starter pack + migração da Gaara ✅ (golden LLM sob demanda pendente)
 
 5 agentes, 5 skills, associações; empacotar `builtin/gaara-security`; golden LLM
 antes/depois; remover o symlink legado com instrução ao usuário.
+
+Implementado nesta rodada:
+
+- `gaara/builtin.py` + `discovery`: `builtin/*` descobertos **apenas** com
+  `GAARA_PACKAGES_HOME` apontando para `packages/` (opt-in; não altera a suíte padrão nem
+  os fluxos sem builtins). Autoria `user_authored`, escopo global; `builtin/foo` convive
+  com `local/foo`; duplicata de slug builtin vira `id_collision`.
+- Starter pack em `packages/`: 5 agentes (`orchestrator` primary + 4 subagents, com
+  `routing.delegates_to`) e 4 skills autorais (`codebase-research`, `coding-standards`,
+  `verification`, `test-strategy`). Manifests validam pelos modelos estritos.
+- `builtin/gaara-security`: empacotado **verbatim** do commit de release `4446ebe`
+  (v3.14.0, MIT) via `git archive` — `SKILL.md` + `references/` + `scripts/` + assets de
+  exemplo + `LICENSE`/`NOTICE` (49 arquivos, ~1,05 MiB, dentro dos limites §4.2); exclui
+  `assets/config.json`, `adapters/`, `docs/`, `tests/`, `dist/`, `.git`. A árvore de
+  trabalho do repo fonte estava suja (bump v3.15 não commitado) — por isso o pin no HEAD.
+- `packages/profiles/starter.yaml`: perfil com as associações obrigatórias
+  (explorer→codebase-research, implementer→coding-standards, security→gaara-security,
+  tester→verification+test-strategy, orchestrator→nenhuma).
+- `packages/builtin-digests.json`: vetor congelado `gaara-tree-v1` dos 10 builtins
+  (teste `test_builtin_digests.py` detecta drift). `doctor --host opencode` avisa o
+  symlink legado `~/.config/opencode/skills/gaara` (detecção; remoção manual).
+- 252 testes verdes.
+
+Adiado: suíte golden **LLM** (N/K) exige credencial de modelo; CI cobre só a validação
+estrutural (`tests/golden/`). Remoção do symlink legado é instrução ao usuário, não
+automática. Empacotar `packages/` no wheel fica para a Fase 7.
 
 ## Fase 7 — Qualidade e release MVP ⬜
 

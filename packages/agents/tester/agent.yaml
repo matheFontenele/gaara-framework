@@ -1,0 +1,11 @@
+schema_version: 1
+id: builtin/tester
+name: Tester
+description: Plans and runs project-specific verification, from the narrowest check to the full suite, with exact commands.
+mode: subagent
+tags: [testing, verification]
+accepted_skill_tags: [testing, verification, quality]
+capabilities: [read, shell]
+permissions:
+  shell: ask
+  network: deny

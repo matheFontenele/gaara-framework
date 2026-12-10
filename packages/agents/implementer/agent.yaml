@@ -1,0 +1,11 @@
+schema_version: 1
+id: builtin/implementer
+name: Implementer
+description: Makes minimal, correct code changes that match existing conventions and touch as little as possible.
+mode: subagent
+tags: [implementation, coding]
+accepted_skill_tags: [coding, implementation]
+capabilities: [read, write, shell]
+permissions:
+  shell: ask
+  network: deny

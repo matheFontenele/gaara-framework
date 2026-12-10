@@ -63,6 +63,17 @@ Versioning has not started; entries stay under `Unreleased` until the first rele
   `models.AgentManifest.mode`. Fixed after security review: the marker-before-frontmatter
   bug (verified broken on opencode v2.2.0 via `opencode debug agents`) and YAML injection
   via `description`. 234 tests green.
+- Phase 6: starter pack + Gaara migration. `builtin/*` discovery is opt-in via
+  `GAARA_PACKAGES_HOME` (`gaara/builtin.py` + `discovery.discover(..., builtin_root=)`);
+  existing flows are unchanged when it is unset. `packages/` ships 5 agents
+  (`orchestrator` primary + 4 subagents with `routing.delegates_to`) and 4 authored skills,
+  a `starter` profile with the mandatory `assignments` map, and the migrated
+  `builtin/gaara-security` packaged **verbatim** from released commit `4446ebe` (v3.14.0,
+  MIT) — `SKILL.md`/`references/`/`scripts/`/example assets kept byte-identical, personal
+  config and `adapters/`/`docs/`/`tests/`/`dist/` excluded. `packages/builtin-digests.json`
+  freezes the `gaara-tree-v1` digests of the 10 builtins (`test_builtin_digests.py` detects
+  drift). `doctor --host opencode` warns about the legacy `~/.config/opencode/skills/gaara`
+  symlink (detection only). 252 tests green.
 
 ### Security
 

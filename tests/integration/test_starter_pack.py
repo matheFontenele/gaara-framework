@@ -1,0 +1,76 @@
+"""Phase 6 starter pack: the 5 builtin agents, 4 skills, and the starter profile.
+
+Loads every owned component through the real `manifest.load_agent`/`load_skill`
+validators (so they must pass the strict Pydantic models) and asserts the profile's
+mandatory skill assignments. ``builtin/gaara-security`` is provided by another lane,
+so the profile is only checked to *reference* it — we never load that directory here.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+from gaara import manifest
+from gaara.models import OFFICIAL_TAGS, ProfileModel
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PACKAGES = REPO_ROOT / "packages"
+
+AGENT_SLUGS = ("orchestrator", "explorer", "implementer", "security", "tester")
+# Owned by this lane; `gaara-security` is another lane's content and is not loaded.
+SKILL_SLUGS = ("codebase-research", "coding-standards", "verification", "test-strategy")
+SECURITY_SKILL = "builtin/gaara-security"
+
+MANDATORY_ASSIGNMENTS = {
+    "builtin/explorer": ["builtin/codebase-research"],
+    "builtin/implementer": ["builtin/coding-standards"],
+    "builtin/security": [SECURITY_SKILL],
+    "builtin/tester": ["builtin/verification", "builtin/test-strategy"],
+}
+
+
+def test_agents_load_and_validate() -> None:
+    assert len(AGENT_SLUGS) == 5
+    for slug in AGENT_SLUGS:
+        directory = PACKAGES / "agents" / slug
+        meta = manifest.load_agent(directory)
+        assert meta.manifest is not None
+        assert meta.manifest.id == f"builtin/{slug}"
+        assert set(meta.tags) <= OFFICIAL_TAGS, meta.tags
+        assert (directory / meta.entrypoint).is_file(), meta.entrypoint
+
+
+def test_skills_load_and_validate() -> None:
+    assert len(SKILL_SLUGS) == 4  # + gaara-security (other lane) = 5 in the profile
+    for slug in SKILL_SLUGS:
+        directory = PACKAGES / "skills" / slug
+        meta = manifest.load_skill(directory)
+        assert meta.manifest is not None
+        assert meta.manifest.id == f"builtin/{slug}"
+        assert set(meta.tags) <= OFFICIAL_TAGS, meta.tags
+        assert (directory / meta.entrypoint).is_file(), meta.entrypoint
+
+
+def test_starter_profile_references_and_assignments() -> None:
+    data = yaml.safe_load((PACKAGES / "profiles" / "starter.yaml").read_text("utf-8"))
+    profile = ProfileModel.model_validate(data)
+
+    assert profile.profile.name == "starter"
+    assert profile.profile.host == "opencode"
+
+    # 5 agents enabled, 5 skills enabled (4 owned + gaara-security from another lane).
+    assert set(profile.agents) == {f"builtin/{slug}" for slug in AGENT_SLUGS}
+    assert len(profile.skills) == 5
+    assert SECURITY_SKILL in profile.skills
+
+    # The mandatory assignment map, exactly, and every referenced id is builtin/*.
+    assignments = {agent: entry.skills for agent, entry in profile.assignments.items()}
+    assert assignments == MANDATORY_ASSIGNMENTS
+
+    referenced = {*profile.agents, *profile.skills, *profile.assignments}
+    for skills in assignments.values():
+        referenced.update(skills)
+    for component_id in referenced:
+        assert component_id.startswith("builtin/"), component_id

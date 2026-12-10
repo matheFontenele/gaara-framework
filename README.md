@@ -11,9 +11,10 @@ local by default.
 
 - **Platform:** Linux-only MVP.
 - **Initial host:** OpenCode first.
-- **Status:** Phase 5 (core) — discovery/store, profiles/resolver, security engine, the
-  management CLI and the OpenCode adapter (agent + skill materialization). Remaining:
-  starter pack + Gaara migration (Phase 6). See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+- **Status:** Phase 6 (core) — discovery/store, profiles/resolver, security engine, the
+  management CLI, the OpenCode adapter, and the starter pack (5 agents + 5 skills) with the
+  migrated `builtin/gaara-security`. Remaining: quality + MVP release (Phase 7). See
+  [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - **Availability:** Not yet ready for end-user use.
 
 The initial work establishes the project structure and development

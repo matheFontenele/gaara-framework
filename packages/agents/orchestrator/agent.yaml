@@ -1,0 +1,18 @@
+schema_version: 1
+id: builtin/orchestrator
+name: Orchestrator
+description: Plans work, delegates to specialist subagents, and verifies the result instead of doing the work itself.
+mode: primary
+tags: [orchestration]
+accepted_skill_tags: [orchestration]
+capabilities: [read, subagent]
+permissions:
+  shell: ask
+  network: deny
+  subagent: allow
+routing:
+  delegates_to:
+    - builtin/explorer
+    - builtin/implementer
+    - builtin/security
+    - builtin/tester

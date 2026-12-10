@@ -1,0 +1,11 @@
+schema_version: 1
+id: builtin/security
+name: Security
+description: Defensive application-security review of code, changes, and their blast radius; refuses offensive and pentest work.
+mode: subagent
+tags: [security, appsec]
+accepted_skill_tags: [security, appsec, threat-modeling]
+capabilities: [read, shell]
+permissions:
+  shell: ask
+  network: deny
