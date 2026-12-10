@@ -160,18 +160,60 @@ export default Plugin.define({
       }
     };
 
+    const runGaara = (args) => {
+      const runner = runnerCommand();
+      if (!runner) return { ok: false, out: "runner ausente — rode `gaara plugin install`" };
+      try {
+        const result = spawnSync(runner[0], [...runner.slice(1), ...args], { encoding: "utf8" });
+        const out = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
+        return { ok: result.status === 0, out };
+      } catch (error) {
+        return { ok: false, out: String(error) };
+      }
+    };
+
+    const showText = (title, body) => {
+      const lines = (body || "(sem saída)").split("\n").slice(0, 200);
+      try {
+        context.ui.dialog.show(() => (
+          <box flexDirection="column">
+            <text>{title}</text>
+            <For each={lines}>{(line) => <text>{line.length > 0 ? line : " "}</text>}</For>
+          </box>
+        ));
+        context.ui.dialog.set({ size: "large", centered: true });
+      } catch {
+        context.ui.toast.show({
+          message: `${title}: ${(lines[0] || "").slice(0, 120)}`,
+          variant: "info",
+        });
+      }
+    };
+
+    const runAndShow = (title, args) => {
+      const { ok, out } = runGaara(args);
+      showText(`${title}${ok ? "" : " — erro"}`, out);
+    };
+
+    const runAndToast = async (title, args) => {
+      const { ok, out } = runGaara(args);
+      context.ui.toast.show({
+        title: ok ? title : `${title} — erro`,
+        message: out ? out.split("\n").slice(-1)[0].slice(0, 160) : "ok",
+        variant: ok ? "success" : "error",
+      });
+      if (ok) await refresh();
+    };
+
+    const confirmThen = async (question, title, args) => {
+      const ok = await context.ui.dialog.confirm({ title: "Gaara", message: question });
+      if (ok) await runAndToast(title, args);
+    };
+
     try {
       context.keymap.layer(() => ({
         mode: "global",
         commands: [
-          {
-            id: "gaara.manage",
-            title: "Gaara: manage agent skills",
-            group: "Gaara",
-            bind: "ctrl+g",
-            palette: true,
-            run: manage,
-          },
           {
             id: "gaara.list",
             title: "Gaara: listar agentes e skills",
@@ -179,6 +221,57 @@ export default Plugin.define({
             slash: { name: "gaara_list" },
             palette: true,
             run: showList,
+          },
+          {
+            id: "gaara.manage",
+            title: "Gaara: gerenciar skills do agente",
+            group: "Gaara",
+            bind: "ctrl+g",
+            slash: { name: "gaara_manage" },
+            palette: true,
+            run: manage,
+          },
+          {
+            id: "gaara.profile",
+            title: "Gaara: perfil ativo",
+            group: "Gaara",
+            slash: { name: "gaara_profile" },
+            palette: true,
+            run: () => runAndShow("Gaara — perfil", ["profile", "show", profileName()]),
+          },
+          {
+            id: "gaara.doctor",
+            title: "Gaara: doctor (drift do host)",
+            group: "Gaara",
+            slash: { name: "gaara_doctor" },
+            palette: true,
+            run: () => runAndShow("Gaara — doctor", ["doctor", "--host", "opencode"]),
+          },
+          {
+            id: "gaara.install",
+            title: "Gaara: instalar no host",
+            group: "Gaara",
+            slash: { name: "gaara_install" },
+            palette: true,
+            run: () =>
+              confirmThen("Rodar `gaara install` no host OpenCode?", "Gaara instalado", [
+                "install",
+                "--host",
+                "opencode",
+              ]),
+          },
+          {
+            id: "gaara.uninstall",
+            title: "Gaara: desinstalar do host",
+            group: "Gaara",
+            slash: { name: "gaara_uninstall" },
+            palette: true,
+            run: () =>
+              confirmThen(
+                "Rodar `gaara uninstall` (remove os artefatos GAARA do OpenCode)?",
+                "Gaara removido",
+                ["uninstall", "--host", "opencode"],
+              ),
           },
         ],
       }));
