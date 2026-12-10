@@ -47,10 +47,13 @@ Phase 6 packages the starter pack (5 agents + 5 skills) and migrates `builtin/ga
 Phase 7 adds acceptance traceability, coverage/CI gates and the local MVP release.
 
 Post-MVP work adds per-agent model overrides (`agent.yaml` `model:` plus a profile `models:`
-map applied at install), agent-centric skill management (`gaara agent skills list/add/remove`
-with short names and `--apply`), and an opt-in OpenCode panel plugin (`gaara plugin install`)
-that lists agents and their skills in the sidebar and manages them from the command palette
-(`ctrl+g`). See [`docs/USAGE.md`](docs/USAGE.md).
+map applied at install); agent-centric and skill-centric shortcuts (`gaara agent skills
+list/add/remove` and `gaara skill add PATH --agent A --apply` — import + assign + enable +
+install in one command, using short names); and an opt-in OpenCode panel plugin (`gaara plugin
+install`) that lists agents and their skills in the sidebar and manages them from the command
+palette. It registers `ctrl+g` and slash commands (`/gaara_list`, `/gaara_manage`,
+`/gaara_profile`, `/gaara_doctor`, `/gaara_install`, `/gaara_uninstall`). See
+[`docs/USAGE.md`](docs/USAGE.md).
 
 ## Development
 
