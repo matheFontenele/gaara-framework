@@ -12,10 +12,33 @@ export function modelLabel(model) {
 }
 
 /**
+ * Extract the skills an agent may use, from the host's resolved permission list
+ * (entries `{action:"skill", resource, effect}`). Keeps only allowed, concrete
+ * resources (drops the `*` wildcard), de-duped and sorted.
+ * @param {Array<{action?: string, resource?: string, effect?: string}> | undefined} permissions
+ * @returns {string[]}
+ */
+export function skillNames(permissions) {
+  if (!Array.isArray(permissions)) return [];
+  const names = permissions
+    .filter(
+      (entry) =>
+        entry &&
+        entry.action === "skill" &&
+        entry.effect === "allow" &&
+        typeof entry.resource === "string" &&
+        entry.resource !== "*",
+    )
+    .map((entry) => entry.resource);
+  return [...new Set(names)].sort((left, right) => left.localeCompare(right));
+}
+
+/**
  * Filter host agents to GAARA-managed ones (`gaara-*`) and project them for the panel.
- * Covers the collision fallback `gaara-local-<slug>` because both start with the prefix.
- * @param {Array<{id?: string, mode?: string, model?: {providerID?: string, id?: string}}>} agents
- * @returns {Array<{id: string, mode: string, model: string}>} sorted by id
+ * Primary agents sort first, then by id. Covers the collision fallback
+ * `gaara-local-<slug>` because both start with the prefix.
+ * @param {Array<{id?: string, mode?: string, model?: object, permissions?: object}>} agents
+ * @returns {Array<{id: string, mode: string, model: string, skills: string[]}>}
  */
 export function gaaraAgents(agents) {
   if (!Array.isArray(agents)) return [];
@@ -25,6 +48,7 @@ export function gaaraAgents(agents) {
       id: agent.id,
       mode: typeof agent.mode === "string" ? agent.mode : "",
       model: modelLabel(agent.model),
+      skills: skillNames(agent.permissions),
     }))
     .sort((left, right) => {
       const rank = (agent) => (agent.mode === "primary" ? 0 : 1);

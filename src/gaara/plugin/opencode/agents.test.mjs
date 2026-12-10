@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gaaraAgents, modelLabel } from "./agents.mjs";
+import { gaaraAgents, modelLabel, skillNames } from "./agents.mjs";
 
 test("modelLabel formats provider/id or empty", () => {
   assert.equal(modelLabel({ providerID: "9router", id: "Alucom" }), "9router/Alucom");
@@ -8,25 +8,56 @@ test("modelLabel formats provider/id or empty", () => {
   assert.equal(modelLabel({ providerID: "9router" }), "");
 });
 
-test("gaaraAgents keeps only gaara-* with model label; primary first, then sorted", () => {
+test("skillNames keeps allowed concrete skills, drops the wildcard, de-dupes, sorts", () => {
+  const permissions = [
+    { action: "skill", resource: "*", effect: "deny" },
+    { action: "skill", resource: "writing-plans", effect: "allow" },
+    { action: "skill", resource: "brainstorming", effect: "allow" },
+    { action: "skill", resource: "brainstorming", effect: "allow" },
+    { action: "skill", resource: "*", effect: "allow" },
+    { action: "read", resource: "x", effect: "allow" },
+  ];
+  assert.deepEqual(skillNames(permissions), ["brainstorming", "writing-plans"]);
+  assert.deepEqual(skillNames(undefined), []);
+});
+
+test("gaaraAgents keeps only gaara-*; primary first, then sorted; carries skills", () => {
   const input = [
     { id: "orchestrator", mode: "primary", model: { providerID: "9router", id: "Alucom" } },
-    { id: "gaara-tester", mode: "subagent", model: { providerID: "9router", id: "Alucom" } },
-    { id: "gaara-orchestrator", mode: "primary", model: { providerID: "9router", id: "Alucom" } },
+    {
+      id: "gaara-tester",
+      mode: "subagent",
+      model: { providerID: "9router", id: "Alucom" },
+      permissions: [{ action: "skill", resource: "test-driven-development", effect: "allow" }],
+    },
+    {
+      id: "gaara-orchestrator",
+      mode: "primary",
+      model: { providerID: "9router", id: "Alucom" },
+      permissions: [
+        { action: "skill", resource: "*", effect: "deny" },
+        { action: "skill", resource: "brainstorming", effect: "allow" },
+      ],
+    },
     { id: "gaara-explorer", mode: "subagent", model: { providerID: "9router", id: "lite-models" } },
     { id: "gaara-local-x", mode: "subagent" },
   ];
   assert.deepEqual(gaaraAgents(input), [
-    { id: "gaara-orchestrator", mode: "primary", model: "9router/Alucom" },
-    { id: "gaara-explorer", mode: "subagent", model: "9router/lite-models" },
-    { id: "gaara-local-x", mode: "subagent", model: "" },
-    { id: "gaara-tester", mode: "subagent", model: "9router/Alucom" },
+    { id: "gaara-orchestrator", mode: "primary", model: "9router/Alucom", skills: ["brainstorming"] },
+    { id: "gaara-explorer", mode: "subagent", model: "9router/lite-models", skills: [] },
+    { id: "gaara-local-x", mode: "subagent", model: "", skills: [] },
+    {
+      id: "gaara-tester",
+      mode: "subagent",
+      model: "9router/Alucom",
+      skills: ["test-driven-development"],
+    },
   ]);
 });
 
 test("gaaraAgents tolerates non-array / bad entries", () => {
   assert.deepEqual(gaaraAgents(undefined), []);
   assert.deepEqual(gaaraAgents([null, {}, { id: 42 }, { id: "gaara-a" }]), [
-    { id: "gaara-a", mode: "", model: "" },
+    { id: "gaara-a", mode: "", model: "", skills: [] },
   ]);
 });

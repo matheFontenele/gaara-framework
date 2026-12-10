@@ -60,7 +60,12 @@ export default Plugin.define({
           <box flexDirection="column">
             <text>GAARA · {profileName()}</text>
             <For each={rows}>
-              {(row) => <text>{`  ${row.id}  ${row.model || "—"}`}</text>}
+              {(row) => (
+                <box flexDirection="column">
+                  <text>{`  ${row.id}  ${row.model || "—"}`}</text>
+                  <text>{`    skills: ${row.skills.join(", ") || "—"}`}</text>
+                </box>
+              )}
             </For>
           </box>
         );
