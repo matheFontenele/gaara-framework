@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gaaraAgents, modelLabel, skillNames } from "./agents.mjs";
+import { gaaraAgents, modelLabel, skillNames, toggleInSet } from "./agents.mjs";
+
+test("toggleInSet adds then removes an id without mutating the input", () => {
+  const base = new Set(["a"]);
+  const added = toggleInSet(base, "b");
+  assert.deepEqual([...added].sort(), ["a", "b"]);
+  assert.deepEqual([...base], ["a"]); // input untouched
+  const removed = toggleInSet(added, "a");
+  assert.deepEqual([...removed], ["b"]);
+});
 
 test("modelLabel formats provider/id or empty", () => {
   assert.equal(modelLabel({ providerID: "9router", id: "Alucom" }), "9router/Alucom");

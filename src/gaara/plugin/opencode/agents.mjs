@@ -34,6 +34,20 @@ export function skillNames(permissions) {
 }
 
 /**
+ * Return a new Set with `id` toggled in/out, immutably (Solid reads a fresh
+ * reference as a change). Keeps the panel's expand/collapse state predictable.
+ * @param {Set<string>} set
+ * @param {string} id
+ * @returns {Set<string>}
+ */
+export function toggleInSet(set, id) {
+  const next = new Set(set);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+}
+
+/**
  * Filter host agents to GAARA-managed ones (`gaara-*`) and project them for the panel.
  * Primary agents sort first, then by id. Covers the collision fallback
  * `gaara-local-<slug>` because both start with the prefix.

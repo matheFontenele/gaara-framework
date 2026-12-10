@@ -1,17 +1,21 @@
 // GAARA sidebar panel — a TUI-only OpenCode V2 plugin (see docs/planning/2026-12-10-gaara-*).
-// Registers content in the native `sidebar.content` slot listing GAARA agents and their models.
-// Reads only host data; never writes. If the API is missing, it registers nothing (fail-safe).
+// Registers a collapsible list of GAARA agents (`gaara-*`) in the native `sidebar.content`
+// slot: click a row to expand its skills. Reads only host data; never writes. If the API
+// is missing, it registers nothing (fail-safe).
 import { Plugin } from "@opencode/plugin/tui";
 import { createSignal, For } from "solid-js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { gaaraAgents } from "./agents.mjs";
+import { gaaraAgents, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 
 function stateHome() {
-  return process.env.GAARA_STATE_HOME || join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "gaara");
+  return (
+    process.env.GAARA_STATE_HOME ||
+    join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "gaara")
+  );
 }
 
 function profileName() {
@@ -30,6 +34,9 @@ export default Plugin.define({
     if (!location || !agentData?.list || typeof context.ui?.slot !== "function") return;
 
     const [revision, setRevision] = createSignal(0);
+    const [expanded, setExpanded] = createSignal(new Set());
+    const toggle = (id) => setExpanded((current) => toggleInSet(current, id));
+
     const refresh = async () => {
       try {
         await agentData.sync?.(location);
@@ -45,6 +52,7 @@ export default Plugin.define({
       append: "sidebar.content",
       render: () => {
         revision(); // subscribe so a refresh re-renders
+        const open = expanded();
         let rows = [];
         try {
           rows = gaaraAgents(agentData.list(location) ?? []);
@@ -53,17 +61,22 @@ export default Plugin.define({
         }
         if (process.env.GAARA_PANEL_DUMP) {
           try {
-            writeFileSync(process.env.GAARA_PANEL_DUMP, JSON.stringify({ profile: profileName(), rows }, null, 2));
+            writeFileSync(
+              process.env.GAARA_PANEL_DUMP,
+              JSON.stringify({ profile: profileName(), rows }, null, 2),
+            );
           } catch {}
         }
         return (
           <box flexDirection="column">
-            <text>GAARA · {profileName()}</text>
+            <text>Gaara</text>
             <For each={rows}>
               {(row) => (
-                <box flexDirection="column">
-                  <text>{`  ${row.id}  ${row.model || "—"}`}</text>
-                  <text>{`    skills: ${row.skills.join(", ") || "—"}`}</text>
+                <box flexDirection="column" onMouseDown={() => toggle(row.id)}>
+                  <text>{`${open.has(row.id) ? "▾" : "▸"} ${row.id}  ${row.model || "—"}`}</text>
+                  {open.has(row.id) ? (
+                    <text>{`    skills: ${row.skills.join(", ") || "—"}`}</text>
+                  ) : null}
                 </box>
               )}
             </For>
