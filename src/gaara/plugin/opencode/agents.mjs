@@ -26,5 +26,8 @@ export function gaaraAgents(agents) {
       mode: typeof agent.mode === "string" ? agent.mode : "",
       model: modelLabel(agent.model),
     }))
-    .sort((left, right) => left.id.localeCompare(right.id));
+    .sort((left, right) => {
+      const rank = (agent) => (agent.mode === "primary" ? 0 : 1);
+      return rank(left) - rank(right) || left.id.localeCompare(right.id);
+    });
 }

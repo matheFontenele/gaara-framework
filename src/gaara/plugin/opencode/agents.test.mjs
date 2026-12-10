@@ -8,14 +8,16 @@ test("modelLabel formats provider/id or empty", () => {
   assert.equal(modelLabel({ providerID: "9router" }), "");
 });
 
-test("gaaraAgents keeps only gaara-* with model label, sorted", () => {
+test("gaaraAgents keeps only gaara-* with model label; primary first, then sorted", () => {
   const input = [
     { id: "orchestrator", mode: "primary", model: { providerID: "9router", id: "Alucom" } },
     { id: "gaara-tester", mode: "subagent", model: { providerID: "9router", id: "Alucom" } },
+    { id: "gaara-orchestrator", mode: "primary", model: { providerID: "9router", id: "Alucom" } },
     { id: "gaara-explorer", mode: "subagent", model: { providerID: "9router", id: "lite-models" } },
     { id: "gaara-local-x", mode: "subagent" },
   ];
   assert.deepEqual(gaaraAgents(input), [
+    { id: "gaara-orchestrator", mode: "primary", model: "9router/Alucom" },
     { id: "gaara-explorer", mode: "subagent", model: "9router/lite-models" },
     { id: "gaara-local-x", mode: "subagent", model: "" },
     { id: "gaara-tester", mode: "subagent", model: "9router/Alucom" },
