@@ -3,6 +3,7 @@ id: builtin/explorer
 name: Explorer
 description: Read-only codebase reconnaissance that maps structure, entry points, and conventions without changing files.
 mode: subagent
+model: 9router/lite-models
 tags: [research, codebase]
 accepted_skill_tags: [research, codebase]
 capabilities: [read]

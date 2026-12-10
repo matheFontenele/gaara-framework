@@ -13,7 +13,7 @@ from pathlib import Path
 import yaml
 
 from gaara import manifest
-from gaara.models import OFFICIAL_TAGS, ProfileModel
+from gaara.models import MODEL_PATTERN, OFFICIAL_TAGS, ProfileModel
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = REPO_ROOT / "packages"
@@ -39,6 +39,8 @@ def test_agents_load_and_validate() -> None:
         assert meta.manifest is not None
         assert meta.manifest.id == f"builtin/{slug}"
         assert set(meta.tags) <= OFFICIAL_TAGS, meta.tags
+        assert meta.manifest.model, slug
+        assert MODEL_PATTERN.fullmatch(meta.manifest.model), meta.manifest.model
         assert (directory / meta.entrypoint).is_file(), meta.entrypoint
 
 

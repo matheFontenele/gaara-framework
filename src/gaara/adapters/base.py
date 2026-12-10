@@ -26,6 +26,7 @@ class DesiredAgent:
     mode: str
     prompt_path: str
     allowed_skill_host_ids: tuple[str, ...] = ()
+    model: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

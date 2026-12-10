@@ -185,3 +185,39 @@ def test_install_project_writes_lockfile(paths: Paths, tmp_path: Path) -> None:
     assert {SKILL_ID, AGENT_ID} <= ids
     assert lock["host"]["host_version"] == "2.2.0"
     assert lock["assignments"][AGENT_ID] == [SKILL_ID]
+
+
+PACKAGES = Path(__file__).resolve().parents[2] / "packages"
+
+
+def test_profile_models_override_manifest_model(paths: Paths, monkeypatch) -> None:
+    # builtin/orchestrator's agent.yaml declares ``model: 9router/Alucom`` and its
+    # host id is ``gaara-orchestrator``.
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    enabled = runner.invoke(app, ["agent", "enable", "builtin/orchestrator", "--yes"])
+    assert enabled.exit_code == 0, enabled.stdout
+
+    target = _host() / "agents" / "gaara-orchestrator.md"
+
+    # No profile override: the manifest model wins.
+    baseline = runner.invoke(app, ["install", "--host", "opencode"])
+    assert baseline.exit_code == 0, baseline.stdout
+    assert "model: 9router/Alucom" in target.read_text(encoding="utf-8")
+
+    # Profile ``models`` overrides the manifest model at install time, no re-snapshot.
+    directory = paths.config / "profiles"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "conforto.yaml").write_text(
+        "schema_version: 1\n"
+        "profile:\n"
+        "  name: conforto\n"
+        "  host: opencode\n"
+        "models:\n"
+        "  builtin/orchestrator: 9router/lite-models\n",
+        encoding="utf-8",
+    )
+    applied = runner.invoke(app, ["install", "--host", "opencode", "--profile", "conforto"])
+    assert applied.exit_code == 0, applied.stdout
+    text = target.read_text(encoding="utf-8")
+    assert "model: 9router/lite-models" in text
+    assert "model: 9router/Alucom" not in text

@@ -24,6 +24,7 @@ def _write_profile(
     agents: dict[str, bool] | None = None,
     skills: dict[str, bool] | None = None,
     assignments: dict[str, list[str]] | None = None,
+    models: dict[str, str] | None = None,
     policy: str | None = None,
 ) -> None:
     lines = ["schema_version: 1", "profile:", f"  name: {name}", "  host: opencode"]
@@ -41,6 +42,9 @@ def _write_profile(
         for cid, values in assignments.items():
             lines.append(f"  {cid}:")
             lines.append(f"    skills: [{', '.join(values)}]")
+    if models:
+        lines.append("models:")
+        lines += [f"  {cid}: {model}" for cid, model in models.items()]
     directory = paths.config / "profiles"
     directory.mkdir(parents=True, exist_ok=True)
     (directory / f"{name}.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -152,6 +156,31 @@ def test_untrusted_project_profile_is_ignored(paths: Paths, tmp_path: Path) -> N
     assert effective.skills == {}
     assert "project" not in effective.layers
     assert any(d.code == "project_profile_untrusted" for d in effective.diagnostics)
+
+
+def test_resolve_models_are_carried_and_project_overrides(paths: Paths, tmp_path: Path) -> None:
+    _agent(paths, "agent-a")
+    _agent(paths, "agent-b")
+    _write_profile(
+        paths,
+        models={
+            "local/agent-a": "9router/lite-models",
+            "local/agent-b": "9router/Alucom",
+        },
+    )
+    project = _project(
+        tmp_path,
+        "schema_version: 1\nprofile:\n  name: default\nmodels:\n  local/agent-a: openai/gpt-4o\n",
+    )
+    trust.trust(paths, project)
+
+    effective = resolver.resolve(paths, project_root=project)
+
+    # Project overrides the shared key; the global-only key survives.
+    assert effective.models == {
+        "local/agent-a": "openai/gpt-4o",
+        "local/agent-b": "9router/Alucom",
+    }
 
 
 def test_project_policy_relaxation_is_reported(paths: Paths, tmp_path: Path) -> None:

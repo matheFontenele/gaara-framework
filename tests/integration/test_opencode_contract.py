@@ -122,6 +122,48 @@ def test_agent_description_cannot_inject_frontmatter(paths: Paths) -> None:
     assert body == prompt.decode()  # permissions did not leak into the body
 
 
+def test_agent_artifact_emits_model(paths: Paths) -> None:
+    """A set model becomes a frontmatter line between ``mode:`` and ``permissions:``."""
+    component_id = "local/modelado"
+    prompt = b"# Modelado\n\nbody stays verbatim.\n"
+    source = write_agent(
+        paths.agents_dir / "modelado",
+        agent_yaml=(
+            "schema_version: 1\n"
+            "name: Modelado\n"
+            "description: Agente com modelo\n"
+            "mode: subagent\n"
+            "prompt: PROMPT.md\n"
+        ),
+        prompt=prompt.decode(),
+    )
+    digest = snapshot(source, paths).digest
+
+    desired = DesiredState(
+        agents=(
+            DesiredAgent(
+                component_id=component_id,
+                host_id="gaara-local-modelado",
+                digest=digest,
+                description="Agente com modelo",
+                mode="subagent",
+                prompt_path="PROMPT.md",
+                model="9router/Alucom",
+            ),
+        )
+    )
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    text = (opencode.opencode_config_dir() / "agents" / "gaara-local-modelado.md").read_text(
+        encoding="utf-8"
+    )
+
+    assert text.count("model: 9router/Alucom") == 1
+    assert text.index("mode:") < text.index("model: 9router/Alucom") < text.index("permissions:")
+    frontmatter = text[len("---\n") :].partition("\n---\n")[2]
+    assert frontmatter.encode() == prompt  # body still verbatim
+
+
 def test_agent_artifact_without_assigned_skills(paths: Paths) -> None:
     source = write_agent(
         paths.agents_dir / "solitario",

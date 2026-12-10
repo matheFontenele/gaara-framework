@@ -43,6 +43,7 @@ class EffectiveProfile:
     skills: dict[str, bool]
     assignments: dict[str, list[str]]
     policy: Policy
+    models: dict[str, str] = field(default_factory=dict)
     layers: list[str] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
 
@@ -211,6 +212,11 @@ def resolve(
         _merge_toggles(skills, project_profile.skills, diagnostics)
         _merge_assignments(assignments, project_profile.assignments)
 
+    # Models are a preference, not security: a trusted project may override any key.
+    models = dict(global_profile.models)
+    if project_profile is not None:
+        models.update(project_profile.models)
+
     # --- merge policy (monotonic) -----------------------------------------
     policy = _apply_policy(Policy(), global_profile.policy, diagnostics)
     if project_profile is not None:
@@ -249,6 +255,7 @@ def resolve(
         skills=skills,
         assignments=assignments,
         policy=policy,
+        models=models,
         layers=layers,
         diagnostics=diagnostics,
     )

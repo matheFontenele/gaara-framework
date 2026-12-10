@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 ID_PATTERN = re.compile(r"^(builtin|local)/[a-z0-9]+(-[a-z0-9]+)*$")
 SLUG_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 HOST_SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
+MODEL_PATTERN = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._@:+-]+$")
 
 OFFICIAL_TAGS = frozenset(
     {
@@ -172,6 +173,7 @@ class AgentManifest(BaseModel):
     version: str | None = None
     description: str = Field(min_length=1, max_length=500)
     mode: Literal["primary", "subagent", "all"] | None = None
+    model: str | None = None
     prompt: str = "PROMPT.md"
     author: str | None = None
     license: str | None = None
@@ -198,6 +200,14 @@ class AgentManifest(BaseModel):
     @classmethod
     def _validate_prompt(cls, value: str) -> str:
         return _check_relative_path(value, "prompt")
+
+    @field_validator("model")
+    @classmethod
+    def _validate_model(cls, value: str | None) -> str | None:
+        if value is not None and not MODEL_PATTERN.fullmatch(value):
+            msg = f"invalid model (expected provider/model): {value!r}"
+            raise ValueError(msg)
+        return value
 
     @field_validator("tags", "accepted_skill_tags")
     @classmethod
@@ -400,6 +410,10 @@ class ProfileModel(BaseModel):
     agents: dict[str, ComponentToggle] = Field(default_factory=dict)
     skills: dict[str, ComponentToggle] = Field(default_factory=dict)
     assignments: dict[str, AssignmentEntry] = Field(default_factory=dict)
+    # Per-agent model overrides, ``{component_id: "provider/model"}``. Applied on top
+    # of ``agent.yaml.model`` at install time, so changing a model needs only
+    # ``gaara install`` — never a re-snapshot or a digest change (docs/SPEC.md §8.1).
+    models: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("agents", "skills", "assignments")
     @classmethod
@@ -407,5 +421,17 @@ class ProfileModel(BaseModel):
         for key in value:
             if not ID_PATTERN.fullmatch(key):
                 msg = f"invalid component id: {key!r}"
+                raise ValueError(msg)
+        return value
+
+    @field_validator("models")
+    @classmethod
+    def _validate_models(cls, value: dict[str, str]) -> dict[str, str]:
+        for component_id, model in value.items():
+            if not ID_PATTERN.fullmatch(component_id):
+                msg = f"invalid component id in models: {component_id!r}"
+                raise ValueError(msg)
+            if not MODEL_PATTERN.fullmatch(model):
+                msg = f"invalid model (expected provider/model): {model!r}"
                 raise ValueError(msg)
         return value

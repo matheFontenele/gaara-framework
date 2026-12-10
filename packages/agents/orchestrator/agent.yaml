@@ -3,6 +3,7 @@ id: builtin/orchestrator
 name: Orchestrator
 description: Plans work, delegates to specialist subagents, and verifies the result instead of doing the work itself.
 mode: primary
+model: 9router/Alucom
 tags: [orchestration]
 accepted_skill_tags: [orchestration]
 capabilities: [read, subagent]

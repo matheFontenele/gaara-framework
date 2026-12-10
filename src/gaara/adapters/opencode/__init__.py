@@ -235,6 +235,10 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
         f"# gaara:managed component={agent.component_id} source={agent.digest}",
         f"description: {json.dumps(agent.description)}",
         f"mode: {agent.mode}",
+    ]
+    if agent.model:
+        lines.append(f"model: {agent.model}")
+    lines += [
         "permissions:",
         "  - action: skill",
         '    resource: "*"',

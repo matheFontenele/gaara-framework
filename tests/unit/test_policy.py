@@ -92,6 +92,7 @@ def test_profile_model_defaults() -> None:
     assert model.agents == {}
     assert model.skills == {}
     assert model.assignments == {}
+    assert model.models == {}
 
 
 def test_profile_model_rejects_unknown_key() -> None:
@@ -133,3 +134,44 @@ def test_profile_model_rejects_bad_host() -> None:
 def test_profile_model_rejects_bad_profile_name() -> None:
     with pytest.raises(ValidationError):
         ProfileModel.model_validate({"schema_version": 1, "profile": {"name": "Not A Slug"}})
+
+
+def test_profile_model_accepts_valid_models() -> None:
+    model = ProfileModel.model_validate(
+        {
+            "schema_version": 1,
+            "profile": {"name": "default"},
+            "models": {
+                "builtin/orchestrator": "9router/lite-models",
+                "local/pesquisador": "openai/gpt-4o@2024-05-13",
+            },
+        }
+    )
+    assert model.models == {
+        "builtin/orchestrator": "9router/lite-models",
+        "local/pesquisador": "openai/gpt-4o@2024-05-13",
+    }
+
+
+@pytest.mark.parametrize("bad_key", ["orchestrator", "external/foo", "builtin/Bad", "builtin//x"])
+def test_profile_model_rejects_bad_model_key(bad_key: str) -> None:
+    with pytest.raises(ValidationError):
+        ProfileModel.model_validate(
+            {
+                "schema_version": 1,
+                "profile": {"name": "default"},
+                "models": {bad_key: "9router/lite-models"},
+            }
+        )
+
+
+@pytest.mark.parametrize("bad_model", ["lite-models", "9router/", "/x", "9router lite"])
+def test_profile_model_rejects_bad_model_value(bad_model: str) -> None:
+    with pytest.raises(ValidationError):
+        ProfileModel.model_validate(
+            {
+                "schema_version": 1,
+                "profile": {"name": "default"},
+                "models": {"builtin/orchestrator": bad_model},
+            }
+        )

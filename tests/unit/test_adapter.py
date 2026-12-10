@@ -167,6 +167,40 @@ def test_apply_writes_artifact_and_is_idempotent(paths: Paths, tmp_path: Path) -
     assert not second.has_changes
 
 
+def test_agent_model_emitted_only_when_set(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_agent(paths, tmp_path, "agent-src")
+    with_model = DesiredAgent(
+        component_id="local/meu",
+        host_id="gaara-local-meu",
+        digest=digest,
+        description="Agente",
+        mode="subagent",
+        prompt_path="PROMPT.md",
+        model="9router/Alucom",
+    )
+    desired = DesiredState(agents=(with_model,))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+    text = (opencode.opencode_config_dir() / "agents" / "gaara-local-meu.md").read_text(
+        encoding="utf-8"
+    )
+    assert "model: 9router/Alucom" in text
+
+    without = DesiredAgent(
+        component_id="local/outro",
+        host_id="gaara-local-outro",
+        digest=digest,
+        description="Agente",
+        mode="subagent",
+        prompt_path="PROMPT.md",
+    )
+    desired2 = DesiredState(agents=(without,))
+    opencode.apply(paths, opencode.plan(paths, desired2), desired2)
+    text2 = (opencode.opencode_config_dir() / "agents" / "gaara-local-outro.md").read_text(
+        encoding="utf-8"
+    )
+    assert "model:" not in text2
+
+
 # --- uninstall --------------------------------------------------------------
 
 

@@ -10,7 +10,7 @@ decides whether a project's profile may be read (docs/SPEC.md §13).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -51,6 +51,7 @@ class Profile:
     assignments: dict[str, list[str]]
     policy: Policy
     scope: str
+    models: dict[str, str] = field(default_factory=dict)
     path: Path | None = None
 
 
@@ -85,6 +86,7 @@ def parse_profile(text: str, *, scope: str, path: Path | None = None) -> Profile
         assignments={key: list(entry.skills) for key, entry in model.assignments.items()},
         policy=model.policy,
         scope=scope,
+        models=dict(model.models),
         path=path,
     )
 
@@ -182,6 +184,7 @@ def save_global(paths: Paths, profile: Profile) -> None:
             key: AssignmentEntry(skills=list(value))
             for key, value in sorted(profile.assignments.items())
         },
+        models=dict(profile.models),
     )
     text = yaml.safe_dump(model.model_dump(mode="json"), sort_keys=True, allow_unicode=True)
     path = global_profile_path(paths, profile.name)

@@ -266,11 +266,20 @@ skills:
 assignments:
   builtin/security:
     skills: [builtin/gaara-security]
+models:
+  builtin/orchestrator: 9router/lite-models
 ```
 
 - Só referenciar componentes instalados; ausente ⇒ erro de validação (não é "aviso que
   finge existir").
 - `enabled: true` num componente não auditado/aprovado ⇒ erro `approval_required`.
+- `models` (opcional): mapa `{component_id: "provider/model"}` que **sobrepõe** o
+  `model` declarado no `agent.yaml` do componente no momento do `gaara install`.
+  Chave casa o id do componente (`builtin/*` ou `local/*`); valor casa
+  `provider/model`. Diferente de `policy`, modelo é **preferência, não segurança**:
+  um perfil de projeto confiado pode sobrepor qualquer chave. Como o override só é
+  aplicado na instalação, trocar um modelo exige apenas `gaara install` — nenhum novo
+  snapshot, nenhum digest alterado.
 - Perfis de projeto: `.gaara/profile.yaml`, mesmos campos, escopo restrito ao projeto.
 
 ### 8.2 Precedência (não-segurança)
