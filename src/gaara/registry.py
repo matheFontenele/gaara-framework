@@ -7,6 +7,7 @@ resolved from ``Paths`` so tests never touch a real profile.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -28,6 +29,7 @@ __all__ = [
     "from_candidate",
     "list_components",
     "load",
+    "match_ref",
     "remove",
     "resolve",
     "save",
@@ -151,3 +153,16 @@ def resolve(
     if candidate is not None:
         return from_candidate(candidate)
     return None
+
+
+def match_ref(ref: str, candidates: Iterable[str]) -> list[str]:
+    """Match a component reference against ids: exact id first, else unique slug suffix.
+
+    ``candidates`` are component ids (e.g. ``builtin/orchestrator``). Returns a sorted
+    list of matches: one element means the ref resolves, empty means unknown, and more
+    than one means ambiguous. Callers report the outcome; this never guesses.
+    """
+    ids = sorted(set(candidates))
+    if ref in ids:
+        return [ref]
+    return [component_id for component_id in ids if component_id.split("/", 1)[-1] == ref]
