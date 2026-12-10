@@ -3,7 +3,7 @@
 // slot: click a row to expand its skills. Reads only host data; never writes. If the API
 // is missing, it registers nothing (fail-safe).
 import { Plugin } from "@opencode/plugin/tui";
-import { createSignal, For } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -74,9 +74,11 @@ export default Plugin.define({
               {(row) => (
                 <box flexDirection="column" onMouseDown={() => toggle(row.id)}>
                   <text>{`${open.has(row.id) ? "▾" : "▸"} ${row.id}  ${row.model || "—"}`}</text>
-                  {open.has(row.id) ? (
-                    <text>{`    skills: ${row.skills.join(", ") || "—"}`}</text>
-                  ) : null}
+                  <Show when={open.has(row.id)}>
+                    <For each={row.skills} fallback={<text>    • —</text>}>
+                      {(skill) => <text>{`    • ${skill}`}</text>}
+                    </For>
+                  </Show>
                 </box>
               )}
             </For>
