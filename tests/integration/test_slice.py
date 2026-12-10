@@ -109,9 +109,15 @@ def test_executable_bit_survives_snapshot_and_install(paths: Paths) -> None:
 
 def test_unmanaged_target_is_refused(paths: Paths) -> None:
     drop_in(paths, "colisao", "# Colisao\n")
-    occupied = Path(os.environ["GAARA_OPENCODE_CONFIG_HOME"]) / "skills" / "colisao"
+    host = Path(os.environ["GAARA_OPENCODE_CONFIG_HOME"])
+    # Both the preferred id and its local fallback (SPEC §2.3) are occupied by
+    # content GAARA does not manage, so the install must fail closed.
+    occupied = host / "skills" / "colisao"
     occupied.mkdir(parents=True)
     (occupied / "SKILL.md").write_text("user content\n", encoding="utf-8")
+    fallback = host / "skills" / "gaara-local-colisao"
+    fallback.mkdir(parents=True)
+    (fallback / "SKILL.md").write_text("user content\n", encoding="utf-8")
 
     assert runner.invoke(app, ["skill", "enable", "local/colisao", "--yes"]).exit_code == 0
     install = runner.invoke(app, ["install"])

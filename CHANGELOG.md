@@ -52,6 +52,17 @@ Versioning has not started; entries stay under `Unreleased` until the first rele
   estimates per-agent context cost (`context_report.estimate`, ≈ bytes/4, labelled
   approximate) with per-profile totals and top contributors. `enable` warns on missing
   agent dependencies (non-fatal). 204 tests green.
+- Phase 5: OpenCode adapter. `adapters/base.py` host-neutral contract + `adapters/opencode`
+  `plan`/`apply`/`uninstall`/`inspect` with idempotency, managed inventory (`content_sha256`
+  per file), backups and fail-closed conflict handling. Agent materialization (SPEC §14):
+  frontmatter starts with a `# gaara:managed …` YAML comment, `description` JSON-quoted
+  (injection-safe), `skill: deny *` + `allow <id>` per assignment, verbatim prompt body.
+  Skill id collision fallback (`gaara-local-<slug>`) applied consistently. `install
+  --host opencode [--dry-run]`, `uninstall --host opencode`, `doctor --host opencode`
+  (drift), `gaara.lock` on `--project`; host mutation serialized under `host.lock`.
+  `models.AgentManifest.mode`. Fixed after security review: the marker-before-frontmatter
+  bug (verified broken on opencode v2.2.0 via `opencode debug agents`) and YAML injection
+  via `description`. 234 tests green.
 
 ### Security
 

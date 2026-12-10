@@ -1,0 +1,368 @@
+"""Unit tests for the OpenCode adapter (docs/ROADMAP.md Fase 5).
+
+Exercises the frozen ``gaara.adapters.opencode`` API directly against real store
+snapshots: id mapping (incl. the skill collision fallback), plan actions, apply
+idempotency, uninstall (remove vs preserve) and inspect drift states.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+from pathlib import Path
+
+import pytest
+
+from gaara.adapters import opencode
+from gaara.adapters.base import DesiredAgent, DesiredSkill, DesiredState, Plan
+from gaara.paths import Paths
+from gaara.store import snapshot
+
+
+def _snapshot_skill(paths: Paths, tmp_path: Path, name: str, body: str = "# Skill\n") -> str:
+    root = tmp_path / name
+    root.mkdir(parents=True)
+    (root / "SKILL.md").write_text(body, encoding="utf-8")
+    return snapshot(root, paths).digest
+
+
+def _snapshot_agent(paths: Paths, tmp_path: Path, name: str, prompt: str = "# Agent\n") -> str:
+    root = tmp_path / name
+    root.mkdir(parents=True)
+    (root / "PROMPT.md").write_text(prompt, encoding="utf-8")
+    return snapshot(root, paths).digest
+
+
+def _skill(digest: str, slug: str = "minha") -> DesiredSkill:
+    return DesiredSkill(
+        component_id=f"local/{slug}",
+        host_id=opencode.host_id_for(f"local/{slug}", "skill"),
+        digest=digest,
+    )
+
+
+def _agent(digest: str, slug: str = "meu") -> DesiredAgent:
+    return DesiredAgent(
+        component_id=f"local/{slug}",
+        host_id=opencode.host_id_for(f"local/{slug}", "agent"),
+        digest=digest,
+        description="Agente de teste",
+        mode="subagent",
+        prompt_path="PROMPT.md",
+    )
+
+
+# --- id mapping -------------------------------------------------------------
+
+
+def test_host_id_mapping_table() -> None:
+    assert opencode.host_id_for("builtin/orchestrator", "agent") == "gaara-orchestrator"
+    assert opencode.host_id_for("local/meu-agente", "agent") == "gaara-local-meu-agente"
+    assert opencode.host_id_for("builtin/gaara-security", "skill") == "gaara-security"
+    assert opencode.host_id_for("local/minha-skill", "skill") == "minha-skill"
+
+
+def test_local_skill_collision_falls_back(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_skill(paths, tmp_path, "src")
+    occupied = opencode.opencode_config_dir() / "skills" / "minha"
+    occupied.mkdir(parents=True)
+    (occupied / "SKILL.md").write_text("user content\n", encoding="utf-8")
+
+    plan = opencode.plan(paths, DesiredState(skills=(_skill(digest),)))
+    op = plan.ops[0]
+    assert op.host_id == "gaara-local-minha"
+    assert op.action == "create"
+
+
+def test_builtin_skill_collision_is_conflict(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_skill(paths, tmp_path, "src")
+    occupied = opencode.opencode_config_dir() / "skills" / "foo"
+    occupied.mkdir(parents=True)
+    (occupied / "SKILL.md").write_text("user content\n", encoding="utf-8")
+
+    skill = DesiredSkill(component_id="builtin/foo", host_id="foo", digest=digest)
+    plan = opencode.plan(paths, DesiredState(skills=(skill,)))
+    assert plan.ops[0].action == "conflict"
+
+
+# --- plan actions -----------------------------------------------------------
+
+
+def test_plan_create_then_noop_then_update(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_skill(paths, tmp_path, "src")
+    desired = DesiredState(skills=(_skill(digest),))
+
+    first = opencode.plan(paths, desired)
+    assert [op.action for op in first.ops] == ["create"]
+    assert first.has_changes
+    assert first.by_action() == {"create": 1}
+
+    opencode.apply(paths, first, desired)
+    second = opencode.plan(paths, desired)
+    assert [op.action for op in second.ops] == ["noop"]
+    assert not second.has_changes
+
+    new_digest = _snapshot_skill(paths, tmp_path, "src2", body="# Skill v2\n")
+    third = opencode.plan(paths, DesiredState(skills=(_skill(new_digest),)))
+    assert [op.action for op in third.ops] == ["update"]
+
+
+def test_plan_agent_conflict_on_unmanaged(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_agent(paths, tmp_path, "src")
+    occupied = opencode.opencode_config_dir() / "agents" / "gaara-local-meu.md"
+    occupied.parent.mkdir(parents=True, exist_ok=True)
+    occupied.write_text("foreign\n", encoding="utf-8")
+
+    plan = opencode.plan(paths, DesiredState(agents=(_agent(digest),)))
+    assert plan.ops[0].action == "conflict"
+    assert plan.ops[0].reason == "unmanaged target"
+
+
+def test_apply_reports_conflict_signal(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_agent(paths, tmp_path, "src")
+    occupied = opencode.opencode_config_dir() / "agents" / "gaara-local-meu.md"
+    occupied.parent.mkdir(parents=True, exist_ok=True)
+    occupied.write_text("foreign\n", encoding="utf-8")
+
+    desired = DesiredState(agents=(_agent(digest),))
+    plan = opencode.plan(paths, desired)
+    with pytest.raises(opencode.AdapterError) as caught:
+        opencode.apply(paths, plan, desired)
+    assert caught.value.code == "unmanaged_target"
+    assert occupied.read_text(encoding="utf-8") == "foreign\n"
+
+
+# --- apply ------------------------------------------------------------------
+
+
+def test_apply_writes_artifact_and_is_idempotent(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_skill(paths, tmp_path, "src")
+    desired = DesiredState(
+        skills=(_skill(digest),),
+        agents=(
+            DesiredAgent(
+                component_id="local/meu",
+                host_id="gaara-local-meu",
+                digest=_snapshot_agent(paths, tmp_path, "agent-src"),
+                description="Agente",
+                mode="primary",
+                prompt_path="PROMPT.md",
+                allowed_skill_host_ids=("minha",),
+            ),
+        ),
+    )
+
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    skill_target = opencode.opencode_config_dir() / "skills" / "minha" / "SKILL.md"
+    agent_target = opencode.opencode_config_dir() / "agents" / "gaara-local-meu.md"
+    assert skill_target.is_file()
+    agent_text = agent_target.read_text(encoding="utf-8")
+    assert "# gaara:managed" in agent_text
+    assert '"minha"' in agent_text
+
+    second = opencode.plan(paths, desired)
+    assert isinstance(second, Plan)
+    assert second.by_action() == {"noop": 2}
+    assert not second.has_changes
+
+
+# --- uninstall --------------------------------------------------------------
+
+
+def test_uninstall_removes_unchanged(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_skill(paths, tmp_path, "src")
+    desired = DesiredState(skills=(_skill(digest),))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    skill_dir = opencode.opencode_config_dir() / "skills" / "minha"
+    assert skill_dir.is_dir()
+
+    ops = opencode.uninstall(paths)
+    assert [op.action for op in ops] == ["remove"]
+    assert not (skill_dir / "SKILL.md").exists()
+    assert not skill_dir.exists()  # empty skill dir pruned
+    assert (opencode.opencode_config_dir() / "skills").is_dir()  # shared dir kept
+
+
+def test_uninstall_preserves_drifted(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_skill(paths, tmp_path, "src")
+    desired = DesiredState(skills=(_skill(digest),))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    skill_file = opencode.opencode_config_dir() / "skills" / "minha" / "SKILL.md"
+    skill_file.write_text("# hand edited\n", encoding="utf-8")
+
+    ops = opencode.uninstall(paths)
+    assert ops[0].action == "preserve"
+    assert ops[0].reason == "drift"
+    assert skill_file.read_text(encoding="utf-8") == "# hand edited\n"
+
+
+def test_uninstall_component_filter(paths: Paths, tmp_path: Path) -> None:
+    skill = _skill(_snapshot_skill(paths, tmp_path, "s1"), slug="um")
+    agent = _agent(_snapshot_agent(paths, tmp_path, "a1"), slug="dois")
+    desired = DesiredState(skills=(skill,), agents=(agent,))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    ops = opencode.uninstall(paths, component_ids=["local/um"])
+    assert [op.component_id for op in ops] == ["local/um"]
+    assert not (opencode.opencode_config_dir() / "skills" / "um").exists()
+    assert (opencode.opencode_config_dir() / "agents" / "gaara-local-dois.md").is_file()
+
+
+# --- inspect ----------------------------------------------------------------
+
+
+def _states(paths: Paths) -> set[tuple[str, str]]:
+    return {(drift.kind, drift.state) for drift in opencode.inspect(paths)}
+
+
+def test_inspect_states(paths: Paths, tmp_path: Path) -> None:
+    skill = _skill(_snapshot_skill(paths, tmp_path, "skill-src"))
+    agent = _agent(_snapshot_agent(paths, tmp_path, "agent-src"))
+    desired = DesiredState(skills=(skill,), agents=(agent,))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    assert ("skill", "ok") in _states(paths)
+    assert ("agent", "ok") in _states(paths)
+
+    skill_file = opencode.opencode_config_dir() / "skills" / "minha" / "SKILL.md"
+    skill_file.write_text("# mutated\n", encoding="utf-8")
+    assert ("skill", "modified") in _states(paths)
+
+    (skill_file.parent / "extra.txt").write_text("unmanaged\n", encoding="utf-8")
+    assert ("skill", "unmanaged") in _states(paths)
+    (skill_file.parent / "extra.txt").unlink()
+
+    skill_file.unlink()
+    assert ("skill", "missing") in _states(paths)
+
+    (opencode.opencode_config_dir() / "agents" / "gaara-local-meu.md").unlink()
+    assert ("agent", "orphan") in _states(paths)
+
+
+def test_inspect_is_sorted(paths: Paths, tmp_path: Path) -> None:
+    skill = _skill(_snapshot_skill(paths, tmp_path, "skill-src"), slug="aaa")
+    agent = _agent(_snapshot_agent(paths, tmp_path, "agent-src"), slug="bbb")
+    desired = DesiredState(skills=(skill,), agents=(agent,))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    drifts = opencode.inspect(paths)
+    keys = [(drift.component_id, drift.kind, drift.path) for drift in drifts]
+    assert keys == sorted(keys)
+
+
+def test_plan_ops_sorted_by_kind_and_host_id(paths: Paths, tmp_path: Path) -> None:
+    skill = _skill(_snapshot_skill(paths, tmp_path, "s"), slug="m")
+    agent = _agent(_snapshot_agent(paths, tmp_path, "a"), slug="n")
+    plan = opencode.plan(paths, DesiredState(skills=(skill,), agents=(agent,)))
+    assert [op.kind for op in plan.ops] == ["agent", "skill"]
+
+
+def test_exec_bit_and_bytes_preserved(paths: Paths, tmp_path: Path) -> None:
+    root = tmp_path / "src"
+    (root / "scripts").mkdir(parents=True)
+    (root / "SKILL.md").write_text("# Skill\n", encoding="utf-8")
+    script = root / "scripts" / "run.sh"
+    script.write_text("echo ok\n", encoding="utf-8")
+    os.chmod(script, 0o755)
+    digest = snapshot(root, paths).digest
+
+    desired = DesiredState(skills=(_skill(digest),))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    target = opencode.opencode_config_dir() / "skills" / "minha" / "scripts" / "run.sh"
+    assert target.read_bytes() == script.read_bytes()
+    assert target.stat().st_mode & 0o100
+
+
+# --- security-review follow-ups (F-P5-7/8/9) --------------------------------
+
+
+def test_local_skill_preferred_managed_by_other_component_falls_back(
+    paths: Paths, tmp_path: Path
+) -> None:
+    digest = _snapshot_skill(paths, tmp_path, "src")
+    # ``builtin/foo`` lands on host id ``foo``; a different component now owns it.
+    builtin = DesiredSkill(component_id="builtin/foo", host_id="foo", digest=digest)
+    builtin_state = DesiredState(skills=(builtin,))
+    opencode.apply(paths, opencode.plan(paths, builtin_state), builtin_state)
+
+    local = DesiredSkill(component_id="local/foo", host_id="foo", digest=digest)
+    plan = opencode.plan(paths, DesiredState(skills=(local,)))
+    assert plan.ops[0].host_id == "gaara-local-foo"
+    assert plan.ops[0].action == "create"
+
+
+def test_builtin_skill_managed_by_other_component_conflicts(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_skill(paths, tmp_path, "src")
+    local = DesiredSkill(component_id="local/foo", host_id="foo", digest=digest)
+    local_state = DesiredState(skills=(local,))
+    opencode.apply(paths, opencode.plan(paths, local_state), local_state)
+
+    builtin = DesiredSkill(component_id="builtin/foo", host_id="foo", digest=digest)
+    plan = opencode.plan(paths, DesiredState(skills=(builtin,)))
+    assert plan.ops[0].action == "conflict"
+
+
+def test_resolve_skill_host_ids_applies_fallback(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_skill(paths, tmp_path, "src")
+    occupied = opencode.opencode_config_dir() / "skills" / "minha"
+    occupied.mkdir(parents=True)
+    (occupied / "SKILL.md").write_text("user content\n", encoding="utf-8")
+
+    resolved = opencode.resolve_skill_host_ids(paths, (_skill(digest),))
+    assert resolved == {"local/minha": "gaara-local-minha"}
+
+
+def test_resolve_skill_host_ids_matches_plan(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_skill(paths, tmp_path, "src")
+    skill = _skill(digest)
+    desired = DesiredState(skills=(skill,))
+    resolved = opencode.resolve_skill_host_ids(paths, (skill,))
+    assert resolved[skill.component_id] == opencode.plan(paths, desired).ops[0].host_id
+
+
+def test_agent_absolute_prompt_path_is_rejected(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_agent(paths, tmp_path, "src")
+    agent = DesiredAgent(
+        component_id="local/meu",
+        host_id="gaara-local-meu",
+        digest=digest,
+        description="Agente",
+        mode="subagent",
+        prompt_path="/etc/passwd",
+    )
+    with pytest.raises(opencode.AdapterError) as caught:
+        opencode.plan(paths, DesiredState(agents=(agent,)))
+    assert caught.value.code == "invalid_prompt_path"
+
+
+def test_agent_prompt_path_escape_is_rejected(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_agent(paths, tmp_path, "src")
+    agent = DesiredAgent(
+        component_id="local/meu",
+        host_id="gaara-local-meu",
+        digest=digest,
+        description="Agente",
+        mode="subagent",
+        prompt_path="../escape.md",
+    )
+    with pytest.raises(opencode.AdapterError) as caught:
+        opencode.plan(paths, DesiredState(agents=(agent,)))
+    assert caught.value.code == "invalid_prompt_path"
+
+
+def test_plan_skill_unreadable_target_maps_to_adapter_error(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_skill(paths, tmp_path, "src")
+    desired = DesiredState(skills=(_skill(digest),))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    skill_dir = opencode.opencode_config_dir() / "skills" / "minha"
+    shutil.rmtree(skill_dir)
+    skill_dir.write_text("not a directory\n", encoding="utf-8")  # managed path, wrong type
+
+    with pytest.raises(opencode.AdapterError) as caught:
+        opencode.plan(paths, desired)
+    assert caught.value.code == "unmanaged_target"

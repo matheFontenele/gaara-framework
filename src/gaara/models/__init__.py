@@ -171,6 +171,7 @@ class AgentManifest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     version: str | None = None
     description: str = Field(min_length=1, max_length=500)
+    mode: Literal["primary", "subagent", "all"] | None = None
     prompt: str = "PROMPT.md"
     author: str | None = None
     license: str | None = None

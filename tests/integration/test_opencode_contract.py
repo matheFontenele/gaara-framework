@@ -1,0 +1,172 @@
+"""Byte-level contract for the generated host artifacts (docs/SPEC.md §10/§14).
+
+Freezes the agent document shape (marker, frontmatter field order, permission order,
+verbatim prompt body) and verifies a skill snapshot is copied byte-for-byte with the
+executable bit preserved.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+import yaml
+from conftest import write_agent, write_skill
+
+from gaara.adapters import opencode
+from gaara.adapters.base import DesiredAgent, DesiredSkill, DesiredState
+from gaara.paths import Paths
+from gaara.store import snapshot
+
+
+def test_agent_artifact_contract(paths: Paths) -> None:
+    component_id = "local/pesquisador"
+    prompt = b"# Pesquisador\n\nlinha dois, verbo ad verbum.\n"
+    source = write_agent(
+        paths.agents_dir / "pesquisador",
+        agent_yaml=(
+            "schema_version: 1\n"
+            "name: Pesquisador\n"
+            "description: Agente de pesquisa\n"
+            "prompt: PROMPT.md\n"
+        ),
+        prompt=prompt.decode(),
+    )
+    digest = snapshot(source, paths).digest
+    description = "Agente de pesquisa"
+    mode = "primary"
+    allowed = ("gaara-security", "outra-skill")
+
+    desired = DesiredState(
+        agents=(
+            DesiredAgent(
+                component_id=component_id,
+                host_id="gaara-local-pesquisador",
+                digest=digest,
+                description=description,
+                mode=mode,
+                prompt_path="PROMPT.md",
+                allowed_skill_host_ids=allowed,
+            ),
+        )
+    )
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    target = opencode.opencode_config_dir() / "agents" / "gaara-local-pesquisador.md"
+    artifact = target.read_bytes()
+
+    header = (
+        "---\n"
+        f"# gaara:managed component={component_id} source={digest}\n"
+        f"description: {json.dumps(description)}\n"
+        f"mode: {mode}\n"
+        "permissions:\n"
+        "  - action: skill\n"
+        '    resource: "*"\n'
+        "    effect: deny\n"
+        "  - action: skill\n"
+        '    resource: "gaara-security"\n'
+        "    effect: allow\n"
+        "  - action: skill\n"
+        '    resource: "outra-skill"\n'
+        "    effect: allow\n"
+        "---\n"
+    ).encode()
+
+    # Frontmatter-first (marker inside it) + verbatim prompt body, no rewriting.
+    assert artifact == header + prompt
+
+
+def test_agent_description_cannot_inject_frontmatter(paths: Paths) -> None:
+    """A hostile description must stay one JSON scalar; no frontmatter/body leak."""
+    component_id = "local/injetor"
+    prompt = b"# Body\n"
+    hostile = "x\n---\npermissions: []"
+    source = write_agent(
+        paths.agents_dir / "injetor",
+        agent_yaml=("schema_version: 1\nname: Injetor\ndescription: Injetor\nprompt: PROMPT.md\n"),
+        prompt=prompt.decode(),
+    )
+    digest = snapshot(source, paths).digest
+    desired = DesiredState(
+        agents=(
+            DesiredAgent(
+                component_id=component_id,
+                host_id="gaara-local-injetor",
+                digest=digest,
+                description=hostile,
+                mode="primary",
+                prompt_path="PROMPT.md",
+                allowed_skill_host_ids=("gaara-security", "outra-skill"),
+            ),
+        )
+    )
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    text = (opencode.opencode_config_dir() / "agents" / "gaara-local-injetor.md").read_text(
+        encoding="utf-8"
+    )
+    assert text.startswith("---\n")
+    frontmatter, _, body = text[len("---\n") :].partition("\n---\n")
+    data = yaml.safe_load(frontmatter)
+
+    assert set(data) == {"description", "mode", "permissions"}  # marker is a comment
+    assert data["description"] == hostile
+    assert data["mode"] == "primary"
+    assert data["permissions"] == [
+        {"action": "skill", "resource": "*", "effect": "deny"},
+        {"action": "skill", "resource": "gaara-security", "effect": "allow"},
+        {"action": "skill", "resource": "outra-skill", "effect": "allow"},
+    ]
+    assert body == prompt.decode()  # permissions did not leak into the body
+
+
+def test_agent_artifact_without_assigned_skills(paths: Paths) -> None:
+    source = write_agent(
+        paths.agents_dir / "solitario",
+        agent_yaml=(
+            "schema_version: 1\nname: Solitario\ndescription: Sozinho\nprompt: PROMPT.md\n"
+        ),
+        prompt="# Solitario\n",
+    )
+    digest = snapshot(source, paths).digest
+    desired = DesiredState(
+        agents=(
+            DesiredAgent(
+                component_id="local/solitario",
+                host_id="gaara-local-solitario",
+                digest=digest,
+                description="Sozinho",
+                mode="subagent",
+                prompt_path="PROMPT.md",
+            ),
+        )
+    )
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    text = (opencode.opencode_config_dir() / "agents" / "gaara-local-solitario.md").read_text(
+        encoding="utf-8"
+    )
+    assert "effect: deny" in text
+    assert "effect: allow" not in text  # no allow lines when nothing is assigned
+
+
+def test_skill_artifact_preserved_byte_for_byte(paths: Paths) -> None:
+    source = write_skill(paths.skills_dir / "coletor", body="# Coletor\n", frontmatter="")
+    script = source / "scripts" / "run.sh"
+    script.parent.mkdir(parents=True)
+    script.write_bytes(b"#!/bin/sh\necho ok\n")
+    os.chmod(script, 0o755)
+    digest = snapshot(source, paths).digest
+
+    desired = DesiredState(
+        skills=(DesiredSkill(component_id="local/coletor", host_id="coletor", digest=digest),)
+    )
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    target_dir = opencode.opencode_config_dir() / "skills" / "coletor"
+    assert (target_dir / "SKILL.md").read_bytes() == (source / "SKILL.md").read_bytes()
+    target_script: Path = target_dir / "scripts" / "run.sh"
+    assert target_script.read_bytes() == script.read_bytes()
+    assert target_script.stat().st_mode & 0o100

@@ -335,8 +335,12 @@ o lockfile com o estado real e com o store.
 }
 ```
 
-- Agentes gerenciados contêm marcador no topo (HTML comment) com `component_id` e
-  `source_digest`, para identificação mesmo se o inventário for perdido.
+- Agentes gerenciados contêm um marcador como **comentário YAML** na primeira linha do
+  frontmatter (`# gaara:managed component=<id> source=<digest>`), para identificação mesmo
+  se o inventário for perdido. Um comentário HTML (`<!-- … -->`) **antes** do `---` quebra
+  o parser do OpenCode v2.2.0 — verificado com `opencode debug agents` (o frontmatter é
+  ignorado e as permissões vazam para o corpo); por isso o marcador vive dentro do
+  frontmatter.
 - Skills **não** podem levar marcador: o frontmatter YAML precisa começar no primeiro
   byte de `SKILL.md`. Para elas, o inventário é a autoridade, e o `uninstall`/`doctor`
   confirmam por hash de conteúdo em vez de confiar só no registro.
@@ -404,9 +408,9 @@ Registro: `~/.local/state/gaara/trust.json`
 Gerado a partir do snapshot aprovado:
 
 ```markdown
-<!-- gaara:managed component=builtin/orchestrator source=sha256:… -->
 ---
-description: <descrição do manifesto>
+# gaara:managed component=builtin/orchestrator source=sha256:…
+description: "<descrição do manifesto, escalar YAML entre aspas>"   # neutraliza newlines/`---`
 mode: primary            # orchestrator; subagent para os demais
 permissions:
   - action: skill
@@ -418,6 +422,11 @@ permissions:
 ---
 <corpo de PROMPT.md, verbatim>
 ```
+
+O marcador é um **comentário YAML** logo após o `---` de abertura: identificável e fora
+do corpo/system prompt. Um `<!-- -->` antes do frontmatter é rejeitado pelo host (§10,
+verificado com `opencode debug agents`). `description` vai entre aspas (JSON-encoded)
+para que `---`/newline no texto não feche o frontmatter (§10, F-P5-1).
 
 - O corpo do prompt **não** é reescrito (hash do snapshot continua válido para auditoria;
   o hash do artefato gerado é diferente e fica no inventário).

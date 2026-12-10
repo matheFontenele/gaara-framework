@@ -15,13 +15,25 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from gaara import context_report, discovery, manifest, profiles, registry, resolver, security, trust
+from gaara import (
+    context_report,
+    discovery,
+    lockfile,
+    manifest,
+    profiles,
+    registry,
+    resolver,
+    security,
+    trust,
+)
 from gaara.adapters import opencode
+from gaara.adapters.base import DesiredAgent, DesiredSkill, DesiredState
+from gaara.fsutil import file_lock
 from gaara.manifest import ManifestError
 from gaara.models import Kind
 from gaara.paths import Paths, opencode_config_dir
 from gaara.registry import Component
-from gaara.store import SnapshotError, revalidate, snapshot
+from gaara.store import SnapshotError, revalidate, snapshot, store_path
 
 app = typer.Typer(
     help="GAARA Framework — local-first agent & skill manager (MVP, Linux).",
@@ -47,6 +59,20 @@ EXIT_VALIDATION = 2
 EXIT_SECURITY = 3
 EXIT_INTEGRITY = 4
 EXIT_CONFLICT = 5
+
+# Mirror of the audit gate (registry.Component.activatable) plus carried-forward
+# approvals: only these may be materialized into a host (docs/SPEC.md §11).
+_ACTIVATABLE = {
+    "audited_no_findings",
+    "audited_with_findings",
+    "approved_by_user",
+    "approval_carried_forward",
+}
+
+_CONFIDENTIALITY_NOTE = (
+    "[dim]skill scoping controls exposure/attention and structured loading, not "
+    "confidentiality: an agent with broad read can still read other SKILL.md files[/dim]"
+)
 
 
 def _paths() -> Paths:
@@ -208,6 +234,87 @@ def _load_meta(root: Path, kind: Kind, slug: str) -> manifest.ComponentMeta | No
         return loader(root, slug=slug)
     except ManifestError:
         return None
+
+
+def _agent_meta(paths: Paths, component: Component) -> manifest.ComponentMeta | None:
+    if not component.digest:
+        return None
+    return _load_meta(store_path(paths, component.digest), Kind.agent, _slug_of(component))
+
+
+def _desired_state(paths: Paths, profile_name: str, project_root: Path | None) -> DesiredState:
+    """Build the host-neutral desired state from managed enabled+approved components.
+
+    Two passes: skills first, so the adapter can resolve each skill's *actual* host id
+    (preferred or ``gaara-local-<slug>`` collision fallback); agents then ``allow`` the
+    actual ids of the skills they are assigned to (docs/SPEC.md §2.3). A skill that is
+    not being installed is never allowed by its preferred id (F-P5-3).
+    """
+    effective = _resolve_effective(paths, profile_name, project_root)
+    records = [
+        component
+        for component in registry.list_components(paths)
+        if component.enabled and component.audit_status in _ACTIVATABLE and component.digest
+    ]
+
+    skills: list[DesiredSkill] = []
+    for component in records:
+        if component.kind == Kind.skill.value and component.digest:
+            skills.append(
+                DesiredSkill(
+                    component_id=component.id,
+                    host_id=opencode.host_id_for(component.id, component.kind),
+                    digest=component.digest,
+                )
+            )
+
+    host_map = opencode.resolve_skill_host_ids(paths, tuple(skills))
+
+    agents: list[DesiredAgent] = []
+    for component in records:
+        if component.kind != Kind.agent.value or not component.digest:
+            continue
+        meta = _agent_meta(paths, component)
+        manifest_obj = meta.manifest if meta is not None else None
+        description = (
+            (meta.description if meta is not None else None)
+            or component.description
+            or component.name
+        )
+        mode = getattr(manifest_obj, "mode", None) or "subagent"
+        prompt_path = getattr(manifest_obj, "prompt", None) or "PROMPT.md"
+        assigned = resolver.assigned_skills(effective, component.id)
+        allowed = tuple(host_map[skill_id] for skill_id in assigned if skill_id in host_map)
+        agents.append(
+            DesiredAgent(
+                component_id=component.id,
+                host_id=opencode.host_id_for(component.id, component.kind),
+                digest=component.digest,
+                description=description,
+                mode=mode,
+                prompt_path=prompt_path,
+                allowed_skill_host_ids=allowed,
+            )
+        )
+
+    return DesiredState(profile=profile_name, skills=tuple(skills), agents=tuple(agents))
+
+
+def _exit_on_conflict(plan: object) -> None:
+    conflicts = [op for op in getattr(plan, "ops", []) if op.action == "conflict"]
+    for op in conflicts:
+        console.print(f"[red]conflict[/red]: {op.path} ({op.reason or op.component_id})")
+    if conflicts:
+        raise typer.Exit(EXIT_CONFLICT)
+
+
+def _print_plan(plan: object, *, prefix: str = "") -> None:
+    ops = getattr(plan, "ops", [])
+    if not ops:
+        console.print("[dim]nothing to install[/dim]")
+        return
+    for op in ops:
+        console.print(f"{prefix}{op.action}: {op.path}")
 
 
 def _stored_findings(component: Component) -> list[security.Finding]:
@@ -1171,39 +1278,69 @@ def profile_use(name: str = typer.Argument(..., help="Profile name to activate."
 def install(
     host: str = typer.Option("opencode", help="Target host (only 'opencode' in the MVP)."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show the plan without writing."),
+    project: str | None = typer.Option(None, help="Project root; writes gaara.lock there."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
 ) -> None:
-    """Materialize enabled skills into the host from approved snapshots."""
+    """Materialize enabled, approved skills and agents into the host."""
     if host != "opencode":
         console.print(f"[red]unsupported host:[/red] {host}")
         raise typer.Exit(EXIT_USAGE)
 
     paths = _paths()
-    components = registry.list_components(paths)
-    enabled = [component for component in components if component.enabled]
-    skills = [component for component in enabled if component.kind == Kind.skill.value]
-    agents = [component for component in enabled if component.kind == Kind.agent.value]
+    project_root = _project_root(project)
+    name = _active_name(paths, profile)
+    desired = _desired_state(paths, name, project_root)
 
-    if agents:
-        console.print(
-            f"[yellow]{len(agents)} agent(s) enabled but agent materialization "
-            "lands in Phase 5[/yellow]"
-        )
-    if not skills:
-        console.print("[dim]nothing to install; run `gaara skill enable <id>` first[/dim]")
+    if dry_run:
+        plan = opencode.plan(paths, desired)
+        _exit_on_conflict(plan)
+        _print_plan(plan, prefix="would ")
         return
 
-    for component in skills:
-        try:
-            plan = opencode.install_skill(paths, component, dry_run=dry_run)
-        except opencode.AdapterError as error:
-            console.print(f"[red]{component.id}[/red] ({error.code}): {error}")
-            raise typer.Exit(EXIT_CONFLICT) from error
-        verb = "would " if dry_run else ""
-        console.print(f"{verb}{plan.action}: {plan.target} ({len(plan.files)} files)")
+    # Serialize the whole host mutation; ``doctor``/a second ``install`` must not observe
+    # a half-written inventory (F-P5-4).
+    with file_lock(paths.locks_dir / "host.lock"):
+        plan = opencode.plan(paths, desired)
+        _exit_on_conflict(plan)
+        applied = opencode.apply(paths, plan, desired)
+        _print_plan(applied)
+        console.print(_CONFIDENTIALITY_NOTE)
+
+        if project_root is not None:
+            lock = lockfile.build(paths, profile=name, desired=desired)
+            path = lockfile.write(project_root, lock)
+            console.print(f"lockfile: {path}")
+
+
+@app.command("uninstall")
+def uninstall(
+    host: str = typer.Option("opencode", help="Target host (only 'opencode' in the MVP)."),
+    project: str | None = typer.Option(None, help="Project root (reserved)."),
+) -> None:
+    """Remove GAARA-managed artifacts from the host."""
+    if host != "opencode":
+        console.print(f"[red]unsupported host:[/red] {host}")
+        raise typer.Exit(EXIT_USAGE)
+
+    del project  # ponytail: reserved; uninstall is host-global in the MVP.
+    paths = _paths()
+    with file_lock(paths.locks_dir / "host.lock"):
+        ops = opencode.uninstall(paths)
+    if not ops:
+        console.print("[dim]nothing to uninstall[/dim]")
+        return
+    for op in ops:
+        if op.action == "remove":
+            console.print(f"removed: {op.path}")
+        else:
+            console.print(
+                f"[yellow]{op.action}[/yellow]: {op.path} ({op.reason or op.component_id})"
+            )
 
 
 @app.command("doctor")
 def doctor(
+    host: str = typer.Option("opencode", help="Target host to inspect."),
     context: bool = typer.Option(False, "--context", help="Estimate per-agent context cost."),
     profile: str | None = typer.Option(None, "--profile", help="Profile to resolve."),
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
@@ -1231,18 +1368,22 @@ def doctor(
         table.add_row(component.id, _short(component.digest), state)
     console.print(table)
 
-    drift = opencode.inspect(paths)
-    if drift:
-        table = Table(title="Host inventory")
-        for column in ("component", "state", "path"):
-            table.add_column(column)
-        for row in drift:
-            table.add_row(row["component"], row["state"], row["path"])
-            if row["state"] != "ok":
-                problems += 1
-        console.print(table)
+    if host == "opencode":
+        drift = opencode.inspect(paths)
+        if drift:
+            table = Table(title="Host drift")
+            for column in ("component", "kind", "state", "path"):
+                table.add_column(column)
+            for row in drift:
+                table.add_row(row.component_id, row.kind, row.state, row.path)
+                if row.state != "ok":
+                    problems += 1
+            console.print(table)
+        else:
+            console.print("[dim]no managed host files[/dim]")
+        console.print(_CONFIDENTIALITY_NOTE)
     else:
-        console.print("[dim]no managed host files[/dim]")
+        console.print(f"[yellow]unsupported host:[/yellow] {host}")
 
     console.print(f"opencode config: {opencode_config_dir()}")
     if not opencode_config_dir().is_dir():

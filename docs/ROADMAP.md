@@ -1,7 +1,7 @@
 # ROADMAP — GAARA Framework
 
-> Estado em 2026-12-09. Fases 0A–4 com core implementado (Fase 3 com revisão de
-> segurança aplicada); Fase 5 (adapter OpenCode) é o próximo gate.
+> Estado em 2026-12-10. Fases 0A–5 com core implementado (Fase 3 e Fase 5 com revisão de
+> segurança aplicada); Fase 6 (starter pack + migração da Gaara) é o próximo gate.
 
 ## Legenda
 
@@ -141,10 +141,34 @@ Implementado nesta rodada:
 Nota: `remove` considera referências de perfis globais; atribuições de perfil de projeto
 não são verificadas sem `--project` (ajustar quando necessário).
 
-## Fase 5 — Adapter OpenCode ⬜
+## Fase 5 — Adapter OpenCode ✅ (enforcement de `skill: deny` em runtime ainda precisa de sessão real)
 
 `plan/apply/uninstall/inspect`, dry-run, idempotência, inventário, backup,
 teste de contrato na versão fixada (`2.2.0`), matriz de capacidades.
+
+Implementado nesta rodada:
+
+- `adapters/base.py` (contrato host-neutral: `DesiredState`/`DesiredAgent`/`DesiredSkill`/
+  `Plan`/`PlannedOp`/`Drift`) e `adapters/opencode` reescrito: `plan` (puro) + `apply`
+  idempotente + `uninstall` (remove só arquivo gerenciado e byte-idêntico; preserva drift;
+  nunca remove as raízes `skills`/`agents`) + `inspect` (ok/missing/modified/orphan/
+  unmanaged). ID mapping §2.3 com fallback de colisão de skill local; `host_id_for` e
+  `resolve_skill_host_ids`.
+- Materialização de **agente** (SPEC §14): frontmatter com `# gaara:managed …` como
+  comentário YAML, `description` entre aspas (à prova de injeção), `skill: deny *` +
+  `allow <id>` por associação, corpo do `PROMPT.md` verbatim do store. Evidência de host:
+  `<!-- -->` antes do `---` quebra o parser do OpenCode v2.2.0 — confirmado com
+  `opencode debug agents`; corrigido para comentário YAML interno.
+- `install/uninstall/doctor --host opencode` na CLI, com `--dry-run`, lock `host.lock`
+  (serializa mutação do inventário), `gaara.lock` (`--project`), e nota de confidencialidade
+  (§5 do spike). `models.AgentManifest.mode`.
+- Testes: `test_adapter.py` (25 no alvo), `test_opencode_contract.py` (artefato byte-exact
+  + descrição hostil), `test_phase5.py`. **234 testes verdes**. Validação empírica do
+  artefato gerado em `opencode v2.2.0` (`opencode debug agents`).
+
+Adiado/limitação: enforcement real de `skill: deny` (carregar/não carregar) exige sessão
+com modelo; mutação de inventário é serializada mas `plan`→`apply` não é atômico (backup
+cobre o TOCTOU).
 
 ## Fase 6 — Starter pack + migração da Gaara ⬜
 

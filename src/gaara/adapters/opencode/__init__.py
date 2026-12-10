@@ -1,11 +1,16 @@
-"""OpenCode v2 adapter (0C subset).
+"""OpenCode v2 adapter (Phase 5, docs/SPEC.md §10/§14, docs/OPENCODE_SPIKE.md §6).
 
-Materializes a skill snapshot into ``<opencode config>/skills/<id>/`` and records every
-generated file in the managed inventory. It never reads the drop-in source and never
-edits the user's ``opencode.json``; skills are discovered by convention.
+Materializes a resolved :class:`~gaara.adapters.base.DesiredState` into the host:
 
-Skills cannot carry a marker comment (YAML frontmatter must be the first bytes of
-``SKILL.md``), so the inventory is authoritative. That is a documented limitation.
+* skills → ``<opencode config>/skills/<host_id>/`` (byte-copy of the approved snapshot,
+  executable bit preserved);
+* agents → ``<opencode config>/agents/<host_id>.md`` (generated, with a GAARA marker).
+
+The adapter never edits the user's ``opencode.json``, ``db`` or ``repos/`` and never
+reads the live drop-in source: every byte comes from the immutable store snapshot.
+
+Skills cannot carry a marker (YAML frontmatter must be the first bytes of ``SKILL.md``),
+so the managed inventory is authoritative for them. That is a documented limitation.
 """
 
 from __future__ import annotations
@@ -14,17 +19,47 @@ import hashlib
 import json
 import os
 import shutil
+import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from gaara.fsutil import atomic_write_text, fsync_dir
-from gaara.hashing import digest_directory
+from gaara.adapters.base import (
+    DesiredAgent,
+    DesiredSkill,
+    DesiredState,
+    Drift,
+    Plan,
+    PlannedOp,
+)
+from gaara.fsutil import atomic_write_bytes, fsync_dir
+from gaara.hashing import TreeHashError, digest_directory
 from gaara.paths import Paths, opencode_config_dir
-from gaara.registry import Component, utcnow
 from gaara.store import SnapshotError, revalidate, store_path
+from gaara.timeutil import utcnow
 
-ADAPTER_VERSION = "0.1.0"
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+ADAPTER_VERSION = "0.2.0"
 PROFILE_DEFAULT = "default"
+
+__all__ = [
+    "ADAPTER_VERSION",
+    "AdapterError",
+    "Drift",
+    "Inventory",
+    "InventoryEntry",
+    "Plan",
+    "PlannedOp",
+    "apply",
+    "host_id_for",
+    "inspect",
+    "load_inventory",
+    "plan",
+    "resolve_skill_host_ids",
+    "uninstall",
+]
 
 
 class AdapterError(Exception):
@@ -51,6 +86,9 @@ class InventoryEntry:
 class Inventory:
     schema_version: int = 1
     adapter_version: str = ADAPTER_VERSION
+    generation_id: str = ""
+    generated_at: str = ""
+    profile: str = PROFILE_DEFAULT
     entries: list[InventoryEntry] = field(default_factory=list)
 
     def for_component(self, component_id: str) -> list[InventoryEntry]:
@@ -59,29 +97,48 @@ class Inventory:
     def managed_host_id(self, host_id: str) -> bool:
         return any(entry.host_id == host_id for entry in self.entries)
 
-    def without_component(self, component_id: str) -> Inventory:
-        kept = [entry for entry in self.entries if entry.component_id != component_id]
-        return Inventory(
-            schema_version=self.schema_version, adapter_version=self.adapter_version, entries=kept
-        )
-
-
-@dataclass(slots=True)
-class SkillPlan:
-    component_id: str
-    host_id: str
-    target: Path
-    action: str  # create | update | noop
-    files: list[str]
-
 
 def host_id_for(component_id: str, kind: str) -> str:
-    _, _, slug = component_id.partition("/")
-    return f"gaara-{slug}" if kind == "agent" else slug
+    """Deterministic GAARA-id → host-id mapping (docs/SPEC.md §2.3, OPENCODE_SPIKE §6.3).
+
+    For skills this is the *preferred* id (``<slug>``); :func:`plan` applies the
+    collision fallback to ``gaara-local-<slug>`` when the preferred target is taken
+    by content GAARA does not manage.
+    """
+    origin, _, slug = component_id.partition("/")
+    if kind == "agent":
+        return f"gaara-local-{slug}" if origin == "local" else f"gaara-{slug}"
+    return slug
 
 
 def _inventory_path(paths: Paths) -> Path:
     return paths.host_dir / "inventory.json"
+
+
+def _skills_root() -> Path:
+    return opencode_config_dir() / "skills"
+
+
+def _agents_root() -> Path:
+    return opencode_config_dir() / "agents"
+
+
+def _root_for(kind: str, host_id: str) -> Path:
+    if kind == "skill":
+        return _skills_root() / host_id
+    return _agents_root() / f"{host_id}.md"
+
+
+def _file_sha256(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(1 << 20):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def load_inventory(paths: Paths) -> Inventory:
@@ -93,6 +150,9 @@ def load_inventory(paths: Paths) -> Inventory:
     return Inventory(
         schema_version=payload.get("schema_version", 1),
         adapter_version=payload.get("adapter_version", ADAPTER_VERSION),
+        generation_id=payload.get("generation_id", ""),
+        generated_at=payload.get("generated_at", ""),
+        profile=payload.get("profile", PROFILE_DEFAULT),
         entries=entries,
     )
 
@@ -101,127 +161,362 @@ def _save_inventory(paths: Paths, inventory: Inventory) -> None:
     payload = {
         "schema_version": inventory.schema_version,
         "adapter_version": inventory.adapter_version,
-        "generated_at": utcnow(),
+        "generation_id": inventory.generation_id,
+        "generated_at": inventory.generated_at or utcnow(),
+        "profile": inventory.profile,
         "entries": [asdict(entry) for entry in inventory.entries],
     }
     text = json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-    atomic_write_text(_inventory_path(paths), text)
+    atomic_write_bytes(_inventory_path(paths), text.encode())
 
 
-def skill_target(paths: Paths, host_id: str) -> Path:
-    return opencode_config_dir() / "skills" / host_id
+# --- planning ---------------------------------------------------------------
 
 
-def plan_skill(paths: Paths, component: Component) -> SkillPlan:
-    if component.kind != "skill":
-        raise AdapterError("wrong_kind", f"{component.id} is a {component.kind}, not a skill")
-    if not component.digest:
+def _managed_by(inventory: Inventory, host_id: str, component_id: str) -> bool:
+    """True only when ``host_id`` is managed by *this* component (not a namesake)."""
+    return any(
+        entry.host_id == host_id and entry.component_id == component_id
+        for entry in inventory.entries
+    )
+
+
+def _resolve_skill_host_id(inventory: Inventory, skill: DesiredSkill) -> str:
+    """Apply the local-skill collision fallback (§6.3); builtin ids never fall back.
+
+    The preferred ``<slug>`` is reused only when it is managed by the *same*
+    component. A target managed by a different component (e.g. ``builtin/foo`` vs
+    ``local/foo``) counts as taken, so ``local`` falls back and ``builtin`` conflicts.
+    """
+    origin, _, slug = skill.component_id.partition("/")
+    preferred = host_id_for(skill.component_id, "skill")
+    if origin != "local":
+        return skill.host_id
+    if skill.host_id != preferred:
+        return skill.host_id
+    if _managed_by(inventory, preferred, skill.component_id):
+        return preferred
+    if not (_skills_root() / preferred).exists():
+        return preferred
+    return f"gaara-local-{slug}"
+
+
+def resolve_skill_host_ids(paths: Paths, skills: Sequence[DesiredSkill]) -> dict[str, str]:
+    """Map each ``DesiredSkill.component_id`` to its ACTUAL host id (fallback applied).
+
+    Uses the exact same resolution as :func:`plan`, so callers (the CLI) can build a
+    :class:`DesiredState` whose ``host_id`` already matches what will be installed.
+    """
+    inventory = load_inventory(paths)
+    return {skill.component_id: _resolve_skill_host_id(inventory, skill) for skill in skills}
+
+
+def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
+    """Render the agent document (SPEC §14); prompt body is verbatim from the store.
+
+    The marker is a YAML comment *inside* the frontmatter. A comment before the
+    opening ``---`` does not parse as frontmatter on opencode v2.2.0: ``mode`` falls
+    back to ``primary``, ``description`` is lost, the ``skill`` deny*allow block leaks
+    into the system prompt (empirical, ``opencode debug agents``).
+    """
+    snapshot = store_path(paths, agent.digest)
+    prompt_path = Path(agent.prompt_path)
+    if prompt_path.is_absolute():
+        raise AdapterError("invalid_prompt_path", f"absolute prompt path: {agent.prompt_path}")
+    root = snapshot.resolve()
+    body_path = (snapshot / prompt_path).resolve()
+    if not body_path.is_relative_to(root):
         raise AdapterError(
-            "not_snapshotted", f"{component.id} has no snapshot; run `gaara skill enable` first"
+            "invalid_prompt_path", f"prompt path escapes snapshot: {agent.prompt_path}"
         )
-    if not component.enabled:
-        raise AdapterError("not_enabled", f"{component.id} is not enabled")
-    if not component.activatable:
-        raise AdapterError(
-            "audit_gate",
-            f"{component.id} audit status is {component.audit_status}; "
-            "resolve it before installing",
-        )
+    body = body_path.read_bytes()
+    lines = [
+        "---",
+        f"# gaara:managed component={agent.component_id} source={agent.digest}",
+        f"description: {json.dumps(agent.description)}",
+        f"mode: {agent.mode}",
+        "permissions:",
+        "  - action: skill",
+        '    resource: "*"',
+        "    effect: deny",
+    ]
+    for allowed in agent.allowed_skill_host_ids:
+        lines.append("  - action: skill")
+        lines.append(f'    resource: "{allowed}"')
+        lines.append("    effect: allow")
+    lines.append("---")
+    return ("\n".join(lines) + "\n").encode() + body
 
+
+def _plan_skill(paths: Paths, inventory: Inventory, skill: DesiredSkill) -> PlannedOp:
     try:
-        source = revalidate(paths, component.digest)
+        revalidate(paths, skill.digest)
     except SnapshotError as error:
         raise AdapterError(error.code, str(error)) from error
-
-    host_id = host_id_for(component.id, "skill")
-    target = skill_target(paths, host_id)
-    inventory = load_inventory(paths)
-    files = sorted(
-        (path.relative_to(source).as_posix() for path in source.rglob("*") if path.is_file()),
-    )
-
+    host_id = _resolve_skill_host_id(inventory, skill)
+    target = _skills_root() / host_id
     if not target.exists():
-        action = "create"
-    elif not inventory.managed_host_id(host_id):
-        raise AdapterError(
-            "unmanaged_target",
-            f"{target} already exists and is not managed by GAARA; refusing to overwrite",
-        )
-    elif digest_directory(target) == component.digest:
-        action = "noop"
+        action, reason = "create", ""
+    elif not _managed_by(inventory, host_id, skill.component_id):
+        action, reason = "conflict", "unmanaged target"
     else:
-        action = "update"
-
-    return SkillPlan(
-        component_id=component.id, host_id=host_id, target=target, action=action, files=files
+        try:
+            matches = digest_directory(target) == skill.digest
+        except TreeHashError as error:
+            raise AdapterError("unmanaged_target", str(error)) from error
+        except OSError as error:
+            raise AdapterError("target_unreadable", str(error)) from error
+        action, reason = ("noop", "") if matches else ("update", "")
+    return PlannedOp(
+        action=action,
+        kind="skill",
+        component_id=skill.component_id,
+        host_id=host_id,
+        path=str(target),
+        reason=reason,
     )
 
 
-def _file_sha256(path: Path) -> str:
-    hasher = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(1 << 20):
-            hasher.update(chunk)
-    return hasher.hexdigest()
+def _plan_agent(paths: Paths, inventory: Inventory, agent: DesiredAgent) -> PlannedOp:
+    try:
+        revalidate(paths, agent.digest)
+    except SnapshotError as error:
+        raise AdapterError(error.code, str(error)) from error
+    target = _agents_root() / f"{agent.host_id}.md"
+    desired_sha = _sha256_bytes(_agent_artifact(paths, agent))
+    if not target.exists():
+        action, reason = "create", ""
+    elif not _managed_by(inventory, agent.host_id, agent.component_id):
+        action, reason = "conflict", "unmanaged target"
+    elif target.is_file() and _file_sha256(target) == desired_sha:
+        action, reason = "noop", ""
+    else:
+        action, reason = "update", ""
+    return PlannedOp(
+        action=action,
+        kind="agent",
+        component_id=agent.component_id,
+        host_id=agent.host_id,
+        path=str(target),
+        reason=reason,
+    )
+
+
+def plan(paths: Paths, desired: DesiredState) -> Plan:
+    """Compute the host changes for ``desired``. Pure: reads the store, writes nothing."""
+    inventory = load_inventory(paths)
+    ops = [_plan_skill(paths, inventory, skill) for skill in desired.skills]
+    ops.extend(_plan_agent(paths, inventory, agent) for agent in desired.agents)
+    ops.sort(key=lambda op: (op.kind, op.host_id))
+    return Plan(ops=tuple(ops))
+
+
+# --- applying ---------------------------------------------------------------
 
 
 def _backup(paths: Paths, target: Path, host_id: str) -> Path:
     stamp = utcnow().replace(":", "").replace("-", "")
     backup_root = paths.host_dir / "backups" / f"{stamp}-{host_id}"
     backup_root.parent.mkdir(parents=True, exist_ok=True)
+    if backup_root.exists():
+        shutil.rmtree(backup_root, ignore_errors=True)
     shutil.move(str(target), str(backup_root))
     return backup_root
 
 
-def install_skill(paths: Paths, component: Component, *, dry_run: bool = False) -> SkillPlan:
-    plan = plan_skill(paths, component)
-    if dry_run or plan.action == "noop":
-        return plan
-
-    source = store_path(paths, component.digest or "")
-    target = plan.target
+def _write_skill(paths: Paths, inventory: Inventory, skill: DesiredSkill, op: PlannedOp) -> None:
+    source = store_path(paths, skill.digest)
+    target = Path(op.path)
     target.parent.mkdir(parents=True, exist_ok=True)
 
-    temp = target.parent / f".tmp-{plan.host_id}-{os.getpid()}"
+    temp = target.parent / f".tmp-{op.host_id}-{os.getpid()}"
     shutil.rmtree(temp, ignore_errors=True)
     shutil.copytree(source, temp, copy_function=shutil.copy2)
     fsync_dir(target.parent)
 
     if target.exists():
-        _backup(paths, target, plan.host_id)
+        _backup(paths, target, op.host_id)
     os.replace(temp, target)
 
-    inventory = load_inventory(paths).without_component(component.id)
     now = utcnow()
-    for relative in plan.files:
-        generated = target / relative
+    inventory.entries = [e for e in inventory.entries if e.component_id != skill.component_id]
+    for generated in sorted(p for p in target.rglob("*") if p.is_file()):
         inventory.entries.append(
             InventoryEntry(
                 path=str(generated),
                 kind="skill",
-                component_id=component.id,
-                host_id=plan.host_id,
+                component_id=skill.component_id,
+                host_id=op.host_id,
                 content_sha256=_file_sha256(generated),
-                source_digest=component.digest or "",
-                profile=PROFILE_DEFAULT,
+                source_digest=skill.digest,
+                profile=inventory.profile,
                 generated_at=now,
             )
         )
-    _save_inventory(paths, inventory)
+
+
+def _write_agent(paths: Paths, inventory: Inventory, agent: DesiredAgent, op: PlannedOp) -> None:
+    artifact = _agent_artifact(paths, agent)
+    target = Path(op.path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        _backup(paths, target, op.host_id)
+    atomic_write_bytes(target, artifact)
+
+    inventory.entries = [e for e in inventory.entries if e.component_id != agent.component_id]
+    inventory.entries.append(
+        InventoryEntry(
+            path=str(target),
+            kind="agent",
+            component_id=agent.component_id,
+            host_id=op.host_id,
+            content_sha256=_sha256_bytes(artifact),
+            source_digest=agent.digest,
+            profile=inventory.profile,
+            generated_at=utcnow(),
+        )
+    )
+
+
+def apply(paths: Paths, plan: Plan, desired: DesiredState) -> Plan:
+    """Execute ``plan`` idempotently. Fails closed on any unmanaged-target conflict."""
+    conflicts = [op for op in plan.ops if op.action == "conflict"]
+    if conflicts:
+        first = conflicts[0]
+        raise AdapterError(
+            "unmanaged_target",
+            f"{first.path} exists and is not managed by GAARA; refusing to overwrite",
+        )
+
+    skills = {skill.component_id: skill for skill in desired.skills}
+    agents = {agent.component_id: agent for agent in desired.agents}
+    inventory = load_inventory(paths)
+
+    changed = False
+    for op in plan.ops:
+        if op.action == "noop":
+            continue
+        changed = True
+        if op.kind == "skill":
+            _write_skill(paths, inventory, skills[op.component_id], op)
+        else:
+            _write_agent(paths, inventory, agents[op.component_id], op)
+
+    if changed:
+        inventory.adapter_version = ADAPTER_VERSION
+        inventory.generation_id = str(uuid.uuid4())
+        inventory.generated_at = utcnow()
+        inventory.profile = desired.profile
+        _save_inventory(paths, inventory)
     return plan
 
 
-def inspect(paths: Paths) -> list[dict[str, str]]:
-    """Compare the inventory against the filesystem; return drift rows."""
-    report: list[dict[str, str]] = []
-    for entry in load_inventory(paths).entries:
+# --- uninstalling -----------------------------------------------------------
+
+
+def _prune_empty(start: Path, stop: Path) -> None:
+    current = start
+    while current != stop and current.is_dir():
+        try:
+            current.rmdir()
+        except OSError:
+            break
+        current = current.parent
+
+
+def uninstall(paths: Paths, component_ids: Sequence[str] | None = None) -> list[PlannedOp]:
+    """Remove GAARA-managed files whose bytes still match the inventory.
+
+    Drifted files are preserved and reported with ``reason="drift"``. Shared
+    ``skills``/``agents`` directories are never removed.
+    """
+    inventory = load_inventory(paths)
+    wanted = set(component_ids) if component_ids is not None else None
+
+    ops: list[PlannedOp] = []
+    kept: list[InventoryEntry] = []
+    removed_roots: set[tuple[str, str]] = set()
+    for entry in inventory.entries:
+        if wanted is not None and entry.component_id not in wanted:
+            kept.append(entry)
+            continue
         path = Path(entry.path)
-        if not path.is_file():
-            report.append({"path": entry.path, "state": "missing", "component": entry.component_id})
-        elif _file_sha256(path) != entry.content_sha256:
-            report.append(
-                {"path": entry.path, "state": "modified", "component": entry.component_id}
+        if path.is_file() and _file_sha256(path) == entry.content_sha256:
+            path.unlink()
+            removed_roots.add((entry.kind, entry.host_id))
+            ops.append(
+                PlannedOp(
+                    action="remove",
+                    kind=entry.kind,
+                    component_id=entry.component_id,
+                    host_id=entry.host_id,
+                    path=entry.path,
+                )
             )
         else:
-            report.append({"path": entry.path, "state": "ok", "component": entry.component_id})
-    return report
+            kept.append(entry)
+            ops.append(
+                PlannedOp(
+                    action="preserve",
+                    kind=entry.kind,
+                    component_id=entry.component_id,
+                    host_id=entry.host_id,
+                    path=entry.path,
+                    reason="drift",
+                )
+            )
+
+    for kind, host_id in removed_roots:
+        stop = _skills_root() if kind == "skill" else _agents_root()
+        _prune_empty(_root_for(kind, host_id), stop)
+
+    inventory.entries = kept
+    _save_inventory(paths, inventory)
+    ops.sort(key=lambda op: (op.kind, op.host_id, op.path))
+    return ops
+
+
+# --- inspecting -------------------------------------------------------------
+
+
+def inspect(paths: Paths) -> list[Drift]:
+    """Compare the managed inventory against the filesystem.
+
+    States: ``ok`` / ``missing`` / ``modified`` per managed file, ``orphan`` when a
+    managed component root vanished, ``unmanaged`` when a managed skill dir now holds
+    files that are not in the inventory. Sorted by ``(component_id, kind, path)``.
+    """
+    inventory = load_inventory(paths)
+    groups: dict[tuple[str, str, str], list[InventoryEntry]] = {}
+    for entry in inventory.entries:
+        groups.setdefault((entry.component_id, entry.kind, entry.host_id), []).append(entry)
+
+    drifts: list[Drift] = []
+    for (component_id, kind, host_id), entries in groups.items():
+        root = _root_for(kind, host_id)
+        if not root.exists():
+            drifts.append(
+                Drift(component_id=component_id, kind=kind, path=str(root), state="orphan")
+            )
+            continue
+        tracked = {entry.path for entry in entries}
+        for entry in entries:
+            path = Path(entry.path)
+            if not path.is_file():
+                state = "missing"
+            elif _file_sha256(path) == entry.content_sha256:
+                state = "ok"
+            else:
+                state = "modified"
+            drifts.append(Drift(component_id=component_id, kind=kind, path=entry.path, state=state))
+        if (
+            kind == "skill"
+            and root.is_dir()
+            and any(p.is_file() and str(p) not in tracked for p in root.rglob("*"))
+        ):
+            drifts.append(
+                Drift(component_id=component_id, kind=kind, path=str(root), state="unmanaged")
+            )
+
+    drifts.sort(key=lambda drift: (drift.component_id, drift.kind, drift.path))
+    return drifts
