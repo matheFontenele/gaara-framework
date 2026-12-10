@@ -55,6 +55,22 @@ palette. It registers `ctrl+g` and slash commands (`/gaara_list`, `/gaara_manage
 `/gaara_profile`, `/gaara_doctor`, `/gaara_install`, `/gaara_uninstall`). See
 [`docs/USAGE.md`](docs/USAGE.md).
 
+## OpenCode shortcuts
+
+Inside OpenCode, type `/` and pick a GAARA command (or press `ctrl+g`):
+
+```bash
+/gaara_list       # list every agent and its skills (opens a dialog)
+/gaara_manage     # add or remove a skill for an agent (same as ctrl+g)
+/gaara_profile    # show the active profile: agents, skills, assignments, models
+/gaara_doctor     # check store integrity and host drift
+/gaara_install    # materialize enabled components into OpenCode (asks to confirm)
+/gaara_uninstall  # remove GAARA-managed artifacts from OpenCode (asks to confirm)
+```
+
+Read-only commands open a dialog; `install` and `uninstall` confirm first and report the
+result via a toast.
+
 ## Development
 
 Python 3.12 or newer is required. Install the project and development
