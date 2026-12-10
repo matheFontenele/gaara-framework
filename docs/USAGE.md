@@ -48,11 +48,12 @@ gaara skill add ./my-skill
 gaara skill enable local/my-skill        # shows the audit summary; confirm to approve
 #    (strict mode requires typing the component id)
 
-# 2. Compose a profile and assign skills to agents
+# 2. Compose a profile and assign skills to agents (agent-centric)
 gaara profile create starter
 gaara profile use starter
-gaara skill assign local/my-skill --agent local/my-agent
-gaara skill list --agent local/my-agent  # assigned + tag-based candidates
+gaara agent skills add my-agent my-skill --apply   # assign + enable + install, short names
+gaara agent skills list my-agent                   # assigned + tag candidates + gaps
+# (equivalently: gaara skill assign local/my-skill local/my-agent then gaara install)
 
 # 3. Materialize into the host (OpenCode)
 gaara install --host opencode --dry-run  # show the plan, write nothing
@@ -90,8 +91,21 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 | `skill refresh ID` | re-snapshot and re-audit; may invalidate approval |
 | `skill disable ID` | stop hosting it (keeps the source) |
 | `skill remove ID [--force]` | remove a component (refuses if still referenced) |
-| `skill assign ID --agent AGENT` | assign to an agent in the active profile |
-| `skill unassign ID --agent AGENT` | remove the assignment |
+| `skill assign SKILL AGENT` | assign to an agent in the active profile |
+| `skill unassign SKILL AGENT` | remove the assignment |
+
+### `agent skills` (agent-centric)
+
+| Command | Purpose |
+|---|---|
+| `agent skills list AGENT` | assigned skills (enabled/installed) + tag candidates + gaps |
+| `agent skills add AGENT SKILL... [--apply]` | assign skill(s); `--apply` also enables + installs |
+| `agent skills remove AGENT SKILL...` | unassign skill(s) |
+
+`AGENT`/`SKILL` accept an exact id (`builtin/orchestrator`) or a unique short name
+(`orchestrator`, `writing-plans`). An ambiguous short name is an error that lists the
+matches — it never guesses. Assigning, enabling and installing are distinct: `--apply`
+does all three in one command.
 
 ### `agent`
 

@@ -52,8 +52,12 @@ plugin_app = typer.Typer(
     help="Install the GAARA OpenCode panel plugin (opt-in; edits host config).",
     no_args_is_help=True,
 )
+skills_app = typer.Typer(
+    help="Assign or remove skills for one agent (agent-centric).", no_args_is_help=True
+)
 app.add_typer(skill_app, name="skill")
 app.add_typer(agent_app, name="agent")
+agent_app.add_typer(skills_app, name="skills")
 app.add_typer(project_app, name="project")
 app.add_typer(profile_app, name="profile")
 app.add_typer(plugin_app, name="plugin")
@@ -288,6 +292,7 @@ def _desired_state(paths: Paths, profile_name: str, project_root: Path | None) -
             or component.name
         )
         mode = getattr(manifest_obj, "mode", None) or "subagent"
+        model = effective.models.get(component.id) or getattr(manifest_obj, "model", None)
         prompt_path = getattr(manifest_obj, "prompt", None) or "PROMPT.md"
         assigned = resolver.assigned_skills(effective, component.id)
         allowed = tuple(host_map[skill_id] for skill_id in assigned if skill_id in host_map)
@@ -300,6 +305,7 @@ def _desired_state(paths: Paths, profile_name: str, project_root: Path | None) -
                 mode=mode,
                 prompt_path=prompt_path,
                 allowed_skill_host_ids=allowed,
+                model=model,
             )
         )
 
@@ -593,15 +599,32 @@ def _list_agent_skills(
     paths: Paths, agent_id: str, profile: str, project_root: Path | None
 ) -> None:
     effective = _resolve_effective(paths, profile, project_root)
+    known = resolver.known_components(paths, project_root)
 
     assigned = resolver.assigned_skills(effective, agent_id)
     if assigned:
         table = Table(title=f"Assigned skills — {agent_id}")
         table.add_column("id", no_wrap=True)
         table.add_column("enabled", no_wrap=True)
+        table.add_column("installed", no_wrap=True)
         for skill_id in assigned:
-            table.add_row(skill_id, "yes" if effective.skills.get(skill_id, False) else "no")
+            known_skill = known.get(skill_id)
+            table.add_row(
+                skill_id,
+                "yes" if effective.skills.get(skill_id, False) else "no",
+                "yes" if known_skill is not None and known_skill.installed else "no",
+            )
         console.print(table)
+        disabled = [sid for sid in assigned if not effective.skills.get(sid, False)]
+        if disabled:
+            console.print(
+                f"[yellow]gap:[/yellow] not enabled: {', '.join(disabled)} "
+                "— run `gaara skill enable <skill>`"
+            )
+        console.print(
+            "[dim]after enabling/assigning: run `gaara install` (or `gaara agent skills add "
+            f"{agent_id} <skill> --apply`)[/dim]"
+        )
     else:
         console.print(f"[dim]no assigned skills for {agent_id}[/dim]")
 
@@ -820,6 +843,16 @@ def profile_show(
         console.print(table)
     else:
         console.print("[dim]no assignments[/dim]")
+
+    if effective.models:
+        table = Table(title="Models")
+        table.add_column("agent", no_wrap=True)
+        table.add_column("model")
+        for component_id in sorted(effective.models):
+            table.add_row(component_id, effective.models[component_id])
+        console.print(table)
+    else:
+        console.print("[dim]no model overrides[/dim]")
 
     policy = effective.policy
     console.print(
@@ -1253,6 +1286,128 @@ def agent_remove(
     _remove(_paths(), component_id, _project_root(project), force=force, noun="agent")
 
 
+def _resolve_component_id(paths: Paths, ref: str, kind: str, project_root: Path | None) -> str:
+    """Resolve an agent/skill reference (exact id or unique short name) or exit clearly."""
+    known = resolver.known_components(paths, project_root)
+    candidates = [cid for cid, component in known.items() if component.kind == kind]
+    matches = registry.match_ref(ref, candidates)
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        console.print(f"[red]unknown {kind}:[/red] {ref}")
+    else:
+        console.print(f"[red]ambiguous {kind}:[/red] {ref} matches {', '.join(matches)}")
+    raise typer.Exit(EXIT_USAGE)
+
+
+def _agent_skills_change(
+    paths: Paths,
+    agent_ref: str,
+    skill_refs: list[str],
+    profile_name: str,
+    project_root: Path | None,
+    *,
+    assign: bool,
+    apply: bool,
+    yes: bool,
+    strict: bool,
+) -> None:
+    """Assign/unassign skills for one agent; with ``apply`` also enable and install."""
+    agent_id = _resolve_component_id(paths, agent_ref, Kind.agent.value, project_root)
+    skill_ids = [
+        _resolve_component_id(paths, ref, Kind.skill.value, project_root) for ref in skill_refs
+    ]
+    for skill_id in skill_ids:
+        _assign(paths, skill_id, agent_id, profile_name, project_root, assign=assign)
+
+    if not assign:
+        return
+    if not apply:
+        console.print(
+            "[dim]next:[/dim] `gaara install` to materialize, or re-run with --apply "
+            "(enable + install in one step)"
+        )
+        return
+
+    for skill_id in skill_ids:
+        effective = _resolve_effective(paths, profile_name, project_root)
+        if effective.skills.get(skill_id, False):
+            continue
+        _enable(
+            paths,
+            skill_id,
+            yes=yes,
+            strict=strict or effective.policy.strict,
+            project_root=project_root,
+            noun="skill",
+            profile=profile_name,
+        )
+    _apply_to_host(paths, project_root, profile_name)
+    console.print("[green]applied[/green] assigned, enabled and installed")
+
+
+@skills_app.command("list")
+def agent_skills_list(
+    agent: str = typer.Argument(..., help="Agent id or short name, e.g. orchestrator."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """Show an agent's assigned and candidate skills, plus what is missing."""
+    paths = _paths()
+    project_root = _project_root(project)
+    agent_id = _resolve_component_id(paths, agent, Kind.agent.value, project_root)
+    _list_agent_skills(paths, agent_id, _active_name(paths, profile), project_root)
+
+
+@skills_app.command("add")
+def agent_skills_add(
+    agent: str = typer.Argument(..., help="Agent id or short name, e.g. orchestrator."),
+    skills: list[str] = typer.Argument(..., help="Skill id(s) or short name(s)."),
+    apply: bool = typer.Option(False, "--apply", help="Also enable and install (one command)."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip the audit prompt (--apply)."),
+    strict: bool = typer.Option(False, "--strict", help="Strict audit thresholds (--apply)."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """Assign skill(s) to an agent; with --apply also enable and materialize to the host."""
+    paths = _paths()
+    project_root = _project_root(project)
+    _agent_skills_change(
+        paths,
+        agent,
+        skills,
+        _active_name(paths, profile),
+        project_root,
+        assign=True,
+        apply=apply,
+        yes=yes,
+        strict=strict,
+    )
+
+
+@skills_app.command("remove")
+def agent_skills_remove(
+    agent: str = typer.Argument(..., help="Agent id or short name, e.g. orchestrator."),
+    skills: list[str] = typer.Argument(..., help="Skill id(s) or short name(s)."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """Unassign skill(s) from an agent (the source is never deleted)."""
+    paths = _paths()
+    project_root = _project_root(project)
+    _agent_skills_change(
+        paths,
+        agent,
+        skills,
+        _active_name(paths, profile),
+        project_root,
+        assign=False,
+        apply=False,
+        yes=False,
+        strict=False,
+    )
+
+
 @profile_app.command("create")
 def profile_create(name: str = typer.Argument(..., help="New profile name.")) -> None:
     """Create a new global profile."""
@@ -1280,6 +1435,24 @@ def profile_use(name: str = typer.Argument(..., help="Profile name to activate."
     console.print(f"[green]active profile:[/green] {name}")
 
 
+def _apply_to_host(paths: Paths, project_root: Path | None, name: str) -> None:
+    """Materialize the effective profile into the host (shared by ``install`` and --apply)."""
+    desired = _desired_state(paths, name, project_root)
+    # Serialize the whole host mutation; ``doctor``/a second ``install`` must not observe
+    # a half-written inventory (F-P5-4).
+    with file_lock(paths.locks_dir / "host.lock"):
+        plan = opencode.plan(paths, desired)
+        _exit_on_conflict(plan)
+        applied = opencode.apply(paths, plan, desired)
+        _print_plan(applied)
+        console.print(_CONFIDENTIALITY_NOTE)
+
+        if project_root is not None:
+            lock = lockfile.build(paths, profile=name, desired=desired)
+            path = lockfile.write(project_root, lock)
+            console.print(f"lockfile: {path}")
+
+
 @app.command("install")
 def install(
     host: str = typer.Option("opencode", help="Target host (only 'opencode' in the MVP)."),
@@ -1303,19 +1476,7 @@ def install(
         _print_plan(plan, prefix="would ")
         return
 
-    # Serialize the whole host mutation; ``doctor``/a second ``install`` must not observe
-    # a half-written inventory (F-P5-4).
-    with file_lock(paths.locks_dir / "host.lock"):
-        plan = opencode.plan(paths, desired)
-        _exit_on_conflict(plan)
-        applied = opencode.apply(paths, plan, desired)
-        _print_plan(applied)
-        console.print(_CONFIDENTIALITY_NOTE)
-
-        if project_root is not None:
-            lock = lockfile.build(paths, profile=name, desired=desired)
-            path = lockfile.write(project_root, lock)
-            console.print(f"lockfile: {path}")
+    _apply_to_host(paths, project_root, name)
 
 
 @app.command("uninstall")
