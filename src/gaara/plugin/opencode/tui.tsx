@@ -136,6 +136,30 @@ export default Plugin.define({
       if (ok) await refresh();
     };
 
+    const showList = () => {
+      const rows = gaaraAgents(agentData.list(location) ?? []);
+      try {
+        context.ui.dialog.show(() => (
+          <box flexDirection="column">
+            <text>Gaara — agentes e skills</text>
+            <For each={rows}>
+              {(row) => (
+                <box flexDirection="column">
+                  <text>{`${shortName(row.id)}  ${row.model || "—"}`}</text>
+                  <For each={row.skills} fallback={<text>    • —</text>}>
+                    {(skill) => <text>{`    • ${skill}`}</text>}
+                  </For>
+                </box>
+              )}
+            </For>
+          </box>
+        ));
+        context.ui.dialog.set({ size: "large", centered: true });
+      } catch {
+        context.ui.toast.show({ message: "Gaara: dialog unavailable", variant: "error" });
+      }
+    };
+
     try {
       context.keymap.layer(() => ({
         mode: "global",
@@ -147,6 +171,14 @@ export default Plugin.define({
             bind: "ctrl+g",
             palette: true,
             run: manage,
+          },
+          {
+            id: "gaara.list",
+            title: "Gaara: listar agentes e skills",
+            group: "Gaara",
+            slash: { name: "gaara_list" },
+            palette: true,
+            run: showList,
           },
         ],
       }));
