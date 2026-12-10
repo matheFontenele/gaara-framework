@@ -88,7 +88,7 @@ def test_profile_create_use_drives_skill_list_agent(paths: Paths) -> None:
     # No --profile: must resolve the *active* profile (team).
     listing = runner.invoke(app, ["skill", "list", "--agent", AGENT_ID])
     assert listing.exit_code == 0, listing.stdout
-    assert "Assigned skills" in listing.stdout
+    assert "Skills atribuídas" in listing.stdout
     assert SKILL_ID in listing.stdout
 
     assert "team" in (paths.config / "profiles" / "team.yaml").read_text(encoding="utf-8")
@@ -152,7 +152,7 @@ def test_assign_unassign_round_trip(paths: Paths) -> None:
     assert "not assigned" in absent.stdout
 
     after = runner.invoke(app, ["skill", "list", "--agent", AGENT_ID])
-    assert "no assigned skills" in after.stdout
+    assert "nenhuma skill atribuída" in after.stdout
 
 
 def test_assign_blocked_skill_is_refused(paths: Paths) -> None:
@@ -229,7 +229,7 @@ def test_doctor_context_prints_approximate_estimate(paths: Paths) -> None:
 def test_plain_doctor_still_works(paths: Paths) -> None:
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0, result.stdout
-    assert "problems:" in result.stdout
+    assert "problemas:" in result.stdout
 
 
 def test_agent_enable_reports_dependency_warning_non_fatal(paths: Paths) -> None:

@@ -99,19 +99,19 @@ def test_skill_list_agent_candidate_then_assigned(paths: Paths) -> None:
 
     candidates = runner.invoke(app, ["skill", "list", "--agent", AGENT_ID])
     assert candidates.exit_code == 0, candidates.stdout
-    assert "Candidate skills" in candidates.stdout
+    assert "Skills candidatas" in candidates.stdout
     assert SKILL_ID in candidates.stdout
     assert "coding" in candidates.stdout
-    assert "no assigned skills" in candidates.stdout
+    assert "nenhuma skill atribuída" in candidates.stdout
 
     _write_profile(paths, "default", ASSIGNED_PROFILE)
 
     assigned = runner.invoke(app, ["skill", "list", "--agent", AGENT_ID])
     assert assigned.exit_code == 0, assigned.stdout
-    assert "Assigned skills" in assigned.stdout
+    assert "Skills atribuídas" in assigned.stdout
     assert SKILL_ID in assigned.stdout
     # Once assigned, the skill is no longer offered as a tag suggestion.
-    assert "no candidate skills" in assigned.stdout
+    assert "nenhuma skill candidata" in assigned.stdout
 
 
 def test_project_profile_requires_trust(paths: Paths, tmp_path: Path) -> None:

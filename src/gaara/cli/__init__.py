@@ -197,9 +197,9 @@ def _load_editable_profile(paths: Paths, name: str) -> profiles.Profile:
         _fail_profile(paths, name, error)
 
 
-def _print_bool_map(title: str, mapping: dict[str, bool]) -> None:
+def _print_bool_map(title: str, mapping: dict[str, bool], noun: str) -> None:
     if not mapping:
-        console.print(f"[dim]no {title.lower()}[/dim]")
+        console.print(f"[dim]sem {noun}[/dim]")
         return
     table = Table(title=title)
     table.add_column("id", no_wrap=True)
@@ -550,31 +550,30 @@ def _import_component(paths: Paths, raw_path: str, kind: Kind) -> None:
     )
 
 
-def _list(paths: Paths, project_root: Path | None, kind: Kind, title: str) -> None:
-    components, issues = _merged(paths, project_root)
-    selected = [component for component in components if component.kind == kind.value]
-    if not selected:
-        console.print(f"[dim]no {title.lower()} found in {paths.config}[/dim]")
-        _print_issues(issues)
-        return
-
+def _component_table(title: str, components: list[Component]) -> Table:
     table = Table(title=title)
     table.add_column("id", no_wrap=True)
-    table.add_column("scope", no_wrap=True)
     table.add_column("state", no_wrap=True)
-    table.add_column("audit", overflow="fold")
+    table.add_column("audit", no_wrap=True)
     table.add_column("enabled", no_wrap=True)
-    table.add_column("digest", no_wrap=True)
-    for component in selected:
+    for component in components:
         table.add_row(
             component.id,
-            component.scope,
             "snapshotted" if component.digest else component.lifecycle,
             _audit_label(component.audit_status),
             "yes" if component.enabled else "no",
-            _short(component.digest),
         )
-    console.print(table)
+    return table
+
+
+def _list(paths: Paths, project_root: Path | None, kind: Kind, title: str, noun: str) -> None:
+    components, issues = _merged(paths, project_root)
+    selected = [component for component in components if component.kind == kind.value]
+    if not selected:
+        console.print(f"[dim]nenhum {noun} encontrado em {paths.config}[/dim]")
+        _print_issues(issues)
+        return
+    console.print(_component_table(title, selected))
     _print_issues(issues)
 
 
@@ -590,7 +589,7 @@ def skill_list(
     paths = _paths()
     project_root = _project_root(project)
     if agent is None:
-        _list(paths, project_root, Kind.skill, "Skills")
+        _list(paths, project_root, Kind.skill, "Skills", "skill")
         return
     agent_id = _resolve_component_id(paths, agent, Kind.agent.value, project_root)
     _list_agent_skills(paths, agent_id, _active_name(paths, profile), project_root)
@@ -604,7 +603,7 @@ def _list_agent_skills(
 
     assigned = resolver.assigned_skills(effective, agent_id)
     if assigned:
-        table = Table(title=f"Assigned skills — {agent_id}")
+        table = Table(title=f"Skills atribuídas — {agent_id}")
         table.add_column("id", no_wrap=True)
         table.add_column("enabled", no_wrap=True)
         table.add_column("installed", no_wrap=True)
@@ -619,27 +618,27 @@ def _list_agent_skills(
         disabled = [sid for sid in assigned if not effective.skills.get(sid, False)]
         if disabled:
             console.print(
-                f"[yellow]gap:[/yellow] not enabled: {', '.join(disabled)} "
-                "— run `gaara skill enable <skill>`"
+                f"[yellow]lacuna:[/yellow] não habilitada: {', '.join(disabled)} "
+                "— rode `gaara skill enable <skill>`"
             )
         console.print(
-            "[dim]after enabling/assigning: run `gaara install` (or `gaara agent skills add "
-            f"{agent_id} <skill> --apply`)[/dim]"
+            "[dim]depois de habilitar/atribuir: rode `gaara install` (ou `gaara agent skills "
+            f"add {agent_id} <skill> --apply`)[/dim]"
         )
     else:
-        console.print(f"[dim]no assigned skills for {agent_id}[/dim]")
+        console.print(f"[dim]nenhuma skill atribuída para {agent_id}[/dim]")
 
     suggestions = resolver.candidate_skills(paths, effective, agent_id, project_root=project_root)
     if suggestions:
-        table = Table(title="Candidate skills (tag suggestions)")
+        table = Table(title="Skills candidatas (sugestão por tag)")
         table.add_column("id", no_wrap=True)
         table.add_column("matched tags")
         for suggestion in suggestions:
             table.add_row(suggestion.id, ", ".join(suggestion.tags_matched))
         console.print(table)
-        console.print("[dim]suggestions only — never applied automatically[/dim]")
+        console.print("[dim]só sugestão — nunca aplicada automaticamente[/dim]")
     else:
-        console.print("[dim]no candidate skills[/dim]")
+        console.print("[dim]nenhuma skill candidata[/dim]")
 
     _print_diagnostics(effective.diagnostics)
 
@@ -711,7 +710,7 @@ def agent_list(
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
 ) -> None:
     """List discovered and registered agents."""
-    _list(_paths(), _project_root(project), Kind.agent, "Agents")
+    _list(_paths(), _project_root(project), Kind.agent, "Agentes", "agente")
 
 
 @agent_app.command("add")
@@ -835,28 +834,28 @@ def profile_show(
     console.print(f"host: {effective.host}")
     console.print(f"layers: {', '.join(effective.layers) if effective.layers else 'none'}")
 
-    _print_bool_map("Agents", effective.agents)
-    _print_bool_map("Skills", effective.skills)
+    _print_bool_map("Agentes", effective.agents, "agentes")
+    _print_bool_map("Skills", effective.skills, "skills")
 
     if effective.assignments:
-        table = Table(title="Assignments")
+        table = Table(title="Atribuições")
         table.add_column("agent", no_wrap=True)
         table.add_column("skills")
         for agent_id in sorted(effective.assignments):
             table.add_row(agent_id, ", ".join(effective.assignments[agent_id]) or "-")
         console.print(table)
     else:
-        console.print("[dim]no assignments[/dim]")
+        console.print("[dim]sem atribuições[/dim]")
 
     if effective.models:
-        table = Table(title="Models")
+        table = Table(title="Modelos")
         table.add_column("agent", no_wrap=True)
         table.add_column("model")
         for component_id in sorted(effective.models):
             table.add_row(component_id, effective.models[component_id])
         console.print(table)
     else:
-        console.print("[dim]no model overrides[/dim]")
+        console.print("[dim]sem modelos[/dim]")
 
     policy = effective.policy
     console.print(
@@ -1181,22 +1180,13 @@ def list_components(
     paths = _paths()
     components, issues = _merged(paths, _project_root(project))
     if not components:
-        console.print(f"[dim]no components found in {paths.config}[/dim]")
+        console.print(f"[dim]nenhum componente encontrado em {paths.config}[/dim]")
         _print_issues(issues)
         return
-    table = Table(title="Components")
-    for column in ("kind", "id", "scope", "state", "audit", "enabled"):
-        table.add_column(column, overflow="fold")
-    for component in components:
-        table.add_row(
-            component.kind,
-            component.id,
-            component.scope,
-            "snapshotted" if component.digest else component.lifecycle,
-            _audit_label(component.audit_status),
-            "yes" if component.enabled else "no",
-        )
-    console.print(table)
+    for title, kind in (("Agentes", Kind.agent), ("Skills", Kind.skill)):
+        selected = [component for component in components if component.kind == kind.value]
+        if selected:
+            console.print(_component_table(title, selected))
     _print_issues(issues)
 
 
@@ -1559,12 +1549,12 @@ def doctor(
         legacy = opencode_config_dir() / "skills" / "gaara"
         if legacy.is_symlink():
             console.print(
-                f"[yellow]legacy unmanaged symlink[/yellow]: {legacy} -> "
-                f"{legacy.resolve()} (remove manually after migrating to `builtin/gaara-security`)"
+                f"[yellow]symlink legado não gerenciado[/yellow]: {legacy} -> "
+                f"{legacy.resolve()} (remova manualmente após migrar para `builtin/gaara-security`)"
             )
         drift = opencode.inspect(paths)
         if drift:
-            table = Table(title="Host drift")
+            table = Table(title="Drift do host")
             for column in ("component", "kind", "state", "path"):
                 table.add_column(column)
             for row in drift:
@@ -1573,17 +1563,17 @@ def doctor(
                     problems += 1
             console.print(table)
         else:
-            console.print("[dim]no managed host files[/dim]")
+            console.print("[dim]nenhum arquivo gerenciado no host[/dim]")
         console.print(_CONFIDENTIALITY_NOTE)
     else:
-        console.print(f"[yellow]unsupported host:[/yellow] {host}")
+        console.print(f"[yellow]host não suportado:[/yellow] {host}")
 
-    console.print(f"opencode config: {opencode_config_dir()}")
+    console.print(f"config do opencode: {opencode_config_dir()}")
     if not opencode_config_dir().is_dir():
-        console.print("[yellow]host config directory not found[/yellow]")
+        console.print("[yellow]diretório de config do host não encontrado[/yellow]")
         problems += 1
 
-    console.print(f"problems: {problems}")
+    console.print(f"problemas: {problems}")
     raise typer.Exit(0)
 
 

@@ -57,9 +57,9 @@ def test_agent_skills_add_short_names_then_list_shows_gap(paths: Paths) -> None:
 
     listed = runner.invoke(app, ["agent", "skills", "list", AGENT_SLUG])
     assert listed.exit_code == 0, listed.stdout
-    assert "Assigned skills" in listed.stdout
+    assert "Skills atribuídas" in listed.stdout
     assert SKILL_ID in listed.stdout
-    assert "gap:" in listed.stdout  # assigned but not enabled yet
+    assert "lacuna:" in listed.stdout  # assigned but not enabled yet
 
 
 def test_agent_skills_list_shows_candidates(paths: Paths) -> None:
@@ -68,7 +68,7 @@ def test_agent_skills_list_shows_candidates(paths: Paths) -> None:
 
     listed = runner.invoke(app, ["agent", "skills", "list", AGENT_SLUG])
     assert listed.exit_code == 0, listed.stdout
-    assert "Candidate skills" in listed.stdout  # skill tags match the agent's accepted tags
+    assert "Skills candidatas" in listed.stdout  # skill tags match the agent's accepted tags
 
 
 def test_agent_skills_add_multiple_skills(paths: Paths) -> None:
@@ -93,7 +93,7 @@ def test_agent_skills_remove_short_names(paths: Paths) -> None:
     assert removed.exit_code == 0, removed.stdout
 
     listed = runner.invoke(app, ["agent", "skills", "list", AGENT_SLUG])
-    assert "no assigned skills" in listed.stdout
+    assert "nenhuma skill atribuída" in listed.stdout
 
 
 def test_short_name_lifecycle_enable_disable_remove(paths: Paths) -> None:
