@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gaaraAgents, modelLabel, skillNames, toggleInSet } from "./agents.mjs";
+import { gaaraAgents, modelLabel, shortName, skillNames, toggleInSet } from "./agents.mjs";
+
+test("shortName drops the gaara- prefix", () => {
+  assert.equal(shortName("gaara-orchestrator"), "orchestrator");
+  assert.equal(shortName("gaara-local-x"), "local-x");
+  assert.equal(shortName("other"), "other");
+  assert.equal(shortName(undefined), "");
+});
 
 test("toggleInSet adds then removes an id without mutating the input", () => {
   const base = new Set(["a"]);

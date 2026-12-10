@@ -12,6 +12,16 @@ export function modelLabel(model) {
 }
 
 /**
+ * Display name for a GAARA agent: drop the `gaara-` prefix (`gaara-orchestrator` →
+ * `orchestrator`, `gaara-local-x` → `local-x`). Ids stay untouched for filtering.
+ * @param {string} id
+ * @returns {string}
+ */
+export function shortName(id) {
+  return typeof id === "string" ? id.replace(/^gaara-/, "") : "";
+}
+
+/**
  * Extract the skills an agent may use, from the host's resolved permission list
  * (entries `{action:"skill", resource, effect}`). Keeps only allowed, concrete
  * resources (drops the `*` wildcard), de-duped and sorted.
