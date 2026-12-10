@@ -108,6 +108,24 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 `profile list`, `profile show NAME`, `profile validate`, `profile create NAME`,
 `profile use NAME` (sets the active profile that other commands default to).
 
+## Panel in OpenCode (plugin)
+
+Opt-in plugin that shows GAARA's agents (`gaara-*`) and their models in the native
+OpenCode sidebar slot (`sidebar.content`). It only reads host data; it never writes.
+
+```sh
+gaara plugin install --host opencode     # copy the plugin + register it in cli.json
+gaara plugin uninstall --host opencode   # remove it (preserves other plugins)
+gaara plugin install --dry-run           # plan only
+```
+
+- This is the only command that edits host configuration (OpenCode `cli.json`, `plugins`).
+  It is idempotent and takes a one-time `cli.json.gaara-bak` backup. Normal `gaara install`
+  never touches host config.
+- OpenCode reloads config automatically (`/reload` to force). No restart needed.
+- Requires OpenCode V2 (tested on v2.2.0). The panel lists only agents whose id starts with
+  `gaara-`, so third-party plugin agents (e.g. OMO-Slim's) are excluded.
+
 ## Exit codes
 
 | Code | Meaning |

@@ -25,6 +25,7 @@ gaara = "gaara.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/gaara"]
+exclude = ["src/gaara/plugin/opencode/agents.test.mjs"]
 
 # sdist carries the builtin starter pack + docs/tests/schemas so a source
 # distribution is self-contained. The wheel ships only src/gaara (runtime);

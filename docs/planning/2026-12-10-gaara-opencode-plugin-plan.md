@@ -200,31 +200,38 @@ git commit -m "feat(plugin): gaara sidebar panel entry"
 ```python
 def test_plugin_install_idempotent(tmp_path):
     from gaara import hostplugin, paths as paths_mod
-    p = paths_mod.Paths(config=tmp_path/"cfg", data=tmp_path/"data", state=tmp_path/"state")
+
+    p = paths_mod.Paths(config=tmp_path / "cfg", data=tmp_path / "data", state=tmp_path / "state")
     p.ensure()
-    cfg = tmp_path/"opencode"; cfg.mkdir()
-    (cfg/"tui.json").write_text('{\n  "plugin": ["file:///x/orca.js"]\n}\n')
+    cfg = tmp_path / "opencode"
+    cfg.mkdir()
+    (cfg / "tui.json").write_text('{\n  "plugin": ["file:///x/orca.js"]\n}\n')
     assert hostplugin.install(p, config_dir=cfg) != []
-    assert (p.config/"host/opencode/plugins"/hostplugin.PLUGIN_FILENAME).is_file()
+    assert (p.config / "host/opencode/plugins" / hostplugin.PLUGIN_FILENAME).is_file()
     hostplugin.install(p, config_dir=cfg)  # 2ª vez
     import json
-    data = json.loads((cfg/"tui.json").read_text())
-    url = "file://" + str(p.config/"host/opencode/plugins"/hostplugin.PLUGIN_FILENAME)
+
+    data = json.loads((cfg / "tui.json").read_text())
+    url = "file://" + str(p.config / "host/opencode/plugins" / hostplugin.PLUGIN_FILENAME)
     assert data["plugin"].count(url) == 1
     assert "file:///x/orca.js" in data["plugin"]  # terceiro preservado
-    assert (cfg/"tui.json.gaara-bak").is_file()
+    assert (cfg / "tui.json.gaara-bak").is_file()
+
 
 def test_plugin_uninstall_removes_only_gaara(tmp_path):
     from gaara import hostplugin, paths as paths_mod
     import json
-    p = paths_mod.Paths(config=tmp_path/"cfg", data=tmp_path/"data", state=tmp_path/"state")
-    p.ensure(); cfg = tmp_path/"opencode"; cfg.mkdir()
-    (cfg/"tui.json").write_text('{"plugin": ["file:///x/orca.js"]}')
+
+    p = paths_mod.Paths(config=tmp_path / "cfg", data=tmp_path / "data", state=tmp_path / "state")
+    p.ensure()
+    cfg = tmp_path / "opencode"
+    cfg.mkdir()
+    (cfg / "tui.json").write_text('{"plugin": ["file:///x/orca.js"]}')
     hostplugin.install(p, config_dir=cfg)
     hostplugin.uninstall(p, config_dir=cfg)
-    data = json.loads((cfg/"tui.json").read_text())
+    data = json.loads((cfg / "tui.json").read_text())
     assert data["plugin"] == ["file:///x/orca.js"]
-    assert not (p.config/"host/opencode/plugins"/hostplugin.PLUGIN_FILENAME).exists()
+    assert not (p.config / "host/opencode/plugins" / hostplugin.PLUGIN_FILENAME).exists()
 ```
 
 - [ ] **Step 2: Rodar e ver falhar**
@@ -264,12 +271,13 @@ git commit -m "feat: host plugin installer (marker-safe, idempotent)"
 
 ```python
 def test_plugin_cli_install_then_uninstall(tmp_path, monkeypatch):
-    monkeypatch.setenv("GAARA_CONFIG_HOME", str(tmp_path/"cfg"))
-    monkeypatch.setenv("GAARA_DATA_HOME", str(tmp_path/"data"))
-    monkeypatch.setenv("GAARA_STATE_HOME", str(tmp_path/"state"))
-    monkeypatch.setenv("GAARA_OPENCODE_CONFIG_HOME", str(tmp_path/"opencode"))
+    monkeypatch.setenv("GAARA_CONFIG_HOME", str(tmp_path / "cfg"))
+    monkeypatch.setenv("GAARA_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setenv("GAARA_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("GAARA_OPENCODE_CONFIG_HOME", str(tmp_path / "opencode"))
     from typer.testing import CliRunner
     from gaara.cli import app
+
     r = CliRunner().invoke(app, ["plugin", "install", "--host", "opencode"])
     assert r.exit_code == 0
     r = CliRunner().invoke(app, ["plugin", "uninstall", "--host", "opencode"])
