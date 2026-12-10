@@ -509,7 +509,7 @@ def _enable(
     console.print(f"[green]enabled[/green] {component.id}")
 
 
-def _import_component(paths: Paths, raw_path: str, kind: Kind) -> None:
+def _import_component(paths: Paths, raw_path: str, kind: Kind) -> str:
     directory = Path(raw_path).expanduser()
     if directory.is_symlink():
         console.print(f"[red]symlinked directories are rejected:[/red] {directory}")
@@ -548,6 +548,7 @@ def _import_component(paths: Paths, raw_path: str, kind: Kind) -> None:
     console.print(
         f"[green]added[/green] {component.id} (disabled; run `gaara {kind.value} enable`)"
     )
+    return component.id
 
 
 def _component_table(title: str, components: list[Component]) -> Table:
@@ -700,9 +701,65 @@ def skill_refresh(
 
 
 @skill_app.command("add")
-def skill_add(path: str = typer.Argument(..., help="Path to a skill directory.")) -> None:
-    """Import (snapshot + audit) a skill from an explicit path. Does not enable it."""
-    _import_component(_paths(), path, Kind.skill)
+def skill_add(
+    path: str = typer.Argument(..., help="Path to a skill directory."),
+    agent: list[str] = typer.Option(
+        [], "--agent", "-a", help="Agent id/short name to assign to (repeatable)."
+    ),
+    apply: bool = typer.Option(False, "--apply", help="Also enable and install (one command)."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip the audit prompt (--apply)."),
+    strict: bool = typer.Option(False, "--strict", help="Strict audit thresholds (--apply)."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """Import a skill, then optionally assign it to agent(s) and install.
+
+    Without ``--agent`` and in a terminal, prompts which agent(s) to assign to. With
+    ``--apply`` it also enables the skill and materializes the host.
+    """
+    paths = _paths()
+    project_root = _project_root(project)
+    name = _active_name(paths, profile)
+    skill_id = _import_component(paths, path, Kind.skill)
+
+    if agent:
+        chosen = [
+            _resolve_component_id(paths, ref, Kind.agent.value, project_root) for ref in agent
+        ]
+    else:
+        known = resolver.known_components(paths, project_root)
+        agent_ids = [cid for cid, component in known.items() if component.kind == Kind.agent.value]
+        chosen = _prompt_agents(agent_ids)
+        if not chosen:
+            console.print(
+                "[dim]nenhum agente escolhido — use `gaara skill assign "
+                f"{skill_id} <agente> <agente2>` depois[/dim]"
+            )
+            return
+
+    for agent_id in chosen:
+        _assign(paths, skill_id, agent_id, name, project_root, assign=True)
+
+    if not apply:
+        console.print(
+            "[dim]próximo:[/dim] `gaara install` para materializar, ou rode com --apply "
+            "(habilita + instala)"
+        )
+        return
+
+    effective = _resolve_effective(paths, name, project_root)
+    if not effective.skills.get(skill_id, False):
+        _enable(
+            paths,
+            skill_id,
+            yes=yes,
+            strict=strict or effective.policy.strict,
+            project_root=project_root,
+            noun="skill",
+            profile=name,
+        )
+    _apply_to_host(paths, project_root, name)
+    console.print("[green]aplicado[/green] skill importada, habilitada, atribuída e instalada")
 
 
 @agent_app.command("list")
@@ -1308,6 +1365,23 @@ def _resolve_component_id(paths: Paths, ref: str, kind: str, project_root: Path 
     else:
         console.print(f"[red]ambiguous {kind}:[/red] {ref} matches {', '.join(matches)}")
     raise typer.Exit(EXIT_USAGE)
+
+
+def _prompt_agents(agent_ids: list[str]) -> list[str]:
+    """Prompt (TTY only) which agent(s) to assign to; returns ``[]`` when none chosen."""
+    if not agent_ids or not sys.stdin.isatty():
+        return []
+    console.print("Agentes disponíveis:")
+    for index, agent_id in enumerate(agent_ids, 1):
+        console.print(f"  {index}. {agent_id}")
+    answer = typer.prompt(
+        "Atribuir a quais? (números separados por vírgula; Enter = nenhum)", default=""
+    )
+    chosen: list[str] = []
+    for token in answer.replace(",", " ").split():
+        if token.isdigit() and 1 <= int(token) <= len(agent_ids):
+            chosen.append(agent_ids[int(token) - 1])
+    return chosen
 
 
 def _agent_skills_change(

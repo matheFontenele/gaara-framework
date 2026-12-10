@@ -86,7 +86,7 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 | Command | Purpose |
 |---|---|
 | `skill list [--agent ID] [--profile NAME]` | list skills; with `--agent`, show assigned + candidates |
-| `skill add PATH` | snapshot + audit a skill from a path |
+| `skill add PATH [--agent A] [--apply]` | import a skill; `--agent` assigns it (prompts when omitted), `--apply` enables + installs |
 | `skill enable ID` | audit + request approval (strict types the id) |
 | `skill refresh ID` | re-snapshot and re-audit; may invalidate approval |
 | `skill disable ID` | stop hosting it (keeps the source) |

@@ -47,6 +47,51 @@ def _agent(paths: Paths) -> Path:
     )
 
 
+def test_skill_add_agent_flag_assigns(paths: Paths, tmp_path: Path) -> None:
+    _agent(paths)
+    directory = tmp_path / SKILL_SLUG
+    directory.mkdir()
+    (directory / "SKILL.md").write_text("# Skill\n", encoding="utf-8")
+
+    added = runner.invoke(app, ["skill", "add", str(directory), "--agent", AGENT_SLUG])
+    assert added.exit_code == 0, added.stdout
+    assert SKILL_ID in added.stdout
+
+    listed = runner.invoke(app, ["agent", "skills", "list", AGENT_SLUG])
+    assert "Skills atribuídas" in listed.stdout
+    assert SKILL_ID in listed.stdout
+
+
+def test_skill_add_without_agent_non_tty_just_imports(paths: Paths, tmp_path: Path) -> None:
+    _agent(paths)
+    directory = tmp_path / SKILL_SLUG
+    directory.mkdir()
+    (directory / "SKILL.md").write_text("# Skill\n", encoding="utf-8")
+
+    added = runner.invoke(app, ["skill", "add", str(directory)])  # no --agent, no TTY
+    assert added.exit_code == 0, added.stdout
+
+    listed = runner.invoke(app, ["agent", "skills", "list", AGENT_SLUG])
+    assert "nenhuma skill atribuída" in listed.stdout
+
+
+def test_skill_add_apply_installs(paths: Paths, tmp_path: Path) -> None:
+    _agent(paths)
+    assert runner.invoke(app, ["agent", "enable", AGENT_ID, "--yes"]).exit_code == 0
+    directory = tmp_path / SKILL_SLUG
+    directory.mkdir()
+    (directory / "SKILL.md").write_text("# Skill\n", encoding="utf-8")
+
+    added = runner.invoke(
+        app, ["skill", "add", str(directory), "--agent", AGENT_SLUG, "--apply", "--yes"]
+    )
+    assert added.exit_code == 0, added.stdout
+
+    host = Path(os.environ["GAARA_OPENCODE_CONFIG_HOME"])
+    skill_host = opencode.host_id_for(SKILL_ID, "skill")
+    assert (host / "skills" / skill_host / "SKILL.md").is_file()
+
+
 def test_agent_skills_add_short_names_then_list_shows_gap(paths: Paths) -> None:
     _agent(paths)
     _skill(paths)
