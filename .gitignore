@@ -15,3 +15,8 @@ build/
 .vscode/
 .env*
 !.env.example
+
+# Local working plans/briefings: kept on disk, not part of the repo.
+/GAARA_BRIEFING_EXECUCAO_AGENTE.md
+docs/planning/GAARA_BRIEFING*.md
+docs/planning/PLANO_*.md
