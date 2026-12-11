@@ -154,6 +154,41 @@ export function gaaraIdFromHost(hostId) {
   return rest.startsWith("local-") ? `local/${rest.slice("local-".length)}` : `builtin/${rest}`;
 }
 
+const normAgent = (x) => String(x ?? "").trim().replace(/^gaara-/, "");
+
+/**
+ * Whether a host agent row id refers to the same agent as `agentId`, ignoring an
+ * optional leading `gaara-` on either side. Empty ids never match.
+ * @param {string} rowId
+ * @param {string} agentId
+ * @returns {boolean}
+ */
+export function agentMatches(rowId, agentId) {
+  const a = normAgent(rowId);
+  const b = normAgent(agentId);
+  return a !== "" && a === b;
+}
+
+/**
+ * Subagent ids that are currently running, from a flat host `Part[]`: de-duped
+ * `state.input.subagent_type` for running tool parts. Tolerates bad entries.
+ * @param {Array<object> | undefined} parts
+ * @returns {string[]}
+ */
+export function runningSubagents(parts) {
+  if (!Array.isArray(parts)) return [];
+  const ids = parts
+    .filter(
+      (part) =>
+        part &&
+        part.type === "tool" &&
+        part.state?.status === "running" &&
+        typeof part.state.input?.subagent_type === "string",
+    )
+    .map((part) => part.state.input.subagent_type);
+  return [...new Set(ids)];
+}
+
 /**
  * Rotating hollow-circle frames for the agent in use. Advanced one per tick.
  * @type {string[]}

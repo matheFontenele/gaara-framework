@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, modelLabel, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, modelLabel, runningSubagents, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -140,6 +140,26 @@ test("gaaraIdFromHost reverses the host id to the GAARA id", () => {
   assert.equal(gaaraIdFromHost("gaara-orchestrator"), "builtin/orchestrator");
   assert.equal(gaaraIdFromHost("gaara-local-brainstorming"), "local/brainstorming");
   assert.equal(gaaraIdFromHost("other"), "other");
+});
+
+test("agentMatches ignores a leading gaara- on either side", () => {
+  assert.equal(agentMatches("gaara-explorer", "explorer"), true);
+  assert.equal(agentMatches("gaara-explorer", "gaara-explorer"), true);
+  assert.equal(agentMatches("gaara-reviewer", "explorer"), false);
+  assert.equal(agentMatches("x", ""), false);
+});
+
+test("runningSubagents keeps running tool subagent_types, de-duped", () => {
+  const parts = [
+    { type: "tool", state: { status: "running", input: { subagent_type: "explorer" } } },
+    { type: "tool", state: { status: "completed", input: { subagent_type: "reviewer" } } },
+    { type: "tool", state: { status: "running", input: { command: "ls" } } },
+    { type: "text", state: { status: "running", input: { subagent_type: "ignored" } } },
+    { type: "tool", state: { status: "running", input: { subagent_type: "explorer" } } },
+    null,
+  ];
+  assert.deepEqual(runningSubagents(parts), ["explorer"]);
+  assert.deepEqual(runningSubagents(undefined), []);
 });
 
 test("spinnerFrame cycles frames in order and wraps", () => {

@@ -8,10 +8,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, runningSubagents, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const SPIN_MS = 120;
+const BUSY_MS = 1200;
 const ACTIVE_COLOR = "#4da3ff"; // blue caret for the agent in use
 
 function stateHome() {
@@ -58,6 +59,8 @@ export default Plugin.define({
     const [revision, setRevision] = createSignal(0);
     const [expanded, setExpanded] = createSignal(new Set());
     const [spinTick, setSpinTick] = createSignal(0);
+    const [busy, setBusy] = createSignal(new Set());
+    let currentSessionID = "";
     const toggle = (id) => setExpanded((current) => toggleInSet(current, id));
     const bump = () => setRevision((value) => value + 1);
 
@@ -72,6 +75,25 @@ export default Plugin.define({
     await refresh();
     const timer = setInterval(refresh, REFRESH_MS);
     const spinTimer = setInterval(() => setSpinTick((value) => value + 1), SPIN_MS);
+
+    // Light poller: read the MAIN session's in-progress delegation tool parts to find
+    // subagents that are running in a child session, so their agent row also spins.
+    const busyTimer = setInterval(() => {
+      try {
+        const session = context.data.session;
+        const partOf = context.data.part ?? context.data.state?.part;
+        if (!session?.messages || typeof partOf !== "function" || !currentSessionID) return;
+        const messages = session.messages(currentSessionID) ?? [];
+        const parts = [];
+        for (const message of messages.slice(-8)) {
+          const ps = partOf(message.id) ?? [];
+          for (const part of ps) parts.push(part);
+        }
+        setBusy(new Set(runningSubagents(parts)));
+      } catch {
+        // keep the last known busy set; never break the panel
+      }
+    }, BUSY_MS);
 
     const manageSkills = async (agentId) => {
       const rows = gaaraAgents(agentData.list(location) ?? []);
@@ -449,6 +471,7 @@ export default Plugin.define({
     const disposeSlot = context.ui.slot({
       append: "sidebar.content",
       render: ({ sessionID }) => {
+        currentSessionID = sessionID;
         revision(); // subscribe so a refresh re-renders
         const open = expanded();
         let rows = [];
@@ -467,7 +490,7 @@ export default Plugin.define({
           try {
             writeFileSync(
               process.env.GAARA_PANEL_DUMP,
-              JSON.stringify({ profile: profileName(), active, rows }, null, 2),
+              JSON.stringify({ profile: profileName(), active, busy: [...busy()], rows }, null, 2),
             );
           } catch {}
         }
@@ -475,26 +498,31 @@ export default Plugin.define({
           <box flexDirection="column">
             <text>Gaara</text>
             <For each={rows}>
-              {(row) => (
-                <box flexDirection="column" onMouseDown={() => toggle(row.id)}>
-                  <box flexDirection="row" justifyContent="space-between">
-                    <box flexDirection="row">
-                      {row.id === active ? (
-                        <text fg={ACTIVE_COLOR}>{spinnerFrame(spinTick())}</text>
-                      ) : (
-                        <text>{open.has(row.id) ? "▾" : "▸"}</text>
-                      )}
-                      <text>{` ${shortName(row.id)}`}</text>
+              {(row) => {
+                const inUse =
+                  agentMatches(row.id, active) ||
+                  [...busy()].some((id) => agentMatches(row.id, id));
+                return (
+                  <box flexDirection="column" onMouseDown={() => toggle(row.id)}>
+                    <box flexDirection="row" justifyContent="space-between">
+                      <box flexDirection="row">
+                        {inUse ? (
+                          <text fg={ACTIVE_COLOR}>{spinnerFrame(spinTick())}</text>
+                        ) : (
+                          <text>{open.has(row.id) ? "▾" : "▸"}</text>
+                        )}
+                        <text>{` ${shortName(row.id)}`}</text>
+                      </box>
+                      <text>{row.model || "—"}</text>
                     </box>
-                    <text>{row.model || "—"}</text>
+                    <Show when={open.has(row.id)}>
+                      <For each={row.skills} fallback={<text>    • —</text>}>
+                        {(skill) => <text>{`    • ${skill}`}</text>}
+                      </For>
+                    </Show>
                   </box>
-                  <Show when={open.has(row.id)}>
-                    <For each={row.skills} fallback={<text>    • —</text>}>
-                      {(skill) => <text>{`    • ${skill}`}</text>}
-                    </For>
-                  </Show>
-                </box>
-              )}
+                );
+              }}
             </For>
           </box>
         );
@@ -504,6 +532,7 @@ export default Plugin.define({
     return () => {
       clearInterval(timer);
       clearInterval(spinTimer);
+      clearInterval(busyTimer);
       stopSwitch();
       if (typeof disposeSlot === "function") disposeSlot();
     };
