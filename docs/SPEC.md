@@ -280,6 +280,8 @@ models:
   um perfil de projeto confiado pode sobrepor qualquer chave. Como o override só é
   aplicado na instalação, trocar um modelo exige apenas `gaara install` — nenhum novo
   snapshot, nenhum digest alterado.
+- O pacote embutido **não declara** `model:` — o modelo vem do mapa `models:` do
+  perfil, do override por agente (`agent model set`) ou do default do host (ver §8.2).
 - Perfis de projeto: `.gaara/profile.yaml`, mesmos campos, escopo restrito ao projeto.
 
 ### 8.2 Precedência (não-segurança)

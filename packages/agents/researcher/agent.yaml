@@ -3,7 +3,6 @@ id: builtin/researcher
 name: Researcher
 description: Researches external sources (web) and reports findings with citations; read-only locally.
 mode: subagent
-model: 9router/Alucom
 tags: [research, web]
 accepted_skill_tags: [research, web]
 capabilities: [read, network]

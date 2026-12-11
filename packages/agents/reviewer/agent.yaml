@@ -3,7 +3,6 @@ id: builtin/reviewer
 name: Reviewer
 description: Reviews code changes for correctness, clarity, tests and maintainability; read-only apart from running checks.
 mode: subagent
-model: 9router/Alucom
 tags: [coding, quality]
 accepted_skill_tags: [review, coding, quality]
 capabilities: [read, shell]

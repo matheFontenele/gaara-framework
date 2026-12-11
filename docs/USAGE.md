@@ -120,11 +120,12 @@ which the panel uses to see disabled agents too.
 | Command | Purpose |
 |---|---|
 | `agent model set AGENT provider/model [--apply]` | set the agent's model override in the active profile; `--apply` installs |
-| `agent model reset AGENT [--apply]` | clear the override, back to the agent's `agent.yaml` model |
+| `agent model reset AGENT [--apply]` | clear the override; falls back to the profile/host default |
 
-The override lives in the profile's `models:` map and is applied on top of `agent.yaml.model`
-at install time — changing a model needs only this command (plus `--apply` or `gaara install`),
-never a re-snapshot.
+The builtin pack declares **no** `model:` — the model comes from the profile's `models:`
+map, a per-agent override, or the host default (SPEC §8.1/§8.2). The override lives in the
+profile's `models:` map and is applied on top of that default at install time — changing a
+model needs only this command (plus `--apply` or `gaara install`), never a re-snapshot.
 
 ### `project`
 

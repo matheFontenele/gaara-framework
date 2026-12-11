@@ -3,7 +3,6 @@ id: builtin/security
 name: Security
 description: Defensive application-security review of code, changes, and their blast radius; refuses offensive and pentest work.
 mode: subagent
-model: 9router/Alucom
 tags: [security, appsec]
 accepted_skill_tags: [security, appsec, threat-modeling]
 capabilities: [read, shell]

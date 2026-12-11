@@ -190,21 +190,22 @@ def test_install_project_writes_lockfile(paths: Paths, tmp_path: Path) -> None:
 PACKAGES = Path(__file__).resolve().parents[2] / "packages"
 
 
-def test_profile_models_override_manifest_model(paths: Paths, monkeypatch) -> None:
-    # builtin/orchestrator's agent.yaml declares ``model: 9router/Alucom`` and its
-    # host id is ``gaara-orchestrator``.
+def test_profile_models_emitted_no_manifest_model(paths: Paths, monkeypatch) -> None:
+    # The builtin pack declares NO model; the model comes from the profile's
+    # ``models:`` map (or the host default). builtin/orchestrator's host id is
+    # ``gaara-orchestrator``.
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
     enabled = runner.invoke(app, ["agent", "enable", "builtin/orchestrator", "--yes"])
     assert enabled.exit_code == 0, enabled.stdout
 
     target = _host() / "agents" / "gaara-orchestrator.md"
 
-    # No profile override: the manifest model wins.
+    # No profile override: no model line is emitted at all.
     baseline = runner.invoke(app, ["install", "--host", "opencode"])
     assert baseline.exit_code == 0, baseline.stdout
-    assert "model: 9router/Alucom" in target.read_text(encoding="utf-8")
+    assert "model:" not in target.read_text(encoding="utf-8")
 
-    # Profile ``models`` overrides the manifest model at install time, no re-snapshot.
+    # Profile ``models`` supplies the model at install time, no re-snapshot.
     directory = paths.config / "profiles"
     directory.mkdir(parents=True, exist_ok=True)
     (directory / "conforto.yaml").write_text(
@@ -213,11 +214,9 @@ def test_profile_models_override_manifest_model(paths: Paths, monkeypatch) -> No
         "  name: conforto\n"
         "  host: opencode\n"
         "models:\n"
-        "  builtin/orchestrator: 9router/lite-models\n",
+        "  builtin/orchestrator: acme/one\n",
         encoding="utf-8",
     )
     applied = runner.invoke(app, ["install", "--host", "opencode", "--profile", "conforto"])
     assert applied.exit_code == 0, applied.stdout
-    text = target.read_text(encoding="utf-8")
-    assert "model: 9router/lite-models" in text
-    assert "model: 9router/Alucom" not in text
+    assert "model: acme/one" in target.read_text(encoding="utf-8")

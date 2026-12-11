@@ -13,7 +13,7 @@ from pathlib import Path
 import yaml
 
 from gaara import manifest
-from gaara.models import MODEL_PATTERN, OFFICIAL_TAGS, ProfileModel
+from gaara.models import OFFICIAL_TAGS, ProfileModel
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = REPO_ROOT / "packages"
@@ -57,9 +57,26 @@ def test_agents_load_and_validate() -> None:
         assert meta.manifest is not None
         assert meta.manifest.id == f"builtin/{slug}"
         assert set(meta.tags) <= OFFICIAL_TAGS, meta.tags
-        assert meta.manifest.model, slug
-        assert MODEL_PATTERN.fullmatch(meta.manifest.model), meta.manifest.model
+        assert meta.manifest.model is None, slug
         assert (directory / meta.entrypoint).is_file(), meta.entrypoint
+
+
+def test_pack_declares_no_model() -> None:
+    """The builtin pack never pins a model — it comes from the profile/host (SPEC §8.1)."""
+    for slug in AGENT_SLUGS:
+        meta = manifest.load_agent(PACKAGES / "agents" / slug)
+        assert meta.manifest is not None
+        assert meta.manifest.model is None, slug
+
+    for path in PACKAGES.rglob("*"):
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        assert "9router" not in text, path
+        assert "Alucom" not in text, path
 
 
 def test_skills_load_and_validate() -> None:
