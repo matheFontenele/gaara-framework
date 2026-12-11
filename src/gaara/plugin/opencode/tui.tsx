@@ -474,13 +474,16 @@ export default Plugin.define({
             <For each={rows}>
               {(row) => (
                 <box flexDirection="column" onMouseDown={() => toggle(row.id)}>
-                  <box flexDirection="row">
-                    {row.id === active ? (
-                      <text fg={ACTIVE_COLOR}>{open.has(row.id) ? "▾" : "▸"}</text>
-                    ) : (
-                      <text>{open.has(row.id) ? "▾" : "▸"}</text>
-                    )}
-                    <text>{` ${shortName(row.id)}  ${row.model || "—"}`}</text>
+                  <box flexDirection="row" justifyContent="space-between">
+                    <box flexDirection="row">
+                      {row.id === active ? (
+                        <text fg={ACTIVE_COLOR}>{open.has(row.id) ? "▾" : "▸"}</text>
+                      ) : (
+                        <text>{open.has(row.id) ? "▾" : "▸"}</text>
+                      )}
+                      <text>{` ${shortName(row.id)}`}</text>
+                    </box>
+                    <text>{row.model || "—"}</text>
                   </box>
                   <Show when={open.has(row.id)}>
                     <For each={row.skills} fallback={<text>    • —</text>}>
