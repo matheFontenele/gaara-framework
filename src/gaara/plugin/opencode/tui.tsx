@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { gaaraAgents, groupModelsByProvider, shortName, toggleInSet } from "./agents.mjs";
+import { agentRows, gaaraAgents, groupModelsByProvider, shortName, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const ACTIVE_COLOR = "#4da3ff"; // blue caret for the agent in use
@@ -216,6 +216,53 @@ export default Plugin.define({
       else if (what === "models") await changeModel(agentId);
     };
 
+    const listAgents = async () => {
+      const { ok, out } = runGaara(["list", "--json"]);
+      if (!ok) {
+        context.ui.toast.show({ message: "Gaara: falha ao listar agentes", variant: "error" });
+        return;
+      }
+      const rows = agentRows(out);
+      if (rows.length === 0) {
+        context.ui.toast.show({ message: "Gaara: nenhum agente", variant: "info" });
+        return;
+      }
+      const id = await context.ui.dialog.select({
+        title: "Gaara — agentes (on/off)",
+        options: rows.map((row) => ({
+          title: `${shortName(row.id)}  ${row.enabled ? "on" : "off"}`,
+          value: row.id,
+          description: row.id,
+        })),
+      });
+      if (!id) return;
+      const enabled = rows.find((row) => row.id === id)?.enabled ?? false;
+      const verb = enabled ? "disable" : "enable";
+      const confirmed = await context.ui.dialog.confirm({
+        title: "Gaara",
+        message: `${enabled ? "Desabilitar" : "Habilitar"} ${id}?`,
+      });
+      if (!confirmed) return;
+      const runner = runnerCommand();
+      if (!runner) {
+        context.ui.toast.show({
+          message: "Gaara runner missing — run `gaara plugin install`",
+          variant: "error",
+        });
+        return;
+      }
+      const args = [...runner.slice(1), "agent", verb, id, "--apply", "--yes"];
+      const result = spawnSync(runner[0], args, { encoding: "utf8" });
+      const good = result.status === 0;
+      const detail = (good ? result.stdout : result.stderr || result.stdout || "").trim();
+      context.ui.toast.show({
+        title: good ? "Gaara" : "Gaara error",
+        message: detail ? detail.split("\n").slice(-1)[0].slice(0, 160) : verb,
+        variant: good ? "success" : "error",
+      });
+      if (good) await refresh();
+    };
+
     const showList = () => {
       const rows = gaaraAgents(agentData.list(location) ?? []);
       try {
@@ -317,6 +364,14 @@ export default Plugin.define({
             slash: { name: "gaara_manager" },
             palette: true,
             run: manager,
+          },
+          {
+            id: "gaara.agents",
+            title: "Gaara: ligar/desligar agentes",
+            group: "Gaara",
+            slash: { name: "gaara_agents" },
+            palette: true,
+            run: listAgents,
           },
           {
             id: "gaara.profile",
