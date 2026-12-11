@@ -46,14 +46,25 @@ Phase 5 implements the OpenCode adapter (agent + skill materialization, install/
 Phase 6 packages the starter pack (8 agents + 7 skills) and migrates `builtin/gaara-security`;
 Phase 7 adds acceptance traceability, coverage/CI gates and the local MVP release.
 
-Post-MVP work adds per-agent model overrides (`agent.yaml` `model:` plus a profile `models:`
-map applied at install); agent-centric and skill-centric shortcuts (`gaara agent skills
-list/add/remove` and `gaara skill add PATH --agent A --apply` — import + assign + enable +
-install in one command, using short names); and an opt-in OpenCode panel plugin (`gaara plugin
-install`) that lists agents and their skills in the sidebar and manages them from the command
-palette. It registers `ctrl+g` and slash commands (`/gaara_list`, `/gaara_manage`,
-`/gaara_profile`, `/gaara_doctor`, `/gaara_install`, `/gaara_uninstall`). See
-[`docs/USAGE.md`](docs/USAGE.md).
+Post-MVP work adds:
+
+- **Model overrides.** The builtin pack declares no model; an agent's model comes from a
+  per-agent override / profile `models:` map (`gaara agent model set|reset`), falling back to
+  the host default. `reset` returns to the profile/host default, never to a pack-fixed id.
+- **Agent- and skill-centric shortcuts:** `gaara agent skills list/add/remove` and
+  `gaara skill add PATH --agent A --apply` — import + assign + enable + install in one
+  command, using short names.
+- **Single source of truth for `enabled`.** The active profile owns which agents/skills are
+  enabled; the store keeps only facts (snapshot, hash, audit, approval). `gaara agent|skill
+  enable|disable` write the active profile. `gaara migrate` imports legacy store state
+  (dry-run by default, backs up, idempotent), `gaara profile refresh <name>` replaces a
+  shipped profile with the packaged one (backup), `gaara validate --strict` promotes
+  warnings (e.g. `delegates_to_disabled`) to errors, and `gaara doctor` reports
+  profile/store/host divergence.
+- **OpenCode panel plugin** (`gaara plugin install`): lists agents and their skills in the
+  sidebar and manages them from the command palette. It registers `ctrl+g` and the slash
+  commands `/gaara_list`, `/gaara_manager`, `/gaara_agents`, `/gaara_profile`,
+  `/gaara_doctor`, `/gaara_install`, `/gaara_uninstall`. See [`docs/USAGE.md`](docs/USAGE.md).
 
 ## OpenCode shortcuts
 
