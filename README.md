@@ -62,6 +62,7 @@ Inside OpenCode, type `/` and pick a GAARA command (or press `ctrl+g`):
 ```bash
 /gaara_list       # list every agent and its skills (opens a dialog)
 /gaara_manager    # pick an agent, then manage its skills or its model (provider → model, or reset)
+/gaara_agents     # list every GAARA agent (on/off) and enable/disable it (applies to the host)
 /gaara_profile    # show the active profile: agents, skills, assignments, models
 /gaara_doctor     # check store integrity and host drift
 /gaara_install    # materialize enabled components into OpenCode (asks to confirm)
