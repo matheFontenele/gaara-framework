@@ -19,6 +19,8 @@ agents:
     enabled: true
   builtin/designer:
     enabled: true
+  builtin/debugger:
+    enabled: true
 skills:
   builtin/codebase-research:
     enabled: true
@@ -34,6 +36,8 @@ skills:
     enabled: true
   builtin/code-review:
     enabled: true
+  builtin/debugging:
+    enabled: true
 assignments:
   builtin/explorer:
     skills: [builtin/codebase-research]
@@ -47,3 +51,5 @@ assignments:
     skills: [builtin/web-research]
   builtin/reviewer:
     skills: [builtin/code-review]
+  builtin/debugger:
+    skills: [builtin/debugging]

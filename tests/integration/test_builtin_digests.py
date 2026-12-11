@@ -27,6 +27,7 @@ EXPECTED_IDS = {
     "builtin/researcher",
     "builtin/reviewer",
     "builtin/designer",
+    "builtin/debugger",
     "builtin/codebase-research",
     "builtin/coding-standards",
     "builtin/verification",
@@ -34,6 +35,7 @@ EXPECTED_IDS = {
     "builtin/gaara-security",
     "builtin/web-research",
     "builtin/code-review",
+    "builtin/debugging",
 }
 
 

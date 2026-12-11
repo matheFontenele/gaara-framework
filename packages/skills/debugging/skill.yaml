@@ -1,0 +1,6 @@
+schema_version: 1
+id: builtin/debugging
+name: Debugging
+description: Reproduce, isolate and root-cause a failure, then propose the smallest fix with evidence.
+tags: [coding, quality, verification]
+entrypoint: SKILL.md

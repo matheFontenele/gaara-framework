@@ -1,0 +1,11 @@
+schema_version: 1
+id: builtin/debugger
+name: Debugger
+description: Diagnoses failures — reproduces, isolates and root-causes a bug or incident, then proposes the smallest fix with evidence.
+mode: subagent
+tags: [coding, quality, verification]
+accepted_skill_tags: [coding, quality, verification]
+capabilities: [read, shell]
+permissions:
+  shell: ask
+  network: deny

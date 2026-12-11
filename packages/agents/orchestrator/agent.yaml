@@ -19,3 +19,4 @@ routing:
     - builtin/researcher
     - builtin/reviewer
     - builtin/designer
+    - builtin/debugger
