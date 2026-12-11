@@ -31,7 +31,7 @@ from gaara.adapters import opencode
 from gaara.adapters.base import DesiredAgent, DesiredSkill, DesiredState
 from gaara.fsutil import file_lock
 from gaara.manifest import ManifestError
-from gaara.models import Kind
+from gaara.models import MODEL_PATTERN, Kind
 from gaara.paths import Paths, opencode_config_dir
 from gaara.registry import Component
 from gaara.store import SnapshotError, revalidate, snapshot, store_path
@@ -55,9 +55,13 @@ plugin_app = typer.Typer(
 skills_app = typer.Typer(
     help="Assign or remove skills for one agent (agent-centric).", no_args_is_help=True
 )
+model_app = typer.Typer(
+    help="Set or reset the model override for an agent (profile-level).", no_args_is_help=True
+)
 app.add_typer(skill_app, name="skill")
 app.add_typer(agent_app, name="agent")
 agent_app.add_typer(skills_app, name="skills")
+agent_app.add_typer(model_app, name="model")
 app.add_typer(project_app, name="project")
 app.add_typer(profile_app, name="profile")
 app.add_typer(plugin_app, name="plugin")
@@ -1384,6 +1388,35 @@ def _prompt_agents(agent_ids: list[str]) -> list[str]:
     return chosen
 
 
+def _agent_model_change(
+    paths: Paths,
+    agent_ref: str,
+    model: str | None,
+    profile_name: str,
+    project_root: Path | None,
+    *,
+    apply: bool,
+) -> None:
+    """Set (or clear, when ``model`` is None) an agent's model override; ``apply`` installs."""
+    agent_id = _resolve_component_id(paths, agent_ref, Kind.agent.value, project_root)
+    if model is not None and not MODEL_PATTERN.fullmatch(model):
+        console.print(f"[red]invalid model:[/red] {model} (esperado provider/model)")
+        raise typer.Exit(EXIT_USAGE)
+    profile = _load_editable_profile(paths, profile_name)
+    if model is None:
+        existed = profile.models.pop(agent_id, None) is not None
+        console.print(
+            f"[green]reset[/green] {agent_id} → padrão do agent.yaml"
+            + ("" if existed else " [dim](não havia override)[/dim]")
+        )
+    else:
+        profile.models[agent_id] = model
+        console.print(f"[green]set[/green] {agent_id} → {model}")
+    profiles.save_global(paths, profile)
+    if apply:
+        _apply_to_host(paths, project_root, profile_name)
+
+
 def _agent_skills_change(
     paths: Paths,
     agent_ref: str,
@@ -1489,6 +1522,35 @@ def agent_skills_remove(
         apply=False,
         yes=False,
         strict=False,
+    )
+
+
+@model_app.command("set")
+def agent_model_set(
+    agent: str = typer.Argument(..., help="Agent id or short name, e.g. orchestrator."),
+    model: str = typer.Argument(..., help="provider/model, e.g. 9router/Alucom."),
+    apply: bool = typer.Option(False, "--apply", help="Also install (materialize) now."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """Set an agent's model override in the active profile (install with --apply)."""
+    paths = _paths()
+    _agent_model_change(
+        paths, agent, model, _active_name(paths, profile), _project_root(project), apply=apply
+    )
+
+
+@model_app.command("reset")
+def agent_model_reset(
+    agent: str = typer.Argument(..., help="Agent id or short name, e.g. orchestrator."),
+    apply: bool = typer.Option(False, "--apply", help="Also install (materialize) now."),
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+    project: str | None = typer.Option(None, help="Project root to include if trusted."),
+) -> None:
+    """Clear an agent's model override, reverting to its agent.yaml model."""
+    paths = _paths()
+    _agent_model_change(
+        paths, agent, None, _active_name(paths, profile), _project_root(project), apply=apply
     )
 
 
