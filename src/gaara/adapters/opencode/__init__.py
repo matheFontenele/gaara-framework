@@ -219,6 +219,10 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     opening ``---`` does not parse as frontmatter on opencode v2.2.0: ``mode`` falls
     back to ``primary``, ``description`` is lost, the ``skill`` deny*allow block leaks
     into the system prompt (empirical, ``opencode debug agents``).
+
+    Network deny goes through ``permissions:`` entries too: the singular
+    ``permission:`` key is unsupported and silently dropped by opencode v2.2.0
+    (``ignored unsupported agent fields fields=["permission"]``).
     """
     snapshot = store_path(paths, agent.digest)
     prompt_path = Path(agent.prompt_path)
@@ -243,12 +247,17 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
         lines.append("tools:")
         for tool in agent.tools:
             lines.append(f"  {tool}: true")
+    lines.append("permissions:")
     if agent.network:
-        lines.append("permission:")
-        lines.append(f"  webfetch: {agent.network}")
-        lines.append(f"  websearch: {agent.network}")
+        lines += [
+            "  - action: webfetch",
+            '    resource: "*"',
+            f"    effect: {agent.network}",
+            "  - action: websearch",
+            '    resource: "*"',
+            f"    effect: {agent.network}",
+        ]
     lines += [
-        "permissions:",
         "  - action: skill",
         '    resource: "*"',
         "    effect: deny",

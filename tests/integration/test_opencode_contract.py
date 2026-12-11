@@ -194,6 +194,48 @@ def test_agent_artifact_without_assigned_skills(paths: Paths) -> None:
     assert "effect: allow" not in text  # no allow lines when nothing is assigned
 
 
+def test_agent_artifact_denies_network_via_permissions(paths: Paths) -> None:
+    """Network deny rides on ``permissions:`` (singular ``permission:`` is ignored)."""
+    component_id = "local/sem-rede"
+    prompt = b"# Sem Rede\n"
+    source = write_agent(
+        paths.agents_dir / "sem-rede",
+        agent_yaml=(
+            "schema_version: 1\nname: Sem Rede\ndescription: Sem rede\nprompt: PROMPT.md\n"
+        ),
+        prompt=prompt.decode(),
+    )
+    digest = snapshot(source, paths).digest
+    desired = DesiredState(
+        agents=(
+            DesiredAgent(
+                component_id=component_id,
+                host_id="gaara-local-sem-rede",
+                digest=digest,
+                description="Sem rede",
+                mode="subagent",
+                prompt_path="PROMPT.md",
+                tools=("webfetch", "websearch"),
+                network="deny",
+                allowed_skill_host_ids=("g-security",),
+            ),
+        )
+    )
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    text = (opencode.opencode_config_dir() / "agents" / "gaara-local-sem-rede.md").read_text(
+        encoding="utf-8"
+    )
+    frontmatter, _, body = text[len("---\n") :].partition("\n---\n")
+    data = yaml.safe_load(frontmatter)
+
+    assert "permission" not in data  # no top-level singular key
+    assert {"action": "webfetch", "resource": "*", "effect": "deny"} in data["permissions"]
+    assert {"action": "websearch", "resource": "*", "effect": "deny"} in data["permissions"]
+    assert {"action": "skill", "resource": "g-security", "effect": "allow"} in data["permissions"]
+    assert body == prompt.decode()
+
+
 def test_skill_artifact_preserved_byte_for_byte(paths: Paths) -> None:
     source = write_skill(paths.skills_dir / "coletor", body="# Coletor\n", frontmatter="")
     script = source / "scripts" / "run.sh"

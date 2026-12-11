@@ -221,8 +221,11 @@ def test_agent_tools_and_network_emitted(paths: Paths, tmp_path: Path) -> None:
     assert "tools:" in text
     assert "  webfetch: true" in text
     assert "  websearch: true" in text
-    assert "permission:" in text
-    assert "  webfetch: allow" in text
+    assert "permissions:" in text
+    assert "  - action: webfetch" in text
+    assert "  - action: websearch" in text
+    assert "    effect: allow" in text
+    assert "permission:" not in text  # singular key is unsupported by opencode v2.2.0
 
 
 def test_agent_without_tools_has_no_blocks(paths: Paths, tmp_path: Path) -> None:

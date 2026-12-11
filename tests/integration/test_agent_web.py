@@ -35,4 +35,8 @@ def test_web_agent_materializes_tools_and_permission(paths: Paths) -> None:
     host = Path(os.environ["GAARA_OPENCODE_CONFIG_HOME"])
     text = (host / "agents" / "gaara-local-pesquisador-web.md").read_text(encoding="utf-8")
     assert "  webfetch: true" in text
-    assert "  webfetch: allow" in text
+    assert "  websearch: true" in text
+    assert "  - action: webfetch" in text
+    assert "  - action: websearch" in text
+    assert "    effect: allow" in text
+    assert "permission:" not in text  # singular key is ignored by opencode v2.2.0
