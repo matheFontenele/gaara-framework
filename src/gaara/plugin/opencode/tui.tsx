@@ -307,7 +307,6 @@ export default Plugin.define({
             title: "Gaara: gerenciar skills do agente",
             group: "Gaara",
             bind: "ctrl+g",
-            slash: { name: "gaara_manage" },
             palette: true,
             run: manage,
           },

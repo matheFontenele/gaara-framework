@@ -147,11 +147,10 @@ gaara plugin install --dry-run           # plan only
 
 - In OpenCode: press `ctrl+g` (or run the palette command **Gaara: manage agent skills**):
   pick an agent, then a skill to **add** (assign + enable + install) or **remove** (unassign).
-- Slash commands (type `/`): `gaara_list` (dialog: agents + their skills), `gaara_manage`
-  (same as `ctrl+g`), `gaara_manager` (pick an agent, then manage its **skills or model** —
-  provider → model, or reset), `gaara_profile`, `gaara_doctor`, `gaara_install`,
-  `gaara_uninstall` (the last two confirm first). Read commands render in a dialog; actions
-  report via toast.
+- Slash commands (type `/`): `gaara_list` (dialog: agents + their skills), `gaara_manager`
+  (pick an agent, then manage its **skills or model** — provider → model, or reset),
+  `gaara_profile`, `gaara_doctor`, `gaara_install`, `gaara_uninstall` (the last two confirm
+  first). Read commands render in a dialog; actions report via toast.
 - This works by shelling out to this GAARA (`runner.json`, written by `plugin install`).
   Without it the panel stays read-only.
 - This is the only command that edits host configuration (OpenCode `cli.json`, `plugins`).
