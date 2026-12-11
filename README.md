@@ -12,7 +12,7 @@ local by default.
 - **Platform:** Linux-only MVP.
 - **Initial host:** OpenCode first.
 - **Status:** MVP complete (Phases 0–7): discovery/store, profiles/resolver, security
-  engine, the management CLI, the OpenCode adapter, and the starter pack (7 agents + 7
+  engine, the management CLI, the OpenCode adapter, and the starter pack (8 agents + 7
   skills) with the migrated `builtin/gaara-security`. Post-MVP adds per-agent model
   overrides, agent-centric skill management, and an opt-in OpenCode panel plugin.
   See [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -43,7 +43,7 @@ are complete. Phase 2 implements profiles, assignments and the effective-profile
 resolver; Phase 3 implements the static security engine (rules, redaction, decision);
 Phase 4 implements the management CLI (lifecycle, profiles, `validate`, `doctor --context`);
 Phase 5 implements the OpenCode adapter (agent + skill materialization, install/uninstall);
-Phase 6 packages the starter pack (7 agents + 7 skills) and migrates `builtin/gaara-security`;
+Phase 6 packages the starter pack (8 agents + 7 skills) and migrates `builtin/gaara-security`;
 Phase 7 adds acceptance traceability, coverage/CI gates and the local MVP release.
 
 Post-MVP work adds per-agent model overrides (`agent.yaml` `model:` plus a profile `models:`

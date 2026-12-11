@@ -182,7 +182,7 @@ Implementado nesta rodada:
   `GAARA_PACKAGES_HOME` apontando para `packages/` (opt-in; não altera a suíte padrão nem
   os fluxos sem builtins). Autoria `user_authored`, escopo global; `builtin/foo` convive
   com `local/foo`; duplicata de slug builtin vira `id_collision`.
-- Starter pack em `packages/`: 7 agentes (`orchestrator` primary + 6 subagents, com
+- Starter pack em `packages/`: 8 agentes (`orchestrator` primary + 7 subagents, com
   `routing.delegates_to`) e 6 skills autorais (`codebase-research`, `coding-standards`,
   `verification`, `test-strategy`, `web-research`, `code-review`). Manifests validam pelos
   modelos estritos.
@@ -194,8 +194,8 @@ Implementado nesta rodada:
 - `packages/profiles/starter.yaml`: perfil com as associações obrigatórias
   (explorer→codebase-research, implementer→coding-standards, security→gaara-security,
   tester→verification+test-strategy, researcher→web-research, reviewer→code-review,
-  orchestrator→nenhuma).
-- `packages/builtin-digests.json`: vetor congelado `gaara-tree-v1` dos 14 builtins
+  designer→nenhuma, orchestrator→nenhuma).
+- `packages/builtin-digests.json`: vetor congelado `gaara-tree-v1` dos 15 builtins
   (teste `test_builtin_digests.py` detecta drift). `doctor --host opencode` avisa o
   symlink legado `~/.config/opencode/skills/gaara` (detecção; remoção manual).
 - 252 testes verdes.
