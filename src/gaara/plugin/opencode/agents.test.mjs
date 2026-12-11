@@ -149,17 +149,55 @@ test("agentMatches ignores a leading gaara- on either side", () => {
   assert.equal(agentMatches("x", ""), false);
 });
 
-test("runningSubagents keeps running tool subagent_types, de-duped", () => {
+test("runningSubagents includes running tools that name an agent via input.agent", () => {
   const parts = [
-    { type: "tool", state: { status: "running", input: { subagent_type: "explorer" } } },
-    { type: "tool", state: { status: "completed", input: { subagent_type: "reviewer" } } },
-    { type: "tool", state: { status: "running", input: { command: "ls" } } },
-    { type: "text", state: { status: "running", input: { subagent_type: "ignored" } } },
-    { type: "tool", state: { status: "running", input: { subagent_type: "explorer" } } },
-    null,
+    { type: "tool", state: { status: "running", input: { agent: "explorer" } } },
+    { type: "tool", state: { status: "running", input: { agent: "gaara-reviewer" } } },
+    { type: "tool", state: { status: "running", input: { agent: "explorer" } } },
+  ];
+  assert.deepEqual(runningSubagents(parts), ["explorer", "gaara-reviewer"]);
+});
+
+test("runningSubagents falls back to legacy input.subagent_type", () => {
+  const parts = [
+    { type: "tool", state: { status: "running", input: { subagent_type: "reviewer" } } },
+  ];
+  assert.deepEqual(runningSubagents(parts), ["reviewer"]);
+});
+
+test("runningSubagents prefers input.agent over input.subagent_type", () => {
+  const parts = [
+    {
+      type: "tool",
+      state: { status: "running", input: { agent: "explorer", subagent_type: "legacy" } },
+    },
   ];
   assert.deepEqual(runningSubagents(parts), ["explorer"]);
+});
+
+test("runningSubagents excludes running tools with no agent, completed tools, non-tools", () => {
+  const parts = [
+    { type: "tool", state: { status: "running", input: { command: "ls" } } },
+    { type: "tool", state: { status: "running", input: {} } },
+    { type: "tool", state: { status: "running" } },
+    { type: "tool", state: { status: "running", input: { agent: "" } } },
+    { type: "tool", state: { status: "running", input: { agent: "   " } } },
+    { type: "tool", state: { status: "completed", input: { agent: "reviewer" } } },
+    { type: "text", state: { status: "running", input: { agent: "ignored" } } },
+    null,
+  ];
+  assert.deepEqual(runningSubagents(parts), []);
+});
+
+test("runningSubagents de-dupes and tolerates undefined / non-array", () => {
+  const parts = [
+    { type: "tool", state: { status: "running", input: { agent: "explorer" } } },
+    { type: "tool", state: { status: "running", input: { agent: "  explorer  " } } },
+    { type: "tool", state: { status: "running", input: { agent: "reviewer" } } },
+  ];
+  assert.deepEqual(runningSubagents(parts), ["explorer", "reviewer"]);
   assert.deepEqual(runningSubagents(undefined), []);
+  assert.deepEqual(runningSubagents(null), []);
 });
 
 test("spinnerFrame cycles frames in order and wraps", () => {

@@ -171,21 +171,22 @@ export function agentMatches(rowId, agentId) {
 
 /**
  * Subagent ids that are currently running, from a flat host `Part[]`: de-duped
- * `state.input.subagent_type` for running tool parts. Tolerates bad entries.
+ * agent id for running tool parts. The delegation tool names the agent via
+ * `state.input.agent`; `state.input.subagent_type` is a legacy fallback. A blank
+ * id never counts. Tolerates bad entries. Only reads the passed `parts`.
  * @param {Array<object> | undefined} parts
  * @returns {string[]}
  */
 export function runningSubagents(parts) {
   if (!Array.isArray(parts)) return [];
-  const ids = parts
-    .filter(
-      (part) =>
-        part &&
-        part.type === "tool" &&
-        part.state?.status === "running" &&
-        typeof part.state.input?.subagent_type === "string",
-    )
-    .map((part) => part.state.input.subagent_type);
+  const ids = [];
+  for (const part of parts) {
+    if (!part || part.type !== "tool" || part.state?.status !== "running") continue;
+    const input = part.state.input;
+    const raw = input?.agent ?? input?.subagent_type;
+    const id = typeof raw === "string" ? raw.trim() : "";
+    if (id !== "") ids.push(id);
+  }
   return [...new Set(ids)];
 }
 

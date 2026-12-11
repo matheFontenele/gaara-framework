@@ -80,12 +80,24 @@ export default Plugin.define({
     // subagents that are running in a child session, so their agent row also spins.
     const busyTimer = setInterval(() => {
       try {
-        const session = context.data.session;
-        const partOf = context.data.part ?? context.data.state?.part;
-        if (!session?.messages || typeof partOf !== "function" || !currentSessionID) return;
-        const messages = session.messages(currentSessionID) ?? [];
+        const data = context.data ?? {};
+        const session = data.session;
+        const messagesOf = session?.messages;
+        const messagesFn =
+          typeof messagesOf === "function"
+            ? messagesOf.bind(session)
+            : typeof session?.message === "function"
+              ? session.message.bind(session)
+              : typeof data.state?.session?.messages === "function"
+                ? data.state.session.messages.bind(data.state.session)
+                : null;
+        const partOf = [data.part, data.message?.part, data.state?.part].find(
+          (fn) => typeof fn === "function",
+        );
+        if (!messagesFn || typeof partOf !== "function" || !currentSessionID) return;
+        const messages = messagesFn(currentSessionID) ?? [];
         const parts = [];
-        for (const message of messages.slice(-8)) {
+        for (const message of messages.slice(-12)) {
           const ps = partOf(message.id) ?? [];
           for (const part of ps) parts.push(part);
         }
@@ -490,7 +502,61 @@ export default Plugin.define({
           try {
             writeFileSync(
               process.env.GAARA_PANEL_DUMP,
-              JSON.stringify({ profile: profileName(), active, busy: [...busy()], rows }, null, 2),
+              JSON.stringify(
+                {
+                  profile: profileName(),
+                  active,
+                  busy: [...busy()],
+                  rows,
+                  debug: (() => {
+                    try {
+                      const d = context.data ?? {};
+                      const sess = d.session ?? {};
+                      const partOf = d.part ?? d.message?.part ?? d.state?.part;
+                      const trim = (value) =>
+                        typeof value === "string" ? value.slice(0, 300) : value;
+                      let messages = [];
+                      try {
+                        const msgs =
+                          (typeof sess.messages === "function"
+                            ? sess.messages(currentSessionID)
+                            : []) || [];
+                        messages = msgs.slice(-12).map((m) => ({
+                          id: m.id,
+                          role: m.role,
+                          agent: m.agent,
+                          parts: (typeof partOf === "function"
+                            ? (partOf(m.id) ?? [])
+                            : []
+                          ).map((p) => ({
+                            type: p.type,
+                            tool: p.tool,
+                            status: p.state?.status,
+                            inputKeys: p.state?.input ? Object.keys(p.state.input) : [],
+                            input: trim(p.input ?? p.state?.input ?? undefined),
+                            title: p.title,
+                          })),
+                        }));
+                      } catch {}
+                      return {
+                        dataKeys: Object.keys(d),
+                        sessionKeys: Object.keys(sess),
+                        partAccessors: {
+                          part: typeof d.part,
+                          messagePart: typeof d.message?.part,
+                          statePart: typeof d.state?.part,
+                        },
+                        locationKeys: Object.keys(d.location ?? {}),
+                        messages,
+                      };
+                    } catch (e) {
+                      return { error: String(e) };
+                    }
+                  })(),
+                },
+                null,
+                2,
+              ),
             );
           } catch {}
         }
