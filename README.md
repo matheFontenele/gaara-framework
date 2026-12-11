@@ -22,6 +22,30 @@ The initial work establishes the project structure and development
 conventions. Features and interfaces will be specified before they are
 implemented.
 
+## Starter pack
+
+The builtin pack ships **10 agents**, each with one default skill named `g-<agent>`.
+`orchestrator` is the only **primary** agent (it plans and delegates); the other nine are
+**subagents**. Only `researcher` may reach the network; every other agent is
+network-denied. Skills are enabled per profile and assigned per agent, so a user can add
+or remove skills with `gaara agent skills add|remove` or the `/gaara_manager` panel.
+
+| Agent | Default skill | Mode | Tags |
+|---|---|---|---|
+| `orchestrator` | `g-orchestrator` | primary | orchestration |
+| `explorer` | `g-explorer` | subagent | research, codebase |
+| `implementer` | `g-implementer` | subagent | implementation, coding |
+| `security` | `g-security` | subagent | security, appsec |
+| `tester` | `g-tester` | subagent | testing, verification |
+| `researcher` | `g-researcher` | subagent | research, web |
+| `reviewer` | `g-reviewer` | subagent | coding, quality |
+| `designer` | `g-designer` | subagent | ui-ux, design-system, accessibility, frontend |
+| `debugger` | `g-debugger` | subagent | coding, quality, verification |
+| `docs-writer` | `g-docs-writer` | subagent | documentation |
+
+`g-security` is bundled verbatim from upstream (MIT, v3.18.0); the remaining skills are
+authored by the project.
+
 ## Project documentation
 
 | Document | Contents |
