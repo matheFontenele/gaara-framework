@@ -140,3 +140,16 @@ export function agentToggleArgs(verb, id) {
   if (verb === "enable") args.push("--yes");
   return args;
 }
+
+/**
+ * Reverse the host id back to a GAARA component id, so the panel can call the CLI.
+ * ``opencode.host_id_for``: builtin/<slug> → ``gaara-<slug>``; local/<slug> →
+ * ``gaara-local-<slug>``. Non-``gaara-`` ids pass through unchanged.
+ * @param {string} hostId
+ * @returns {string}
+ */
+export function gaaraIdFromHost(hostId) {
+  if (typeof hostId !== "string" || !hostId.startsWith("gaara-")) return hostId;
+  const rest = hostId.slice("gaara-".length);
+  return rest.startsWith("local-") ? `local/${rest.slice("local-".length)}` : `builtin/${rest}`;
+}

@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentRows, agentToggleArgs, gaaraAgents, groupModelsByProvider, shortName, toggleInSet } from "./agents.mjs";
+import { agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, shortName, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const ACTIVE_COLOR = "#4da3ff"; // blue caret for the agent in use
@@ -111,7 +111,7 @@ export default Plugin.define({
         "agent",
         "skills",
         verb === "add" ? "add" : "remove",
-        agentId,
+        gaaraIdFromHost(agentId),
         skill,
       ];
       if (verb === "add") args.push("--apply", "--yes");
@@ -181,8 +181,16 @@ export default Plugin.define({
       if (!choice) return;
       const args =
         choice === "__reset__"
-          ? [...runner.slice(1), "agent", "model", "reset", agentId, "--apply"]
-          : [...runner.slice(1), "agent", "model", "set", agentId, choice, "--apply"];
+          ? [...runner.slice(1), "agent", "model", "reset", gaaraIdFromHost(agentId), "--apply"]
+          : [
+              ...runner.slice(1),
+              "agent",
+              "model",
+              "set",
+              gaaraIdFromHost(agentId),
+              choice,
+              "--apply",
+            ];
       const result = spawnSync(runner[0], args, { encoding: "utf8" });
       const ok = result.status === 0;
       const detail = (ok ? result.stdout : result.stderr || result.stdout || "").trim();

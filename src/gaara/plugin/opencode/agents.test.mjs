@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentRows, agentToggleArgs, gaaraAgents, groupModelsByProvider, modelLabel, shortName, skillNames, toggleInSet } from "./agents.mjs";
+import { agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, modelLabel, shortName, skillNames, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -133,4 +133,11 @@ test("agentToggleArgs adds --yes only for enable", () => {
     "builtin/x",
     "--apply",
   ]);
+});
+
+test("gaaraIdFromHost reverses the host id to the GAARA id", () => {
+  assert.equal(gaaraIdFromHost("gaara-security"), "builtin/security");
+  assert.equal(gaaraIdFromHost("gaara-orchestrator"), "builtin/orchestrator");
+  assert.equal(gaaraIdFromHost("gaara-local-brainstorming"), "local/brainstorming");
+  assert.equal(gaaraIdFromHost("other"), "other");
 });
