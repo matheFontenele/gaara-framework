@@ -79,3 +79,31 @@ export function gaaraAgents(agents) {
       return rank(left) - rank(right) || left.id.localeCompare(right.id);
     });
 }
+
+/**
+ * Group host models (`{id, providerID, name}`) by provider for a two-step picker:
+ * providers sorted by id, each with its models sorted by name and a ready-made
+ * `provider/id` value. Entries missing a string `providerID`/`id` are dropped.
+ * @param {Array<{id?: string, providerID?: string, name?: string}> | undefined} models
+ * @returns {Array<{providerID: string, models: Array<{id: string, name: string, value: string}>}>}
+ */
+export function groupModelsByProvider(models) {
+  if (!Array.isArray(models)) return [];
+  const byProvider = new Map();
+  for (const model of models) {
+    if (!model || typeof model.providerID !== "string" || typeof model.id !== "string") continue;
+    const list = byProvider.get(model.providerID) ?? [];
+    list.push({
+      id: model.id,
+      name: typeof model.name === "string" ? model.name : model.id,
+      value: `${model.providerID}/${model.id}`,
+    });
+    byProvider.set(model.providerID, list);
+  }
+  return [...byProvider.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([providerID, list]) => ({
+      providerID,
+      models: list.sort((left, right) => left.name.localeCompare(right.name)),
+    }));
+}

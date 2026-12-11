@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gaaraAgents, modelLabel, shortName, skillNames, toggleInSet } from "./agents.mjs";
+import { gaaraAgents, groupModelsByProvider, modelLabel, shortName, skillNames, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -76,4 +76,28 @@ test("gaaraAgents tolerates non-array / bad entries", () => {
   assert.deepEqual(gaaraAgents([null, {}, { id: 42 }, { id: "gaara-a" }]), [
     { id: "gaara-a", mode: "", model: "", skills: [] },
   ]);
+});
+
+test("groupModelsByProvider groups, sorts and builds provider/id values", () => {
+  const grouped = groupModelsByProvider([
+    { providerID: "9router", id: "Alucom", name: "Alucom" },
+    { providerID: "openai", id: "gpt-4o", name: "GPT-4o" },
+    { providerID: "9router", id: "lite-models", name: "Lite" },
+    { providerID: "9router" }, // missing id -> skipped
+    null,
+  ]);
+  assert.deepEqual(
+    grouped.map((group) => group.providerID),
+    ["9router", "openai"],
+  );
+  assert.deepEqual(
+    grouped[0].models.map((model) => model.value),
+    ["9router/Alucom", "9router/lite-models"],
+  );
+  assert.equal(grouped[1].models[0].value, "openai/gpt-4o");
+});
+
+test("groupModelsByProvider tolerates empty/non-array", () => {
+  assert.deepEqual(groupModelsByProvider(undefined), []);
+  assert.deepEqual(groupModelsByProvider([]), []);
 });
