@@ -18,7 +18,15 @@ from gaara.models import MODEL_PATTERN, OFFICIAL_TAGS, ProfileModel
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = REPO_ROOT / "packages"
 
-AGENT_SLUGS = ("orchestrator", "explorer", "implementer", "security", "tester", "researcher")
+AGENT_SLUGS = (
+    "orchestrator",
+    "explorer",
+    "implementer",
+    "security",
+    "tester",
+    "researcher",
+    "reviewer",
+)
 # Owned by this lane; `gaara-security` is another lane's content and is not loaded.
 SKILL_SLUGS = (
     "codebase-research",
@@ -26,6 +34,7 @@ SKILL_SLUGS = (
     "verification",
     "test-strategy",
     "web-research",
+    "code-review",
 )
 SECURITY_SKILL = "builtin/gaara-security"
 
@@ -35,11 +44,12 @@ MANDATORY_ASSIGNMENTS = {
     "builtin/security": [SECURITY_SKILL],
     "builtin/tester": ["builtin/verification", "builtin/test-strategy"],
     "builtin/researcher": ["builtin/web-research"],
+    "builtin/reviewer": ["builtin/code-review"],
 }
 
 
 def test_agents_load_and_validate() -> None:
-    assert len(AGENT_SLUGS) == 6
+    assert len(AGENT_SLUGS) == 7
     for slug in AGENT_SLUGS:
         directory = PACKAGES / "agents" / slug
         meta = manifest.load_agent(directory)
@@ -52,7 +62,7 @@ def test_agents_load_and_validate() -> None:
 
 
 def test_skills_load_and_validate() -> None:
-    assert len(SKILL_SLUGS) == 5  # + gaara-security (other lane) = 6 in the profile
+    assert len(SKILL_SLUGS) == 6  # + gaara-security (other lane) = 7 in the profile
     for slug in SKILL_SLUGS:
         directory = PACKAGES / "skills" / slug
         meta = manifest.load_skill(directory)
@@ -69,9 +79,9 @@ def test_starter_profile_references_and_assignments() -> None:
     assert profile.profile.name == "starter"
     assert profile.profile.host == "opencode"
 
-    # 6 agents enabled, 6 skills enabled (5 owned + gaara-security from another lane).
+    # 7 agents enabled, 7 skills enabled (6 owned + gaara-security from another lane).
     assert set(profile.agents) == {f"builtin/{slug}" for slug in AGENT_SLUGS}
-    assert len(profile.skills) == 6
+    assert len(profile.skills) == 7
     assert SECURITY_SKILL in profile.skills
 
     # The mandatory assignment map, exactly, and every referenced id is builtin/*.

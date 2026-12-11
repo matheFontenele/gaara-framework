@@ -25,12 +25,14 @@ EXPECTED_IDS = {
     "builtin/security",
     "builtin/tester",
     "builtin/researcher",
+    "builtin/reviewer",
     "builtin/codebase-research",
     "builtin/coding-standards",
     "builtin/verification",
     "builtin/test-strategy",
     "builtin/gaara-security",
     "builtin/web-research",
+    "builtin/code-review",
 }
 
 

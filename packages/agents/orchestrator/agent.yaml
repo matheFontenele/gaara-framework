@@ -18,3 +18,4 @@ routing:
     - builtin/security
     - builtin/tester
     - builtin/researcher
+    - builtin/reviewer
