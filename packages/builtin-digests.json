@@ -4,7 +4,7 @@
   "builtin/coding-standards": "sha256:d8451c710dbe54016393fc4edf18c2c07fb9b0d521a650a3c7a7b1d7dfff2f6b",
   "builtin/designer": "sha256:e6f9f7757b0611f1ac44e2c4d69a1e74f39d7cff553e2a80a9744b12072fbf5f",
   "builtin/explorer": "sha256:c9a30300bef9effd6755b51136ac8009440b9dc1cece20b617e303f5ad6ff20a",
-  "builtin/gaara-security": "sha256:473d5fc83757030fe65d663917e5dd4174e04940a012740d343db2a49fb759d1",
+  "builtin/gaara-security": "sha256:24f7e6bfe594e4c32fcc700f7e24cdeb4646a674aaf4818d90ef7964429882d6",
   "builtin/implementer": "sha256:520c647961255efa0e1636ade6c85fd4e98bda7930b52c028eadc1c6cb6b2d2d",
   "builtin/orchestrator": "sha256:204284241daba3c668a869eedfc4751761c707235ee6881f8229c5083b06fbb3",
   "builtin/researcher": "sha256:67ae193e71c514ca7c60196e06629653a89abc0987fc0ed36bb413130f2307aa",

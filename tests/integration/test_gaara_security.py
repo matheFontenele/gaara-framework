@@ -1,6 +1,6 @@
-"""Phase 6: packaged builtin/gaara-security skill (verbatim migration, v3.14.0).
+"""Phase 6: packaged builtin/gaara-security skill (verbatim migration, v3.18.0).
 
-The package is exported from the released commit ``4446ebe`` of the source repo, so
+The package is exported from the released commit ``dae5746`` of the source repo, so
 verbatim checks compare against the committed git blob (not the possibly-dirty
 working tree). Verifies the component is a valid GAARA skill within SPEC §4.2 limits,
 that ``SKILL.md`` and scripts are preserved byte-for-byte, and that the Security
@@ -21,7 +21,7 @@ from gaara.paths import Paths
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PKG_DIR = REPO_ROOT / "packages" / "skills" / "gaara-security"
 SOURCE_DIR = Path("/home/matheus/gaara-skill")
-RELEASE_COMMIT = "4446ebe"
+RELEASE_COMMIT = "dae5746"
 
 
 def _git_show(path: str) -> bytes | None:

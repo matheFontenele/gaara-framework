@@ -19,7 +19,7 @@ NVD/DVWA terms noted below.
 ### GAARA Security skill
 
 - Location: `packages/skills/gaara-security/`
-- Origin: `matheusFontenele/gaara-skill` (git `4446ebe`, tag `v3.14.0`)
+- Origin: `matheusFontenele/gaara-skill` (git `dae5746`, tag `v3.18.0`)
 - Packaging: copied **verbatim** from the released commit (`git archive` of that
   tree, not the moving working tree); the skill is not modified.
 - License: MIT, © 2026 Matheus Fontenele.

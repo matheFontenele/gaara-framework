@@ -5,8 +5,8 @@ modified. It is exported from the committed tree (`git archive`), not from the m
 working tree.
 
 - Origin: `git@github.com:matheusFontenele/gaara-skill`
-- Version: 3.14.0
-- Released commit: `4446ebe`
+- Version: 3.18.0
+- Released commit: `dae5746` (tag `v3.18.0`)
 - License: MIT, © 2026 Matheus Fontenele (see `LICENSE`)
 
 `references/advisories/` contains NVD-derived CVE advisory data bundled with the

@@ -186,11 +186,11 @@ Implementado nesta rodada:
   `routing.delegates_to`) e 6 skills autorais (`codebase-research`, `coding-standards`,
   `verification`, `test-strategy`, `web-research`, `code-review`). Manifests validam pelos
   modelos estritos.
-- `builtin/gaara-security`: empacotado **verbatim** do commit de release `4446ebe`
-  (v3.14.0, MIT) via `git archive` — `SKILL.md` + `references/` + `scripts/` + assets de
-  exemplo + `LICENSE`/`NOTICE` (49 arquivos, ~1,05 MiB, dentro dos limites §4.2); exclui
-  `assets/config.json`, `adapters/`, `docs/`, `tests/`, `dist/`, `.git`. A árvore de
-  trabalho do repo fonte estava suja (bump v3.15 não commitado) — por isso o pin no HEAD.
+- `builtin/gaara-security`: empacotado **verbatim** do commit de release `dae5746`
+  (v3.18.0, MIT) via `git archive` — `SKILL.md` + `references/` + `scripts/` + assets de
+  exemplo + `LICENSE`/`NOTICE` (49 arquivos, ~1,08 MiB, dentro dos limites §4.2); exclui
+  `assets/config.json`, `adapters/`, `docs/`, `tests/`, `dist/`, `.git`. O pin é no commit
+  de release (`dae5746`, HEAD do repo fonte no momento da atualização), não na árvore móvel.
 - `packages/profiles/starter.yaml`: perfil com as associações obrigatórias
   (explorer→codebase-research, implementer→coding-standards, security→gaara-security,
   tester→verification+test-strategy, researcher→web-research, reviewer→code-review,

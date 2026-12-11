@@ -1,7 +1,7 @@
 # GAARA_MIGRATION — inventário e plano de migração da skill existente
 
 > Fonte inventariada: `/home/matheus/gaara-skill` (repo Git, `git@github.com:matheFontenele/gaara-skill.git`, branch `main`, 67 commits, 2026-11-17 → 2026-12-07)
-> Versão da skill: **3.14.0** (`SKILL.md` frontmatter / `CHANGELOG.md`)
+> Versão da skill: **3.18.0** (`SKILL.md` frontmatter / `CHANGELOG.md`)
 > Licença: **MIT**, © 2026 Matheus Fontenele
 > Nada neste documento autoriza mover, apagar ou reescrever o repositório de origem.
 
@@ -27,7 +27,7 @@ Total versionado: **180 arquivos**.
 ### 1.2 `SKILL.md`
 
 Frontmatter (linhas 1–6): `name: gaara`, `description:` ~1.5 KB de roteamento por
-intenção (EN + PT), `version: 3.14.0`, `license: MIT`.
+intenção (EN + PT), `version: 3.18.0`, `license: MIT`.
 
 Estrutura:
 
