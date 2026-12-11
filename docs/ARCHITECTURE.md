@@ -69,6 +69,13 @@ Regra de ouro: **o Core não conhece OpenCode.** Nenhum import de `adapters` for
 Falha em qualquer passo ⇒ nenhum estado parcial. O snapshot pode existir sem ativação
 (é conteúdo, não decisão).
 
+Passo 6 grava o **perfil** (fonte única de `enabled`, estado desejado); passo 7 persiste
+os **fatos** no store (§4). `enable`/`disable` (`agent`/`skill`) escrevem
+`~/.config/gaara/profiles/**` de forma atômica sob lock de perfil — nunca o store.
+`gaara migrate` lê o `enabled` **legado** do store e o escreve no perfil (com backup);
+`gaara profile refresh` reescreve o perfil a partir da cópia do pacote embutido (com
+backup).
+
 ### 3.2 `install --host opencode`
 
 ```
@@ -82,6 +89,10 @@ resolver.effective(profile, project)
   → adapter.apply(plan)                # backup + escrita atômica + inventário
   → lockfile.write()                   # após apply, com a geração que ficou no host
 ```
+
+`enabled` vem do **perfil efetivo** (estado desejado), em interseção com os registros que
+têm snapshot + aprovação; `install`/`list`/`validate`/`doctor` derivam o mesmo conjunto.
+O store entra só como fonte de fatos (digest, auditoria, aprovação).
 
 `apply` é idempotente: rodar duas vezes produz `Noop` em tudo.
 
@@ -99,11 +110,16 @@ nunca remover diretórios compartilhados (~/.config/opencode/skills, agents/)
 
 | Caminho | Quem escreve | Como |
 |---|---|---|
-| `~/.config/gaara/**` | `profiles`, `config` | atômico + lock de perfil |
+| `~/.config/gaara/**` | `profiles`, `config` (`agent`/`skill` enable\|disable, `migrate`, `profile refresh`) | atômico + lock de perfil; é onde vive `enabled` (estado desejado) |
 | `~/.local/share/gaara/store/**` | `store` | atômico, imutável |
-| `~/.local/state/gaara/**` | `discovery`(estado), `security`(auditoria), `trust`, `inventory` | atômico + lock de estado |
+| `~/.local/state/gaara/**` | `discovery`(estado), `security`(auditoria), `trust`, `inventory` | atômico + lock de estado; fatos apenas — **não** `enabled` |
 | `<projeto>/gaara.lock` | `lockfile` | atômico + lock de projeto |
 | `~/.config/opencode/**`, `<projeto>/.opencode/**` | **somente** `adapters/opencode` | backup + atômico + inventário |
+
+O **perfil** é dono de `enabled` (estado desejado); o **registry** é dono dos fatos
+(snapshot, hash, `audit`, aprovação, proveniência). `enable`/`disable` escrevem só o
+perfil (atomic + lock); `migrate` lê o flag legado do store e grava o perfil (com
+backup); `profile refresh` grava o perfil a partir da cópia do pacote (com backup).
 
 Nenhum outro módulo escreve no host. Se precisar, a operação pertence ao adapter.
 

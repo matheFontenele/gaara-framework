@@ -6,8 +6,33 @@ Versioning has not started; entries stay under `Unreleased` until the first rele
 
 ## [Unreleased]
 
+### Changed
+
+- Profile is the single source of truth for `enabled`: `agent`/`skill enable|disable`
+  write the active profile (`profiles.save_global`, atomic + lock), not the store. The
+  registry keeps only facts (snapshot/digest, hash, audit status/findings, approval,
+  provenance, tags, `source_path`); the legacy store `enabled` flag is read only for
+  migration. `install`/`list`/`validate`/`doctor` derive `enabled` from the effective
+  profile ∩ records that are snapshotted + approved.
+- Builtin pack no longer declares `model:`. Model precedence is per-agent override
+  (`agent model set` → profile `models:`) > host default; `agent model reset` reverts to
+  that default. No re-snapshot is needed to change a model.
+- `delegates_to` severity: unknown delegate is fatal (`delegates_to_missing`, rc 2);
+  known-but-disabled delegate is a warning (`delegates_to_disabled`, rc 0), fatal only
+  with `gaara validate --strict`.
+- `gaara-security` packaged skill updated to v3.18.0 (source commit `dae5746`).
+
 ### Added
 
+- `gaara migrate [--yes] [--profile NAME]`: imports legacy store `enabled` flags into the
+  active profile (dry-run by default; backs up the profile file; idempotent — strips the
+  legacy field from the store).
+- `gaara profile refresh <NAME> [--yes]`: copies the shipped pack profile
+  (`<GAARA_PACKAGES_HOME>/profiles/<NAME>.yaml`) over the user's, with backup (dry-run by
+  default). Builtin profiles are **not** copied on `install`.
+- `gaara validate --strict`: treats warnings as fatal. `gaara doctor` now reports
+  profile↔store↔host divergence (enabled but not snapshotted/materialized, materialized
+  but not enabled) and stale/modified shipped profiles.
 - Phase 0 project scaffolding (Python 3.12 package layout, CLI stub, CI, dev tooling).
 - Phase 0A: OpenCode v2.2.0 spike evidence, including native per-agent skill scoping
   (`action: skill`) and its confidentiality limitation (`docs/OPENCODE_SPIKE.md`).

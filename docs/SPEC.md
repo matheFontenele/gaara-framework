@@ -228,13 +228,18 @@ adaptador avisa que o host não a anunciará ao modelo.
   "manifest_present": false,
   "snapshot_at": "2026-12-08T12:00:00Z",
   "lifecycle": "snapshotted",
-  "enabled": false,
   "audit": { "status": "not_audited", "scanner_version": null, "ruleset_version": null,
              "findings_digest": null, "decision": null, "audited_at": null },
   "permissions_declared": {},
   "tags": []
 }
 ```
+
+O registro guarda **fatos** do componente (snapshot/digest, hash, `audit` status e achados,
+aprovação, proveniência, `source_path`, tags). Ele **não** guarda `enabled`: essa é a
+**decisão** do usuário e vive no perfil ativo (§8/§11). Um registro antigo pode ainda
+carregar a chave legada `enabled`; ela é ignorada na leitura (`from_dict`) e serve só à
+migração (`registry.legacy_enabled`, `gaara migrate`).
 
 ## 7. Tags
 
@@ -273,16 +278,26 @@ models:
 - Só referenciar componentes instalados; ausente ⇒ erro de validação (não é "aviso que
   finge existir").
 - `enabled: true` num componente não auditado/aprovado ⇒ erro `approval_required`.
-- `models` (opcional): mapa `{component_id: "provider/model"}` que **sobrepõe** o
-  `model` declarado no `agent.yaml` do componente no momento do `gaara install`.
-  Chave casa o id do componente (`builtin/*` ou `local/*`); valor casa
-  `provider/model`. Diferente de `policy`, modelo é **preferência, não segurança**:
-  um perfil de projeto confiado pode sobrepor qualquer chave. Como o override só é
-  aplicado na instalação, trocar um modelo exige apenas `gaara install` — nenhum novo
-  snapshot, nenhum digest alterado.
-- O pacote embutido **não declara** `model:` — o modelo vem do mapa `models:` do
-  perfil, do override por agente (`agent model set`) ou do default do host (ver §8.2).
+- O perfil é a **fonte única de `enabled`** (estado desejado). `agent|skill enable|disable`
+  gravam o perfil global **ativo** (`profiles.save_global`, escrita atômica sob lock de
+  perfil), **não** o store; `install`/`list`/`validate`/`doctor` derivam `enabled` do
+  perfil efetivo (∩ registros com snapshot + aprovados).
+- `models` (opcional): mapa `{component_id: "provider/model"}` que **sobrepõe**, no
+  momento do `gaara install`, a precedência de modelo do componente. Chave casa o id do
+  componente (`builtin/*` ou `local/*`); valor casa `provider/model`. Precedência de
+  modelo: **override por agente (`agent model set` → `models:`) > default do host**. O
+  pacote embutido **não declara** `model:`, então na ausência de override vale o default
+  do host; `agent model reset` remove o override. Diferente de `policy`, modelo é
+  **preferência, não segurança**: um perfil de projeto confiado pode sobrepor qualquer
+  chave. Como o override só é aplicado na instalação, trocar um modelo exige apenas
+  `gaara install` — nenhum novo snapshot, nenhum digest alterado.
 - Perfis de projeto: `.gaara/profile.yaml`, mesmos campos, escopo restrito ao projeto.
+- `gaara migrate [--yes] [--profile NAME]`: importa o `enabled` **legado** do store para
+  o perfil ativo (dry-run por padrão, backup do arquivo de perfil antes de gravar,
+  idempotente — remove a chave legada do store).
+- `gaara profile refresh <NAME> [--yes]`: copia o perfil do pacote embutido
+  (`<GAARA_PACKAGES_HOME>/profiles/<NAME>.yaml`) sobre o do usuário, com backup
+  (dry-run por padrão). Perfis embutidos **não** são copiados no `install`.
 
 ### 8.2 Precedência (não-segurança)
 
@@ -374,6 +389,11 @@ o lockfile com o estado real e com o store.
 | `approval_carried_forward` | `snapshotted` | `approval_carried_forward` | `true` |
 | `blocked` | `snapshotted` | `blocked` | `false` |
 | `modified_since_audit` | `snapshotted` | `modified_since_audit` | `false` |
+
+A coluna `enabled` é o **estado desejado**, derivado do **perfil efetivo** (§8) — não do
+store. O store guarda apenas os **fatos** (`lifecycle`, `audit.status`/achados, `digest`,
+aprovação); `install`/`list`/`validate`/`doctor` calculam `enabled` a partir do perfil
+(∩ registros com snapshot + aprovados). Sem estado desejado no perfil, `enabled` é `false`.
 
 Transições proibidas: `blocked → aprovação` sem novo snapshot; `disabled → enabled`
 com `audit.status ∈ {not_audited, approval_required, blocked, modified_since_audit}`.

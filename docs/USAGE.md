@@ -75,11 +75,28 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 |---|---|
 | `gaara init` | create the config/data/state dirs and report paths |
 | `gaara list` | list discovered agents and skills |
-| `gaara validate` | validate manifests and profile references |
+| `gaara validate [--strict]` | validate manifests and profile references; `--strict` turns warnings fatal |
 | `gaara audit [--all] [--json] [--strict]` | scan components; `--all` re-audits everything |
+| `gaara migrate [--yes] [--profile NAME]` | import legacy store `enabled` into the active profile (dry-run default) |
 | `gaara install [--host opencode] [--dry-run] [--project DIR] [--profile NAME]` | materialize into the host |
 | `gaara uninstall [--host opencode] [--project DIR]` | remove managed host artifacts |
-| `gaara doctor [--context] [--host opencode] [--project DIR] [--profile NAME]` | health, drift, context estimate |
+| `gaara doctor [--context] [--host opencode] [--project DIR] [--profile NAME]` | health, drift, divergence, context estimate |
+
+The **active profile** is the single source of truth for `enabled`; the store keeps only
+facts (snapshot, hash, audit, approval, provenance). `agent|skill enable|disable` persist
+the toggle to that profile — skipped when it is unchanged — never to the store.
+`install`, `list`, `validate` and `doctor` all derive `enabled` from the effective profile.
+
+- `gaara migrate [--yes] [--profile NAME]` — imports legacy store `enabled` flags into
+  the active profile. Dry-run by default; `--yes` backs up the profile file first, then
+  strips the legacy field from the store. Idempotent (a rerun finds nothing to do).
+- `gaara validate --strict` — warnings become errors. Without `--strict`, only
+  `reference_missing`, `dependency_missing` and `delegates_to_missing` are fatal;
+  `delegates_to_disabled` (known agent, not enabled) is a warning that `--strict`
+  escalates.
+- `gaara doctor` — reports profile↔store↔host divergence (enabled but not snapshotted,
+  enabled but not materialized, materialized but not enabled) and stale/modified shipped
+  profiles.
 
 ### `skill`
 
@@ -135,7 +152,10 @@ model needs only this command (plus `--apply` or `gaara install`), never a re-sn
 ### `profile`
 
 `profile list`, `profile show NAME`, `profile validate`, `profile create NAME`,
-`profile use NAME` (sets the active profile that other commands default to).
+`profile use NAME` (sets the active profile that other commands default to),
+`profile refresh NAME [--yes]` (copy the shipped pack profile
+`<GAARA_PACKAGES_HOME>/profiles/<NAME>.yaml` over the user's, backing it up; dry-run
+default. Builtin profiles are **not** copied on `install`.)
 
 ## Panel in OpenCode (plugin)
 
