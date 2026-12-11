@@ -107,3 +107,23 @@ export function groupModelsByProvider(models) {
       models: list.sort((left, right) => left.name.localeCompare(right.name)),
     }));
 }
+
+/**
+ * Parse `gaara list --json` into agent rows for the toggle picker. Keeps only
+ * `kind === "agent"` entries, sorted by id. Bad/non-array JSON yields `[]`.
+ * @param {string | undefined} jsonText
+ * @returns {Array<{id: string, enabled: boolean}>}
+ */
+export function agentRows(jsonText) {
+  let data;
+  try {
+    data = JSON.parse(jsonText);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter((entry) => entry && entry.kind === "agent" && typeof entry.id === "string")
+    .map((entry) => ({ id: entry.id, enabled: Boolean(entry.enabled) }))
+    .sort((left, right) => left.id.localeCompare(right.id));
+}
