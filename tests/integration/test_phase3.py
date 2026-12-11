@@ -12,7 +12,7 @@ import json
 from conftest import write_agent, write_skill
 from typer.testing import CliRunner
 
-from gaara import registry
+from gaara import registry, resolver
 from gaara.cli import app
 from gaara.paths import Paths
 
@@ -202,5 +202,5 @@ def test_add_then_enable_high_balanced_unchanged(paths: Paths) -> None:
     assert enable.exit_code == 0, enable.stdout
     record = registry.load(paths, "local/alto-bal")
     assert record is not None
-    assert record.enabled is True
+    assert resolver.resolve(paths).skills.get("local/alto-bal") is True
     assert record.audit_status == "approved_by_user"

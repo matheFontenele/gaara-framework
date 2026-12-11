@@ -201,6 +201,25 @@ def _load_editable_profile(paths: Paths, name: str) -> profiles.Profile:
         _fail_profile(paths, name, error)
 
 
+def _write_profile_toggle(
+    paths: Paths, profile_name: str, component: Component, value: bool
+) -> bool:
+    """Set ``component``'s toggle in the editable profile; returns True when it changed.
+
+    The profile owns ``enabled`` (docs/SPEC.md §8/§11); the store record no longer does.
+    """
+    profile = _load_editable_profile(paths, profile_name)
+    target = profile.skills if component.kind == Kind.skill.value else profile.agents
+    if target.get(component.id, False) == value:
+        return False
+    if value:
+        target[component.id] = True
+    else:
+        target.pop(component.id, None)
+    profiles.save_global(paths, profile)
+    return True
+
+
 def _print_bool_map(title: str, mapping: dict[str, bool], noun: str) -> None:
     if not mapping:
         console.print(f"[dim]sem {noun}[/dim]")
@@ -265,10 +284,18 @@ def _desired_state(paths: Paths, profile_name: str, project_root: Path | None) -
     not being installed is never allowed by its preferred id (F-P5-3).
     """
     effective = _resolve_effective(paths, profile_name, project_root)
+    enabled_ids = {
+        component_id
+        for mapping in (effective.agents, effective.skills)
+        for component_id, is_on in mapping.items()
+        if is_on
+    }
     records = [
         component
         for component in registry.list_components(paths)
-        if component.enabled and component.audit_status in _ACTIVATABLE and component.digest
+        if component.id in enabled_ids
+        and component.audit_status in _ACTIVATABLE
+        and component.digest
     ]
 
     skills: list[DesiredSkill] = []
@@ -514,8 +541,8 @@ def _enable(
             console.print("aborted; nothing enabled")
             raise typer.Exit(0)
 
-    component.enabled = True
     registry.save(paths, component)
+    _write_profile_toggle(paths, profile, component, True)
     console.print(f"[green]enabled[/green] {component.id}")
 
 
@@ -561,7 +588,7 @@ def _import_component(paths: Paths, raw_path: str, kind: Kind) -> str:
     return component.id
 
 
-def _component_table(title: str, components: list[Component]) -> Table:
+def _component_table(title: str, components: list[Component], enabled_ids: set[str]) -> Table:
     table = Table(title=title)
     table.add_column("id", no_wrap=True)
     table.add_column("state", no_wrap=True)
@@ -572,9 +599,20 @@ def _component_table(title: str, components: list[Component]) -> Table:
             component.id,
             "snapshotted" if component.digest else component.lifecycle,
             _audit_label(component.audit_status),
-            "yes" if component.enabled else "no",
+            "yes" if component.id in enabled_ids else "no",
         )
     return table
+
+
+def _enabled_ids(paths: Paths, project_root: Path | None) -> set[str]:
+    """Ids the effective (active) profile enables — the source of truth for ``enabled``."""
+    effective = _resolve_effective(paths, _active_name(paths, None), project_root)
+    return {
+        component_id
+        for mapping in (effective.agents, effective.skills)
+        for component_id, is_on in mapping.items()
+        if is_on
+    }
 
 
 def _list(paths: Paths, project_root: Path | None, kind: Kind, title: str, noun: str) -> None:
@@ -584,7 +622,7 @@ def _list(paths: Paths, project_root: Path | None, kind: Kind, title: str, noun:
         console.print(f"[dim]nenhum {noun} encontrado em {paths.config}[/dim]")
         _print_issues(issues)
         return
-    console.print(_component_table(title, selected))
+    console.print(_component_table(title, selected, _enabled_ids(paths, project_root)))
     _print_issues(issues)
 
 
@@ -703,8 +741,7 @@ def skill_refresh(
     if before is None:
         console.print(f"[green]audited[/green] {component.id} ({component.audit_status})")
     elif component.digest != before:
-        component.enabled = False
-        registry.save(paths, component)
+        _write_profile_toggle(paths, name, component, False)
         console.print("[yellow]content changed[/yellow]: previous approval invalidated")
     else:
         console.print("[green]snapshot unchanged[/green]")
@@ -941,6 +978,7 @@ def profile_show(
 def profile_validate(
     profile: str | None = typer.Option(None, "--profile", help="Profile to validate."),
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
+    strict: bool = typer.Option(False, "--strict", help="Treat warnings as fatal."),
 ) -> None:
     """Resolve a profile and check references and dependencies."""
     paths = _paths()
@@ -957,7 +995,8 @@ def profile_validate(
     _print_diagnostics(diagnostics)
 
     fatal = {"reference_missing", "dependency_missing", "delegates_to_missing"}
-    if any(diagnostic.code in fatal for diagnostic in diagnostics):
+    problems = diagnostics if strict else [d for d in diagnostics if d.code in fatal]
+    if problems:
         raise typer.Exit(EXIT_VALIDATION)
     console.print("[green]ok[/green]")
 
@@ -1119,11 +1158,9 @@ def _disable(paths: Paths, component_id: str, project_root: Path | None, noun: s
     if component is None:
         console.print(f"[red]unknown {noun}:[/red] {component_id}")
         raise typer.Exit(EXIT_USAGE)
-    if not component.enabled:
+    if not _write_profile_toggle(paths, _active_name(paths, None), component, False):
         console.print(f"[dim]already disabled[/dim] {component.id}")
         return
-    component.enabled = False
-    registry.save(paths, component)
     console.print(f"[green]disabled[/green] {component.id}")
 
 
@@ -1249,7 +1286,9 @@ def list_components(
 ) -> None:
     """List every discovered/registered component (agents and skills)."""
     paths = _paths()
-    components, issues = _merged(paths, _project_root(project))
+    project_root = _project_root(project)
+    components, issues = _merged(paths, project_root)
+    enabled_ids = _enabled_ids(paths, project_root)
     if json_output:
         console.print(
             json.dumps(
@@ -1260,7 +1299,7 @@ def list_components(
                         "scope": component.scope,
                         "lifecycle": "snapshotted" if component.digest else component.lifecycle,
                         "audit": component.audit_status,
-                        "enabled": component.enabled,
+                        "enabled": component.id in enabled_ids,
                     }
                     for component in sorted(components, key=lambda item: item.id)
                 ]
@@ -1274,13 +1313,14 @@ def list_components(
     for title, kind in (("Agentes", Kind.agent), ("Skills", Kind.skill)):
         selected = [component for component in components if component.kind == kind.value]
         if selected:
-            console.print(_component_table(title, selected))
+            console.print(_component_table(title, selected, enabled_ids))
     _print_issues(issues)
 
 
 @app.command("validate")
 def validate(
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
+    strict: bool = typer.Option(False, "--strict", help="Treat warnings as fatal."),
 ) -> None:
     """Validate every on-disk profile: schema, references and dependencies."""
     paths = _paths()
@@ -1298,11 +1338,13 @@ def validate(
         known = resolver.known_components(paths, project_root)
         diagnostics = list(effective.diagnostics)
         diagnostics.extend(resolver.check_dependencies(effective, known))
-        relevant = [diagnostic for diagnostic in diagnostics if diagnostic.code in fatal]
-        if relevant:
-            console.print(f"[red]profile {name}:[/red]")
-            _print_diagnostics(relevant)
-            problems += len(relevant)
+        if diagnostics:
+            console.print(f"profile {name}:")
+            _print_diagnostics(diagnostics)
+        if strict:
+            problems += len(diagnostics)
+        else:
+            problems += sum(1 for diagnostic in diagnostics if diagnostic.code in fatal)
     if problems:
         raise typer.Exit(EXIT_VALIDATION)
     console.print("[green]ok[/green]")

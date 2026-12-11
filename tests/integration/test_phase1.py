@@ -6,7 +6,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from gaara import registry
+from gaara import registry, resolver
 from gaara.cli import app
 from gaara.paths import Paths
 
@@ -37,7 +37,7 @@ def test_agent_add_list_enable(paths: Paths, tmp_path: Path) -> None:
     record = registry.load(paths, "local/meu-agente")
     assert record is not None
     assert record.kind == "agent"
-    assert record.enabled is False
+    assert resolver.resolve(paths).agents.get("local/meu-agente", False) is False
 
     listed = runner.invoke(app, ["agent", "list"])
     assert listed.exit_code == 0
@@ -45,8 +45,7 @@ def test_agent_add_list_enable(paths: Paths, tmp_path: Path) -> None:
 
     enabled = runner.invoke(app, ["agent", "enable", "local/meu-agente", "--yes"])
     assert enabled.exit_code == 0, enabled.stdout
-    record = registry.load(paths, "local/meu-agente")
-    assert record is not None and record.enabled is True
+    assert resolver.resolve(paths).agents.get("local/meu-agente") is True
 
 
 def test_agent_add_rejects_invalid_manifest(paths: Paths, tmp_path: Path) -> None:

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from gaara import registry
+from gaara import registry, resolver
 from gaara.cli import app
 from gaara.hashing import digest_directory
 from gaara.paths import Paths
@@ -47,7 +47,7 @@ def test_drop_in_to_host_artifact(paths: Paths) -> None:
 
     record = registry.load(paths, "local/meu-skill")
     assert record is not None
-    assert record.enabled is True
+    assert resolver.resolve(paths).skills.get("local/meu-skill") is True
     assert record.audit_status == "audited_no_findings"
     assert record.digest is not None
 
@@ -85,7 +85,7 @@ def test_blocked_skill_is_never_enabled(paths: Paths) -> None:
     record = registry.load(paths, "local/perigosa")
     assert record is not None
     assert record.audit_status == "blocked"
-    assert record.enabled is False
+    assert resolver.resolve(paths).skills.get("local/perigosa", False) is False
 
     install = runner.invoke(app, ["install"])
     assert install.exit_code == 0
@@ -148,7 +148,7 @@ def test_refresh_invalidates_approval_when_content_changes(paths: Paths) -> None
     after = registry.load(paths, "local/mutavel")
     assert after is not None
     assert after.digest != before.digest
-    assert after.enabled is False
+    assert resolver.resolve(paths).skills.get("local/mutavel", False) is False
 
     install = runner.invoke(app, ["install"])
     assert "nothing to install" in install.stdout

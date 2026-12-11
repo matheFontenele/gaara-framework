@@ -56,7 +56,6 @@ def test_trust_does_not_approve_components(paths: Paths, tmp_path: Path) -> None
     candidate = result.get("local/local-skill")
     assert candidate is not None
     record = registry.from_candidate(candidate)
-    assert record.enabled is False
     assert record.digest is None
     assert record.audit_status == "not_audited"
 

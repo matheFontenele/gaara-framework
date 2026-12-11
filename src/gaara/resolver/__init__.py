@@ -54,7 +54,6 @@ class KnownComponent:
     kind: str
     tags: tuple[str, ...] = ()
     accepted_skill_tags: tuple[str, ...] = ()
-    enabled: bool = False
     installed: bool = False
     source_path: str | None = None
     required_skills: tuple[str, ...] = ()
@@ -94,7 +93,6 @@ def known_components(paths: Paths, project_root: Path | None = None) -> dict[str
             accepted_skill_tags=accepted,
             required_skills=required,
             delegates_to=delegates,
-            enabled=False,
             installed=False,
             source_path=str(candidate.source_path),
         )
@@ -110,7 +108,6 @@ def known_components(paths: Paths, project_root: Path | None = None) -> dict[str
             accepted_skill_tags=existing.accepted_skill_tags if existing else (),
             required_skills=existing.required_skills if existing else (),
             delegates_to=existing.delegates_to if existing else (),
-            enabled=record.enabled,
             installed=record.digest is not None,
             source_path=record.source_path or (existing.source_path if existing else None),
         )
@@ -323,14 +320,18 @@ def check_dependencies(
 
         for delegate_id in agent.delegates_to:
             target = known.get(delegate_id)
-            if (
-                target is None
-                or target.kind != Kind.agent.value
-                or not effective.agents.get(delegate_id, False)
-            ):
+            if target is None or target.kind != Kind.agent.value:
                 diagnostics.append(
                     Diagnostic(
                         "delegates_to_missing",
+                        f"{agent_id} delegates to {delegate_id}, which is unknown",
+                        delegate_id,
+                    )
+                )
+            elif not effective.agents.get(delegate_id, False):
+                diagnostics.append(
+                    Diagnostic(
+                        "delegates_to_disabled",
                         f"{agent_id} delegates to {delegate_id}, which is not enabled",
                         delegate_id,
                     )

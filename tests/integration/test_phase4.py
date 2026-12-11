@@ -13,7 +13,7 @@ from pathlib import Path
 from conftest import write_agent, write_skill
 from typer.testing import CliRunner
 
-from gaara import registry
+from gaara import registry, resolver
 from gaara.cli import app
 from gaara.paths import Paths
 
@@ -100,8 +100,9 @@ def test_disable_then_remove_skill(paths: Paths) -> None:
 
     disabled = runner.invoke(app, ["skill", "disable", SKILL_ID])
     assert disabled.exit_code == 0, disabled.stdout
+    assert resolver.resolve(paths).skills.get(SKILL_ID, False) is False
     record = registry.load(paths, SKILL_ID)
-    assert record is not None and record.enabled is False
+    assert record is not None and record.digest is not None
 
     removed = runner.invoke(app, ["skill", "remove", SKILL_ID])
     assert removed.exit_code == 0, removed.stdout

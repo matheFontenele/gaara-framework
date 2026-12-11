@@ -220,7 +220,7 @@ def test_dependency_and_delegation_diagnostics(paths: Paths) -> None:
         d.code == "dependency_missing" and d.subject == "local/dep-skill" for d in diagnostics
     )
     assert any(
-        d.code == "delegates_to_missing" and d.subject == "local/other-agent" for d in diagnostics
+        d.code == "delegates_to_disabled" and d.subject == "local/other-agent" for d in diagnostics
     )
 
     _write_profile(
@@ -302,16 +302,13 @@ def test_known_components_merges_registry_state(paths: Paths) -> None:
     assert known["local/skill-a"].tags == ("coding", "security")
     assert known["local/agent-a"].accepted_skill_tags == ("coding",)
     assert known["local/agent-a"].required_skills == ("local/skill-a",)
-    assert known["local/skill-a"].enabled is False
     assert known["local/skill-a"].installed is False
 
     record = registry.from_candidate(discovery_candidate(paths, "local/skill-a"))
     record.digest = "sha256:" + "0" * 64
-    record.enabled = True
     registry.save(paths, record)
 
     refreshed = resolver.known_components(paths)
-    assert refreshed["local/skill-a"].enabled is True
     assert refreshed["local/skill-a"].installed is True
 
 

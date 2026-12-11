@@ -27,6 +27,7 @@ __all__ = [
     "SCHEMA_VERSION",
     "component_file",
     "from_candidate",
+    "legacy_enabled",
     "list_components",
     "load",
     "match_ref",
@@ -50,7 +51,6 @@ class Component:
     source_path: str | None = None
     digest: str | None = None
     lifecycle: str = "discovered"
-    enabled: bool = False
     audit_status: str = "not_audited"
     findings: list[dict[str, Any]] = field(default_factory=list)
     scanner_version: str | None = None
@@ -68,6 +68,7 @@ class Component:
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> Component:
         data = {key: value for key, value in payload.items() if key != "schema_version"}
+        data.pop("enabled", None)  # legacy pre-profile flag; the profile now owns it
         return cls(**data)
 
     @property
@@ -99,6 +100,25 @@ def load(paths: Paths, component_id: str) -> Component | None:
     if not path.is_file():
         return None
     return Component.from_dict(json.loads(path.read_text(encoding="utf-8")))
+
+
+def legacy_enabled(paths: Paths, component_id: str) -> bool | None:
+    """Read the legacy ``enabled`` flag from a raw component JSON file.
+
+    The profile is the single source of truth for *enabled* (docs/SPEC.md §8/§11); a
+    store record may still carry the pre-profile flag. Returns ``None`` when the file
+    is absent, unreadable, or holds no ``enabled`` key.
+    """
+    path = component_file(paths, component_id)
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict) or "enabled" not in payload:
+        return None
+    return bool(payload["enabled"])
 
 
 def list_components(paths: Paths) -> list[Component]:

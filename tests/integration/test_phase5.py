@@ -213,6 +213,8 @@ def test_profile_models_emitted_no_manifest_model(paths: Paths, monkeypatch) -> 
         "profile:\n"
         "  name: conforto\n"
         "  host: opencode\n"
+        "agents:\n"
+        "  builtin/orchestrator: {enabled: true}\n"
         "models:\n"
         "  builtin/orchestrator: acme/one\n",
         encoding="utf-8",
