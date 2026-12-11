@@ -288,6 +288,38 @@ def test_uninstall_component_filter(paths: Paths, tmp_path: Path) -> None:
     assert (opencode.opencode_config_dir() / "agents" / "gaara-local-dois.md").is_file()
 
 
+def test_uninstall_prunes_nested_subdirs_preserves_drifted_sibling(
+    paths: Paths, tmp_path: Path
+) -> None:
+    root = tmp_path / "nested-src"
+    (root / "assets").mkdir(parents=True)
+    (root / "references" / "advisories").mkdir(parents=True)
+    (root / "scripts").mkdir(parents=True)
+    (root / "SKILL.md").write_text("# Nested\n", encoding="utf-8")
+    (root / "assets" / "logo.txt").write_text("logo\n", encoding="utf-8")
+    (root / "references" / "advisories" / "advisory.md").write_text("a\n", encoding="utf-8")
+    (root / "scripts" / "run.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+    digest = snapshot(root, paths).digest
+
+    nested = DesiredSkill(component_id="builtin/nested", host_id="nested", digest=digest)
+    other = _skill(_snapshot_skill(paths, tmp_path, "other-src", body="# Other\n"), slug="outro")
+    desired = DesiredState(skills=(nested, other))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    nested_dir = opencode.opencode_config_dir() / "skills" / "nested"
+    assert (nested_dir / "references" / "advisories").is_dir()
+
+    other_file = opencode.opencode_config_dir() / "skills" / "outro" / "SKILL.md"
+    other_file.write_text("# drift\n", encoding="utf-8")
+
+    ops = opencode.uninstall(paths, component_ids=["builtin/nested"])
+
+    assert [op.action for op in ops] == ["remove", "remove", "remove", "remove"]
+    assert not nested_dir.exists()  # root and nested empty subdirs pruned
+    assert other_file.read_text(encoding="utf-8") == "# drift\n"  # drift preserved
+    assert (opencode.opencode_config_dir() / "skills").is_dir()  # shared dir kept
+
+
 # --- inspect ----------------------------------------------------------------
 
 

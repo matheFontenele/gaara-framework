@@ -15,6 +15,7 @@ so the managed inventory is authoritative for them. That is a documented limitat
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -427,13 +428,25 @@ def apply(paths: Paths, plan: Plan, desired: DesiredState) -> Plan:
 
 
 def _prune_empty(start: Path, stop: Path) -> None:
+    """Remove empty directories left by an uninstall.
+
+    Walks ``start`` bottom-up so nested empty subdirectories are pruned before their
+    parents, then walks the parent chain up to (never including) ``stop``. A directory
+    that still holds files (drift was preserved) is left untouched, stopping the chain.
+    """
+    if start.is_dir():
+        for dirpath, _dirnames, _filenames in os.walk(start, topdown=False):
+            with contextlib.suppress(OSError):
+                Path(dirpath).rmdir()
     current = start
-    while current != stop and current.is_dir():
-        try:
-            current.rmdir()
-        except OSError:
-            break
-        current = current.parent
+    while current != stop and current.parent != current:
+        parent = current.parent
+        if current.is_dir():
+            try:
+                current.rmdir()
+            except OSError:
+                break
+        current = parent
 
 
 def uninstall(paths: Paths, component_ids: Sequence[str] | None = None) -> list[PlannedOp]:
