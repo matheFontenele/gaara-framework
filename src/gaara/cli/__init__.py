@@ -7,6 +7,7 @@ Exit codes follow docs/ARCHITECTURE.md §6.
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import NoReturn
@@ -1349,6 +1350,21 @@ _RENAMED_COMPONENTS: dict[str, str] = {
 }
 
 
+def _profiles_referenced_ids(paths: Paths) -> set[str]:
+    """Every component id referenced by a global profile: toggle keys + assignments."""
+    referenced: set[str] = set()
+    for path in sorted(profiles.profiles_dir(paths).glob("*.yaml")):
+        try:
+            profile = profiles.load_global(paths, path.stem)
+        except profiles.ProfileError:
+            continue
+        referenced.update(profile.agents)
+        referenced.update(profile.skills)
+        for skill_ids in profile.assignments.values():
+            referenced.update(skill_ids)
+    return referenced
+
+
 @app.command("migrate")
 def migrate(
     profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
@@ -1383,7 +1399,15 @@ def migrate(
     managed_ids = {entry.component_id for entry in opencode.load_inventory(paths).entries}
     stale_ids = sorted(old for old in _RENAMED_COMPONENTS if old in managed_ids)
 
-    if not pending and not renames and not stale_ids:
+    # Renamed old-id registry records no global profile references any more: stale.
+    referenced_any = _profiles_referenced_ids(paths)
+    orphans = sorted(
+        old
+        for old in _RENAMED_COMPONENTS
+        if registry.load(paths, old) is not None and old not in referenced_any
+    )
+
+    if not pending and not renames and not stale_ids and not orphans:
         console.print("[green]nothing to migrate[/green]: the profile is the source of truth")
         return
 
@@ -1405,6 +1429,8 @@ def migrate(
 
     if stale_ids:
         console.print(f"would remove host artifacts: {', '.join(stale_ids)}")
+    if orphans:
+        console.print(f"would prune: {', '.join(orphans)}")
 
     if not yes:
         if not sys.stdin.isatty():
@@ -1477,6 +1503,21 @@ def migrate(
                 console.print(
                     f"[yellow]{op.action}[/yellow]: {op.path} ({op.reason or op.component_id})"
                 )
+
+    # Registry prune last: drop renamed old-id records no profile references, then the
+    # snapshot only when no surviving record shares its digest (store is deduped).
+    if orphans:
+        digests: list[str] = []
+        for old in orphans:
+            record = registry.load(paths, old)
+            registry.remove(paths, old)
+            if record is not None and record.digest:
+                digests.append(record.digest)
+        surviving = {component.digest for component in registry.list_components(paths)}
+        for digest in digests:
+            if digest not in surviving:
+                shutil.rmtree(store_path(paths, digest), ignore_errors=True)
+        console.print(f"pruned {len(orphans)} stale record(s)")
 
 
 @app.command("list")

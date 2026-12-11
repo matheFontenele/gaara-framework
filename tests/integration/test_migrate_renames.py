@@ -14,10 +14,11 @@ from pathlib import Path
 import yaml
 from typer.testing import CliRunner
 
-from gaara import resolver
+from gaara import registry, resolver
 from gaara.adapters import opencode
 from gaara.cli import app
 from gaara.paths import Paths, opencode_config_dir
+from gaara.store import store_path
 
 runner = CliRunner()
 
@@ -137,6 +138,70 @@ def test_migrate_stale_removal_is_idempotent(paths, monkeypatch) -> None:
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
     _write_profile(paths, "default", _PROFILE)
     _seed_stale_host_artifact(paths)
+
+    assert runner.invoke(app, ["migrate", "--yes"]).exit_code == 0
+    second = runner.invoke(app, ["migrate", "--yes"])
+    assert second.exit_code == 0, second.stdout
+    assert "nothing to migrate" in second.stdout
+
+
+_ORPHAN_OLD_ID = "builtin/debugging"
+_DIGEST = "sha256:" + "b" * 64
+
+
+def _seed_registry_record(paths: Paths, component_id: str, digest: str) -> Path:
+    """Save a registry record for a (possibly renamed) id and materialize its snapshot dir."""
+    registry.save(
+        paths,
+        registry.Component(id=component_id, kind="skill", name=component_id, digest=digest),
+    )
+    store = store_path(paths, digest)
+    store.mkdir(parents=True, exist_ok=True)
+    return store
+
+
+def test_migrate_prunes_unreferenced_orphan_record(paths, monkeypatch) -> None:
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    _write_profile(paths, "default", _PROFILE)
+    store = _seed_registry_record(paths, _ORPHAN_OLD_ID, _DIGEST)
+
+    result = runner.invoke(app, ["migrate", "--yes"])
+    assert result.exit_code == 0, result.stdout
+    assert "pruned 1 stale record(s)" in result.stdout
+    assert registry.load(paths, _ORPHAN_OLD_ID) is None
+    assert not store.exists()
+
+
+def test_migrate_keeps_referenced_old_record(paths, monkeypatch) -> None:
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    _write_profile(paths, "default", _PROFILE)  # references _OLD_SKILL_ID
+    _seed_registry_record(paths, _OLD_SKILL_ID, _DIGEST)
+
+    result = runner.invoke(app, ["migrate", "--yes"])
+    assert result.exit_code == 0, result.stdout
+    assert registry.load(paths, _OLD_SKILL_ID) is not None
+    assert "pruned" not in result.stdout
+
+
+def test_migrate_keeps_shared_snapshot(paths, monkeypatch) -> None:
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    _write_profile(paths, "default", _PROFILE)
+    shared = _seed_registry_record(paths, _ORPHAN_OLD_ID, _DIGEST)
+    registry.save(
+        paths,
+        registry.Component(id="local/keep", kind="skill", name="keep", digest=_DIGEST),
+    )
+
+    assert runner.invoke(app, ["migrate", "--yes"]).exit_code == 0
+    assert registry.load(paths, _ORPHAN_OLD_ID) is None
+    assert registry.load(paths, "local/keep") is not None
+    assert shared.exists()  # survivor shares the digest -> snapshot kept
+
+
+def test_migrate_orphan_prune_is_idempotent(paths, monkeypatch) -> None:
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    _write_profile(paths, "default", _PROFILE)
+    _seed_registry_record(paths, _ORPHAN_OLD_ID, _DIGEST)
 
     assert runner.invoke(app, ["migrate", "--yes"]).exit_code == 0
     second = runner.invoke(app, ["migrate", "--yes"])
