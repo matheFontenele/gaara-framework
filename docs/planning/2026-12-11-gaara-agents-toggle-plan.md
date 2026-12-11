@@ -155,11 +155,11 @@ def list_components(
 `agent_enable` — add `apply` and apply at the end:
 
 ```python
-    apply: bool = typer.Option(False, "--apply", help="Also materialize to the host."),
-    # ... after profile option, last param
-    _enable(...)  # existing call
-    if apply:
-        _apply_to_host(paths, project_root, name)
+apply: bool = (typer.Option(False, "--apply", help="Also materialize to the host."),)
+# ... after profile option, last param
+_enable(...)  # existing call
+if apply:
+    _apply_to_host(paths, project_root, name)
 ```
 
 `agent_disable` — add `apply` and remove from the host:
@@ -179,7 +179,9 @@ def agent_disable(
         with file_lock(paths.locks_dir / "host.lock"):
             ops = opencode.uninstall(paths, [resolved])
         for op in ops:
-            console.print(f"removed: {op.path}" if op.action == "remove" else f"{op.action}: {op.path}")
+            console.print(
+                f"removed: {op.path}" if op.action == "remove" else f"{op.action}: {op.path}"
+            )
 ```
 
 - [ ] **Step 4: Run tests to verify they pass**

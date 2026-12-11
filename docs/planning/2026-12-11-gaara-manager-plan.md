@@ -203,6 +203,7 @@ def agent_model_set(
         paths, agent, model, _active_name(paths, profile), _project_root(project), apply=apply
     )
 
+
 @model_app.command("reset")
 def agent_model_reset(
     agent: str = typer.Argument(..., help="Agent id or short name, e.g. orchestrator."),
