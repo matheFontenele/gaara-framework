@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, runningSubagents, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, parseAgentSkillsJson, runningSubagents, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const SPIN_MS = 120;
@@ -108,17 +108,30 @@ export default Plugin.define({
     }, BUSY_MS);
 
     const manageSkills = async (agentId) => {
-      const rows = gaaraAgents(agentData.list(location) ?? []);
-      const agent = rows.find((row) => row.id === agentId);
-      const assigned = agent?.skills ?? [];
+      // GAARA is the source of truth: list the agent's assigned + available skills.
+      let assigned = [];
       let available = [];
-      try {
-        await context.data.location.skill.sync?.(location);
-        available = (context.data.location.skill.list(location) ?? [])
-          .map(skillIdOf)
-          .filter((id) => id && !assigned.includes(id));
-      } catch {
-        available = [];
+      const listed = runGaara(["agent", "skills", "list", gaaraIdFromHost(agentId), "--json"]);
+      if (listed.ok) {
+        const view = parseAgentSkillsJson(listed.out);
+        if (view.assigned.length > 0 || view.available.length > 0) {
+          assigned = view.assigned;
+          available = view.available;
+        }
+      }
+      if (assigned.length === 0 && available.length === 0) {
+        // Fallback: host listing (unchanged) when GAARA/JSON is unavailable or empty.
+        const rows = gaaraAgents(agentData.list(location) ?? []);
+        const agent = rows.find((row) => row.id === agentId);
+        assigned = agent?.skills ?? [];
+        try {
+          await context.data.location.skill.sync?.(location);
+          available = (context.data.location.skill.list(location) ?? [])
+            .map(skillIdOf)
+            .filter((id) => id && !assigned.includes(id));
+        } catch {
+          available = [];
+        }
       }
       const options = [
         ...assigned.map((skill) => ({ title: `remove  ${skill}`, value: `remove:${skill}` })),
