@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentRows, gaaraAgents, groupModelsByProvider, shortName, toggleInSet } from "./agents.mjs";
+import { agentRows, agentToggleArgs, gaaraAgents, groupModelsByProvider, shortName, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const ACTIVE_COLOR = "#4da3ff"; // blue caret for the agent in use
@@ -251,13 +251,18 @@ export default Plugin.define({
         });
         return;
       }
-      const args = [...runner.slice(1), "agent", verb, id, "--apply", "--yes"];
+      const args = [...runner.slice(1), ...agentToggleArgs(verb, id)];
       const result = spawnSync(runner[0], args, { encoding: "utf8" });
       const good = result.status === 0;
-      const detail = (good ? result.stdout : result.stderr || result.stdout || "").trim();
+      const lines = (good ? result.stdout : result.stderr || result.stdout || "")
+        .trim()
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const detail = lines.length > 0 ? lines[lines.length - 1] : verb;
       context.ui.toast.show({
         title: good ? "Gaara" : "Gaara error",
-        message: detail ? detail.split("\n").slice(-1)[0].slice(0, 160) : verb,
+        message: detail.slice(0, 160),
         variant: good ? "success" : "error",
       });
       if (good) await refresh();

@@ -127,3 +127,16 @@ export function agentRows(jsonText) {
     .map((entry) => ({ id: entry.id, enabled: Boolean(entry.enabled) }))
     .sort((left, right) => left.id.localeCompare(right.id));
 }
+
+/**
+ * CLI args for toggling an agent: `agent <verb> <id> --apply`, plus `--yes` only for
+ * `enable` (the audit prompt). `disable` has no `--yes` option.
+ * @param {"enable" | "disable"} verb
+ * @param {string} id
+ * @returns {string[]}
+ */
+export function agentToggleArgs(verb, id) {
+  const args = ["agent", verb, id, "--apply"];
+  if (verb === "enable") args.push("--yes");
+  return args;
+}

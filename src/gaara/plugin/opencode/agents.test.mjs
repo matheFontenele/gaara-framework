@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentRows, gaaraAgents, groupModelsByProvider, modelLabel, shortName, skillNames, toggleInSet } from "./agents.mjs";
+import { agentRows, agentToggleArgs, gaaraAgents, groupModelsByProvider, modelLabel, shortName, skillNames, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -117,4 +117,20 @@ test("agentRows parses list --json and keeps agents", () => {
 test("agentRows tolerates bad/empty JSON", () => {
   assert.deepEqual(agentRows("not json"), []);
   assert.deepEqual(agentRows("{}"), []);
+});
+
+test("agentToggleArgs adds --yes only for enable", () => {
+  assert.deepEqual(agentToggleArgs("enable", "builtin/x"), [
+    "agent",
+    "enable",
+    "builtin/x",
+    "--apply",
+    "--yes",
+  ]);
+  assert.deepEqual(agentToggleArgs("disable", "builtin/x"), [
+    "agent",
+    "disable",
+    "builtin/x",
+    "--apply",
+  ]);
 });
