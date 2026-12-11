@@ -789,6 +789,7 @@ def agent_enable(
     strict: bool = typer.Option(False, "--strict", help="Apply strict thresholds."),
     project: str | None = typer.Option(None, help="Project root for .gaara/ agents."),
     profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+    apply: bool = typer.Option(False, "--apply", help="Also materialize to the host."),
 ) -> None:
     """Audit and enable one agent."""
     paths = _paths()
@@ -805,6 +806,8 @@ def agent_enable(
         noun="agent",
         profile=name,
     )
+    if apply:
+        _apply_to_host(paths, project_root, name)
 
 
 @project_app.command("trust")
@@ -1236,10 +1239,28 @@ def init() -> None:
 @app.command("list")
 def list_components(
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
+    json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
 ) -> None:
     """List every discovered/registered component (agents and skills)."""
     paths = _paths()
     components, issues = _merged(paths, _project_root(project))
+    if json_output:
+        console.print(
+            json.dumps(
+                [
+                    {
+                        "id": component.id,
+                        "kind": component.kind,
+                        "scope": component.scope,
+                        "lifecycle": "snapshotted" if component.digest else component.lifecycle,
+                        "audit": component.audit_status,
+                        "enabled": component.enabled,
+                    }
+                    for component in sorted(components, key=lambda item: item.id)
+                ]
+            )
+        )
+        raise typer.Exit(0)
     if not components:
         console.print(f"[dim]nenhum componente encontrado em {paths.config}[/dim]")
         _print_issues(issues)
@@ -1335,13 +1356,20 @@ def skill_unassign(
 @agent_app.command("disable")
 def agent_disable(
     component_id: str = typer.Argument(..., help="Agent id, e.g. local/meu-agente"),
+    apply: bool = typer.Option(False, "--apply", help="Also remove this agent from the host."),
     project: str | None = typer.Option(None, help="Project root for .gaara/ agents."),
 ) -> None:
     """Disable an agent without deleting its package."""
     paths = _paths()
     project_root = _project_root(project)
-    component_id = _resolve_component_id(paths, component_id, Kind.agent.value, project_root)
-    _disable(paths, component_id, project_root, "agent")
+    resolved = _resolve_component_id(paths, component_id, Kind.agent.value, project_root)
+    _disable(paths, resolved, project_root, "agent")
+    if apply:
+        with file_lock(paths.locks_dir / "host.lock"):
+            ops = opencode.uninstall(paths, [resolved])
+        for op in ops:
+            suffix = f"removed: {op.path}" if op.action == "remove" else f"{op.action}: {op.path}"
+            console.print(suffix)
 
 
 @agent_app.command("remove")
