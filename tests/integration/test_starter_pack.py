@@ -26,6 +26,7 @@ AGENT_SLUGS = (
     "tester",
     "researcher",
     "reviewer",
+    "designer",
 )
 # Owned by this lane; `gaara-security` is another lane's content and is not loaded.
 SKILL_SLUGS = (
@@ -49,7 +50,7 @@ MANDATORY_ASSIGNMENTS = {
 
 
 def test_agents_load_and_validate() -> None:
-    assert len(AGENT_SLUGS) == 7
+    assert len(AGENT_SLUGS) == 8
     for slug in AGENT_SLUGS:
         directory = PACKAGES / "agents" / slug
         meta = manifest.load_agent(directory)
@@ -79,7 +80,7 @@ def test_starter_profile_references_and_assignments() -> None:
     assert profile.profile.name == "starter"
     assert profile.profile.host == "opencode"
 
-    # 7 agents enabled, 7 skills enabled (6 owned + gaara-security from another lane).
+    # 8 agents enabled, 7 skills enabled (6 owned + gaara-security from another lane).
     assert set(profile.agents) == {f"builtin/{slug}" for slug in AGENT_SLUGS}
     assert len(profile.skills) == 7
     assert SECURITY_SKILL in profile.skills

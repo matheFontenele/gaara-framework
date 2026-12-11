@@ -1,0 +1,12 @@
+schema_version: 1
+id: builtin/designer
+name: Designer
+description: Designs and reviews UI/UX — layout, visual hierarchy, accessibility (WCAG), design systems and flows.
+mode: subagent
+model: 9router/Orquestrador
+tags: [ui-ux, design-system, accessibility, frontend]
+accepted_skill_tags: [ui-ux, design-system, accessibility, frontend]
+capabilities: [read, shell]
+permissions:
+  shell: ask
+  network: deny

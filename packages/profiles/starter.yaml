@@ -17,6 +17,8 @@ agents:
     enabled: true
   builtin/reviewer:
     enabled: true
+  builtin/designer:
+    enabled: true
 skills:
   builtin/codebase-research:
     enabled: true
