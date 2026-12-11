@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, modelLabel, shortName, skillNames, toggleInSet } from "./agents.mjs";
+import { agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, modelLabel, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -140,4 +140,19 @@ test("gaaraIdFromHost reverses the host id to the GAARA id", () => {
   assert.equal(gaaraIdFromHost("gaara-orchestrator"), "builtin/orchestrator");
   assert.equal(gaaraIdFromHost("gaara-local-brainstorming"), "local/brainstorming");
   assert.equal(gaaraIdFromHost("other"), "other");
+});
+
+test("spinnerFrame cycles frames in order and wraps", () => {
+  assert.deepEqual(SPINNER_FRAMES, ["◜", "◝", "◞", "◟"]);
+  assert.equal(spinnerFrame(0), "◜");
+  assert.equal(spinnerFrame(1), "◝");
+  assert.equal(spinnerFrame(2), "◞");
+  assert.equal(spinnerFrame(3), "◟");
+  assert.equal(spinnerFrame(SPINNER_FRAMES.length), "◜");
+});
+
+test("spinnerFrame maps negative and non-numeric ticks to a valid frame", () => {
+  assert.equal(spinnerFrame(-1), "◟");
+  assert.equal(spinnerFrame(-SPINNER_FRAMES.length - 1), "◟");
+  assert.equal(spinnerFrame(undefined), "◜");
 });

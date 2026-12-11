@@ -153,3 +153,20 @@ export function gaaraIdFromHost(hostId) {
   const rest = hostId.slice("gaara-".length);
   return rest.startsWith("local-") ? `local/${rest.slice("local-".length)}` : `builtin/${rest}`;
 }
+
+/**
+ * Rotating hollow-circle frames for the agent in use. Advanced one per tick.
+ * @type {string[]}
+ */
+export const SPINNER_FRAMES = ["◜", "◝", "◞", "◟"];
+
+/**
+ * Pick a spinner frame for a monotonically-increasing tick, wrapping both ways so
+ * negative ticks still map to a valid frame.
+ * @param {number} tick
+ * @returns {string}
+ */
+export function spinnerFrame(tick) {
+  const n = SPINNER_FRAMES.length;
+  return SPINNER_FRAMES[((Math.trunc(tick || 0) % n) + n) % n];
+}

@@ -8,9 +8,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, shortName, toggleInSet } from "./agents.mjs";
+import { agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
+const SPIN_MS = 120;
 const ACTIVE_COLOR = "#4da3ff"; // blue caret for the agent in use
 
 function stateHome() {
@@ -56,6 +57,7 @@ export default Plugin.define({
 
     const [revision, setRevision] = createSignal(0);
     const [expanded, setExpanded] = createSignal(new Set());
+    const [spinTick, setSpinTick] = createSignal(0);
     const toggle = (id) => setExpanded((current) => toggleInSet(current, id));
     const bump = () => setRevision((value) => value + 1);
 
@@ -69,6 +71,7 @@ export default Plugin.define({
     };
     await refresh();
     const timer = setInterval(refresh, REFRESH_MS);
+    const spinTimer = setInterval(() => setSpinTick((value) => value + 1), SPIN_MS);
 
     const manageSkills = async (agentId) => {
       const rows = gaaraAgents(agentData.list(location) ?? []);
@@ -477,7 +480,7 @@ export default Plugin.define({
                   <box flexDirection="row" justifyContent="space-between">
                     <box flexDirection="row">
                       {row.id === active ? (
-                        <text fg={ACTIVE_COLOR}>{open.has(row.id) ? "▾" : "▸"}</text>
+                        <text fg={ACTIVE_COLOR}>{spinnerFrame(spinTick())}</text>
                       ) : (
                         <text>{open.has(row.id) ? "▾" : "▸"}</text>
                       )}
@@ -500,6 +503,7 @@ export default Plugin.define({
 
     return () => {
       clearInterval(timer);
+      clearInterval(spinTimer);
       stopSwitch();
       if (typeof disposeSlot === "function") disposeSlot();
     };
