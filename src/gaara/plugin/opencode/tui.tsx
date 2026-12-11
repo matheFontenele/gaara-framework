@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { gaaraAgents, shortName, toggleInSet } from "./agents.mjs";
+import { gaaraAgents, groupModelsByProvider, shortName, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const ACTIVE_COLOR = "#4da3ff"; // blue caret for the agent in use
@@ -70,18 +70,8 @@ export default Plugin.define({
     await refresh();
     const timer = setInterval(refresh, REFRESH_MS);
 
-    const manage = async () => {
+    const manageSkills = async (agentId) => {
       const rows = gaaraAgents(agentData.list(location) ?? []);
-      if (rows.length === 0) {
-        context.ui.toast.show({ message: "Gaara: no agents", variant: "warning" });
-        return;
-      }
-      const agentId = await context.ui.dialog.select({
-        title: "Gaara — pick an agent",
-        options: rows.map((row) => ({ title: row.id, value: row.id, description: row.model })),
-      });
-      if (!agentId) return;
-
       const agent = rows.find((row) => row.id === agentId);
       const assigned = agent?.skills ?? [];
       let available = [];
@@ -134,6 +124,96 @@ export default Plugin.define({
         variant: ok ? "success" : "error",
       });
       if (ok) await refresh();
+    };
+
+    const manage = async () => {
+      const rows = gaaraAgents(agentData.list(location) ?? []);
+      if (rows.length === 0) {
+        context.ui.toast.show({ message: "Gaara: no agents", variant: "warning" });
+        return;
+      }
+      const agentId = await context.ui.dialog.select({
+        title: "Gaara — pick an agent",
+        options: rows.map((row) => ({ title: row.id, value: row.id, description: row.model })),
+      });
+      if (!agentId) return;
+      await manageSkills(agentId);
+    };
+
+    const changeModel = async (agentId) => {
+      const runner = runnerCommand();
+      if (!runner) {
+        context.ui.toast.show({
+          message: "Gaara runner missing — run `gaara plugin install`",
+          variant: "error",
+        });
+        return;
+      }
+      let models = [];
+      try {
+        await context.data.location.model.sync?.(location);
+        models = context.data.location.model.list(location) ?? [];
+      } catch {
+        models = [];
+      }
+      const grouped = groupModelsByProvider(models);
+      if (grouped.length === 0) {
+        context.ui.toast.show({ message: "Gaara: no models from host", variant: "info" });
+        return;
+      }
+      const provider = await context.ui.dialog.select({
+        title: `Gaara — provider for ${agentId}`,
+        options: grouped.map((group) => ({ title: group.providerID, value: group.providerID })),
+      });
+      if (!provider) return;
+      const group = grouped.find((entry) => entry.providerID === provider);
+      const choice = await context.ui.dialog.select({
+        title: `Gaara — model for ${agentId}`,
+        options: [
+          ...(group?.models ?? []).map((model) => ({
+            title: model.name,
+            value: model.value,
+            description: model.id,
+          })),
+          { title: "reset (agent.yaml default)", value: "__reset__" },
+        ],
+      });
+      if (!choice) return;
+      const args =
+        choice === "__reset__"
+          ? [...runner.slice(1), "agent", "model", "reset", agentId, "--apply"]
+          : [...runner.slice(1), "agent", "model", "set", agentId, choice, "--apply"];
+      const result = spawnSync(runner[0], args, { encoding: "utf8" });
+      const ok = result.status === 0;
+      const detail = (ok ? result.stdout : result.stderr || result.stdout || "").trim();
+      context.ui.toast.show({
+        title: ok ? "Gaara" : "Gaara error",
+        message: detail ? detail.split("\n").slice(-1)[0].slice(0, 160) : "model",
+        variant: ok ? "success" : "error",
+      });
+      if (ok) await refresh();
+    };
+
+    const manager = async () => {
+      const rows = gaaraAgents(agentData.list(location) ?? []);
+      if (rows.length === 0) {
+        context.ui.toast.show({ message: "Gaara: no agents", variant: "warning" });
+        return;
+      }
+      const agentId = await context.ui.dialog.select({
+        title: "Gaara — pick an agent",
+        options: rows.map((row) => ({ title: row.id, value: row.id, description: row.model })),
+      });
+      if (!agentId) return;
+      const what = await context.ui.dialog.select({
+        title: `Gaara — ${agentId}`,
+        options: [
+          { title: "Skills", value: "skills" },
+          { title: "Models", value: "models" },
+        ],
+      });
+      if (what === "skills") await manageSkills(agentId);
+      else if (what === "models") await changeModel(agentId);
     };
 
     const showList = () => {
@@ -230,6 +310,14 @@ export default Plugin.define({
             slash: { name: "gaara_manage" },
             palette: true,
             run: manage,
+          },
+          {
+            id: "gaara.manager",
+            title: "Gaara: gerenciar skills e modelos",
+            group: "Gaara",
+            slash: { name: "gaara_manager" },
+            palette: true,
+            run: manager,
           },
           {
             id: "gaara.profile",
