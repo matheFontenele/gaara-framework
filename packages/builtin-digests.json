@@ -4,9 +4,11 @@
   "builtin/explorer": "sha256:eaff1ac744f4120978813cf07ae8f4e79bd98b190f364ac1d73f7ecfe4d9c358",
   "builtin/gaara-security": "sha256:473d5fc83757030fe65d663917e5dd4174e04940a012740d343db2a49fb759d1",
   "builtin/implementer": "sha256:5d1f367cc2cff21d676f9e6c3a7d12fc30abf34559d1fb8aba00cc831da3e713",
-  "builtin/orchestrator": "sha256:85c1e614115654d27d601494674cbaf1d9998165d2914ccb6307d5ce3b450fd7",
+  "builtin/orchestrator": "sha256:7b49e5e83e9ada963234fa501746e1c926224a3ce1d1ae0da77456464a2caff9",
+  "builtin/researcher": "sha256:e85387d0d60bd1681419acf0005b9fd0f64ef2695e9e146a62750c9b5c0c15b8",
   "builtin/security": "sha256:e2da723aab952f9fb89434b807ea767b48d83dae206867fcfefcf68c45ff1977",
   "builtin/test-strategy": "sha256:3386b73ade09e7c06cf5f60d688b72a1dea54f01e86c8bd0cd2f058fd38fcf19",
   "builtin/tester": "sha256:fe3a8850463d3d86e80d3c14ec26791eaba8289fe3cd00c762e352f57c8fb63e",
-  "builtin/verification": "sha256:ef79999eac050e0d390f39f314a2eaf9c6e088649fdb3847fe1b1b87e2b5a53e"
+  "builtin/verification": "sha256:ef79999eac050e0d390f39f314a2eaf9c6e088649fdb3847fe1b1b87e2b5a53e",
+  "builtin/web-research": "sha256:d224f9b21b75405e7dc36af59ad70b6b63d01cca9a073ffb6dd82c27dda67b88"
 }

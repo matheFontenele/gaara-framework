@@ -1,0 +1,6 @@
+schema_version: 1
+id: builtin/web-research
+name: Web Research
+description: Search external sources, evaluate credibility, and report findings with citations.
+tags: [research, web]
+entrypoint: SKILL.md

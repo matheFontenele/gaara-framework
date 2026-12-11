@@ -17,3 +17,4 @@ routing:
     - builtin/implementer
     - builtin/security
     - builtin/tester
+    - builtin/researcher
