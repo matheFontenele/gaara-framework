@@ -27,7 +27,6 @@ class DesiredAgent:
     prompt_path: str
     allowed_skill_host_ids: tuple[str, ...] = ()
     model: str | None = None
-    tools: tuple[str, ...] = ()
     network: str | None = None
 
 

@@ -215,7 +215,6 @@ def test_agent_artifact_denies_network_via_permissions(paths: Paths) -> None:
                 description="Sem rede",
                 mode="subagent",
                 prompt_path="PROMPT.md",
-                tools=("webfetch", "websearch"),
                 network="deny",
                 allowed_skill_host_ids=("g-security",),
             ),
@@ -230,6 +229,7 @@ def test_agent_artifact_denies_network_via_permissions(paths: Paths) -> None:
     data = yaml.safe_load(frontmatter)
 
     assert "permission" not in data  # no top-level singular key
+    assert "tools" not in data  # legacy field dropped by opencode v2.2.0
     assert {"action": "webfetch", "resource": "*", "effect": "deny"} in data["permissions"]
     assert {"action": "websearch", "resource": "*", "effect": "deny"} in data["permissions"]
     assert {"action": "skill", "resource": "g-security", "effect": "allow"} in data["permissions"]

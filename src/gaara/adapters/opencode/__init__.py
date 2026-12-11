@@ -223,6 +223,10 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     Network deny goes through ``permissions:`` entries too: the singular
     ``permission:`` key is unsupported and silently dropped by opencode v2.2.0
     (``ignored unsupported agent fields fields=["permission"]``).
+
+    The legacy ``tools:`` field is also dropped by opencode v2.2.0 (``ignored
+    unsupported agent fields fields=["tools"]``); network allow/deny rides on the
+    ``permissions:`` entries below, so no ``tools:`` block is emitted.
     """
     snapshot = store_path(paths, agent.digest)
     prompt_path = Path(agent.prompt_path)
@@ -243,10 +247,6 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     ]
     if agent.model:
         lines.append(f"model: {agent.model}")
-    if agent.tools:
-        lines.append("tools:")
-        for tool in agent.tools:
-            lines.append(f"  {tool}: true")
     lines.append("permissions:")
     if agent.network:
         lines += [

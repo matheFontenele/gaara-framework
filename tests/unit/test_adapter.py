@@ -201,7 +201,7 @@ def test_agent_model_emitted_only_when_set(paths: Paths, tmp_path: Path) -> None
     assert "model:" not in text2
 
 
-def test_agent_tools_and_network_emitted(paths: Paths, tmp_path: Path) -> None:
+def test_agent_network_emitted_via_permissions(paths: Paths, tmp_path: Path) -> None:
     digest = _snapshot_agent(paths, tmp_path, "agent-web")
     agent = DesiredAgent(
         component_id="local/web",
@@ -210,7 +210,6 @@ def test_agent_tools_and_network_emitted(paths: Paths, tmp_path: Path) -> None:
         description="Web agent",
         mode="subagent",
         prompt_path="PROMPT.md",
-        tools=("webfetch", "websearch"),
         network="allow",
     )
     desired = DesiredState(agents=(agent,))
@@ -218,9 +217,9 @@ def test_agent_tools_and_network_emitted(paths: Paths, tmp_path: Path) -> None:
     text = (opencode.opencode_config_dir() / "agents" / "gaara-local-web.md").read_text(
         encoding="utf-8"
     )
-    assert "tools:" in text
-    assert "  webfetch: true" in text
-    assert "  websearch: true" in text
+    assert "tools:" not in text  # legacy field dropped by opencode v2.2.0
+    assert "webfetch: true" not in text
+    assert "websearch: true" not in text
     assert "permissions:" in text
     assert "  - action: webfetch" in text
     assert "  - action: websearch" in text
@@ -243,7 +242,7 @@ def test_agent_without_tools_has_no_blocks(paths: Paths, tmp_path: Path) -> None
     text = (opencode.opencode_config_dir() / "agents" / "gaara-local-plain.md").read_text(
         encoding="utf-8"
     )
-    assert "tools:" not in text
+    assert "tools:" not in text  # legacy field dropped by opencode v2.2.0
     assert "permission:" not in text
 
 

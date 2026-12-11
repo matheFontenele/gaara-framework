@@ -1,4 +1,4 @@
-"""A manifest with tools/network reaches the generated OpenCode agent (web)."""
+"""A manifest with network reaches the generated OpenCode agent (web)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ AGENT_SLUG = "pesquisador-web"
 AGENT_ID = f"local/{AGENT_SLUG}"
 
 
-def test_web_agent_materializes_tools_and_permission(paths: Paths) -> None:
+def test_web_agent_materializes_permission(paths: Paths) -> None:
     write_agent(
         paths.agents_dir / AGENT_SLUG,
         agent_yaml=(
@@ -34,8 +34,9 @@ def test_web_agent_materializes_tools_and_permission(paths: Paths) -> None:
     assert result.exit_code == 0, result.stdout
     host = Path(os.environ["GAARA_OPENCODE_CONFIG_HOME"])
     text = (host / "agents" / "gaara-local-pesquisador-web.md").read_text(encoding="utf-8")
-    assert "  webfetch: true" in text
-    assert "  websearch: true" in text
+    assert "tools:" not in text  # legacy field dropped by opencode v2.2.0
+    assert "  webfetch: true" not in text
+    assert "  websearch: true" not in text
     assert "  - action: webfetch" in text
     assert "  - action: websearch" in text
     assert "    effect: allow" in text
