@@ -13,6 +13,8 @@ agents:
     enabled: true
   builtin/tester:
     enabled: true
+  builtin/researcher:
+    enabled: true
 skills:
   builtin/codebase-research:
     enabled: true
@@ -24,6 +26,8 @@ skills:
     enabled: true
   builtin/test-strategy:
     enabled: true
+  builtin/web-research:
+    enabled: true
 assignments:
   builtin/explorer:
     skills: [builtin/codebase-research]
@@ -33,3 +37,5 @@ assignments:
     skills: [builtin/gaara-security]
   builtin/tester:
     skills: [builtin/verification, builtin/test-strategy]
+  builtin/researcher:
+    skills: [builtin/web-research]

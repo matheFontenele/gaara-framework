@@ -22,6 +22,7 @@ OFFICIAL_TAGS = frozenset(
         "orchestration",
         "research",
         "codebase",
+        "web",
         "implementation",
         "coding",
         "security",
