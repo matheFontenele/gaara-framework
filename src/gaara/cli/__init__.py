@@ -16,6 +16,7 @@ from rich.console import Console
 from rich.table import Table
 
 from gaara import (
+    builtin,
     context_report,
     discovery,
     hostplugin,
@@ -29,7 +30,7 @@ from gaara import (
 )
 from gaara.adapters import opencode
 from gaara.adapters.base import DesiredAgent, DesiredSkill, DesiredState
-from gaara.fsutil import file_lock
+from gaara.fsutil import atomic_write_text, file_lock
 from gaara.manifest import ManifestError
 from gaara.models import MODEL_PATTERN, Kind
 from gaara.paths import Paths, opencode_config_dir
@@ -199,6 +200,26 @@ def _load_editable_profile(paths: Paths, name: str) -> profiles.Profile:
         if error.code == "profile_not_found" and name == profiles.DEFAULT_PROFILE_NAME:
             return profiles.default_profile()
         _fail_profile(paths, name, error)
+
+
+def _shipped_profile(name: str) -> Path | None:
+    """Shipped pack profile ``<packages>/profiles/<name>.yaml`` or ``None`` when absent."""
+    root = builtin.package_root()
+    if root is None:
+        return None
+    path = root / "profiles" / f"{name}.yaml"
+    return path if path.is_file() else None
+
+
+def _backup_profile(paths: Paths, name: str) -> Path | None:
+    """Copy ``<name>.yaml`` to a timestamped sibling; ``None`` when the file is absent."""
+    source = profiles.global_profile_path(paths, name)
+    if not source.is_file():
+        return None
+    stamp = registry.utcnow().replace(":", "").replace("-", "")
+    backup = source.with_name(f"{source.name}.{stamp}.bak")
+    atomic_write_text(backup, source.read_text(encoding="utf-8"))
+    return backup
 
 
 def _write_profile_toggle(
@@ -1279,6 +1300,67 @@ def init() -> None:
     console.print(f"active profile: {profiles.get_active(paths)}")
 
 
+@app.command("migrate")
+def migrate(
+    profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Apply the migration (no prompt)."),
+) -> None:
+    """Fold legacy store ``enabled`` flags into the active profile (dry-run by default)."""
+    paths = _paths()
+    name = _active_name(paths, profile)
+    editable = _load_editable_profile(paths, name)
+
+    legacy = {
+        component.id: component
+        for component in registry.list_components(paths)
+        if registry.legacy_enabled(paths, component.id) is True
+    }
+    enabled = {
+        component_id
+        for mapping in (editable.agents, editable.skills)
+        for component_id, is_on in mapping.items()
+        if is_on
+    }
+    pending = sorted(set(legacy) - enabled)
+
+    if not pending:
+        console.print("[green]nothing to migrate[/green]: the profile is the source of truth")
+        return
+
+    table = Table(title="Migrate — legacy store ``enabled``")
+    table.add_column("id", no_wrap=True)
+    table.add_column("kind", no_wrap=True)
+    for component_id in pending:
+        table.add_row(component_id, legacy[component_id].kind)
+    console.print(table)
+
+    if not yes:
+        if not sys.stdin.isatty():
+            console.print("[dim]dry-run[/dim]: pass --yes to apply (profile is backed up first)")
+            return
+        if not typer.confirm(
+            f"Enable {len(pending)} legacy component(s) in profile {name!r}?", default=False
+        ):
+            console.print("aborted; nothing migrated")
+            raise typer.Exit(0)
+
+    backup = _backup_profile(paths, name)
+    for component_id in pending:
+        component = legacy[component_id]
+        target = editable.skills if component.kind == Kind.skill.value else editable.agents
+        target[component_id] = True
+    profiles.save_global(paths, editable)
+
+    # Stripping the key is the idempotency guarantee: a rerun sees no legacy flag.
+    for component in registry.list_components(paths):
+        if registry.legacy_enabled(paths, component.id) is not None:
+            registry.save(paths, component)
+
+    if backup is not None:
+        console.print(f"backup: {backup}")
+    console.print(f"[green]migrated[/green] {len(pending)} component(s) into profile {name!r}")
+
+
 @app.command("list")
 def list_components(
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
@@ -1657,6 +1739,41 @@ def profile_use(name: str = typer.Argument(..., help="Profile name to activate."
     console.print(f"[green]active profile:[/green] {name}")
 
 
+@profile_app.command("refresh")
+def profile_refresh(
+    name: str = typer.Argument(..., help="Shipped profile name (e.g. starter)."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Replace the user file (no prompt)."),
+) -> None:
+    """Replace the global profile with the shipped pack copy (dry-run by default)."""
+    paths = _paths()
+    shipped = _shipped_profile(name)
+    if shipped is None:
+        console.print(f"[red]no shipped profile:[/red] {name}")
+        raise typer.Exit(EXIT_USAGE)
+
+    target = profiles.global_profile_path(paths, name)
+    shipped_text = shipped.read_text(encoding="utf-8")
+    if target.is_file() and target.read_text(encoding="utf-8") == shipped_text:
+        console.print(f"[green]already up to date[/green] {name}")
+        return
+
+    console.print(f"[yellow]profile differs[/yellow] {name}: {target} vs shipped {shipped}")
+    if not yes:
+        if not sys.stdin.isatty():
+            console.print("[dim]dry-run[/dim]: pass --yes to back up and replace")
+            return
+        if not typer.confirm(f"Replace {target} with the shipped profile?", default=False):
+            console.print("aborted; profile unchanged")
+            raise typer.Exit(0)
+
+    backup = _backup_profile(paths, name)
+    with file_lock(paths.locks_dir / "profile.lock"):
+        atomic_write_text(target, shipped_text)
+    if backup is not None:
+        console.print(f"backup: {backup}")
+    console.print(f"[green]refreshed[/green] {name}")
+
+
 def _apply_to_host(paths: Paths, project_root: Path | None, name: str) -> None:
     """Materialize the effective profile into the host (shared by ``install`` and --apply)."""
     desired = _desired_state(paths, name, project_root)
@@ -1736,10 +1853,13 @@ def doctor(
 ) -> None:
     """Validate store integrity, managed files and the host directory."""
     paths = _paths()
+    project_root = _project_root(project)
+    name = _active_name(paths, profile)
     problems = 0
+    divergences: list[str] = []
 
     if context:
-        _doctor_context(paths, _active_name(paths, profile), _project_root(project))
+        _doctor_context(paths, name, project_root)
 
     table = Table(title="Snapshots")
     table.add_column("component")
@@ -1756,6 +1876,36 @@ def doctor(
             problems += 1
         table.add_row(component.id, _short(component.digest), state)
     console.print(table)
+
+    effective = _resolve_effective(paths, name, project_root)
+    enabled = {
+        "agent": {cid for cid, on in effective.agents.items() if on},
+        "skill": {cid for cid, on in effective.skills.items() if on},
+    }
+
+    # B6: enabled in the profile but the store has no snapshot → not installable.
+    for kind, ids in enabled.items():
+        for component_id in sorted(ids):
+            record = registry.load(paths, component_id)
+            if record is None or not record.digest:
+                divergences.append(
+                    f"{component_id}: enabled in profile but not snapshotted "
+                    f"— run `gaara {kind} enable {component_id}`"
+                )
+
+    # B6: a global profile named like a shipped pack profile but modified → stale.
+    for profile_name in _profile_names(paths):
+        shipped = _shipped_profile(profile_name)
+        if shipped is None:
+            continue
+        target = profiles.global_profile_path(paths, profile_name)
+        if not target.is_file() or target.read_text(encoding="utf-8") != shipped.read_text(
+            encoding="utf-8"
+        ):
+            divergences.append(
+                f"{profile_name}: global profile differs from the shipped pack "
+                f"— `gaara profile refresh {profile_name}` backs up and replaces"
+            )
 
     if host == "opencode":
         legacy = opencode_config_dir() / "skills" / "gaara"
@@ -1776,9 +1926,30 @@ def doctor(
             console.print(table)
         else:
             console.print("[dim]nenhum arquivo gerenciado no host[/dim]")
+
+        # B6: declared (profile) vs materialized (host), both directions.
+        present = {row.component_id for row in drift if row.state != "orphan"}
+        for ids in enabled.values():
+            for component_id in sorted(ids):
+                record = registry.load(paths, component_id)
+                if record is not None and record.digest and component_id not in present:
+                    divergences.append(
+                        f"{component_id}: enabled but not materialized in host "
+                        "— run `gaara install`"
+                    )
+        for component_id in sorted(present - (enabled["agent"] | enabled["skill"])):
+            divergences.append(
+                f"{component_id}: present in host but not enabled in profile — disable or remove it"
+            )
         console.print(_CONFIDENTIALITY_NOTE)
     else:
         console.print(f"[yellow]host não suportado:[/yellow] {host}")
+
+    if divergences:
+        console.print("[yellow]divergências[/yellow]:")
+        for message in divergences:
+            console.print(f"  - {message}", soft_wrap=True)
+        problems += len(divergences)
 
     console.print(f"config do opencode: {opencode_config_dir()}")
     if not opencode_config_dir().is_dir():
