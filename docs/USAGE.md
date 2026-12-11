@@ -126,6 +126,10 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
 matches — it never guesses. Assigning, enabling and installing are distinct: `--apply`
 does all three in one command.
 
+`agent skills list AGENT --json` prints the same view as a single JSON object
+(`agent`, `assigned`, `candidates`, `available`) for machine consumers — the panel's
+skill dialog reads it.
+
 ### `agent`
 
 `agent list`, `agent add PATH`, `agent enable ID`, `agent disable ID`,
@@ -173,6 +177,9 @@ gaara plugin install --dry-run           # plan only
 
 - In OpenCode: press `ctrl+g` (or run the palette command **Gaara: manage agent skills**):
   pick an agent, then a skill to **add** (assign + enable + install) or **remove** (unassign).
+  The list comes from GAARA (`gaara agent skills list <agent> --json`), so the flow is:
+  register a skill with `gaara skill add <path>`, then **add/remove** it here. If the GAARA
+  runner is unavailable it falls back to the host's own skill listing.
 - Slash commands (type `/`): `gaara_list` (dialog: agents + their skills), `gaara_manager`
   (pick an agent, then manage its **skills or model** — provider → model, or reset),
   `gaara_agents` (list every GAARA agent, on/off, and enable/disable it — applies to the
