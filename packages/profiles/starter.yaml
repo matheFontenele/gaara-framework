@@ -24,38 +24,44 @@ agents:
   builtin/docs-writer:
     enabled: true
 skills:
-  builtin/codebase-research:
+  builtin/g-orchestrator:
     enabled: true
-  builtin/coding-standards:
+  builtin/g-explorer:
     enabled: true
-  builtin/gaara-security:
+  builtin/g-implementer:
     enabled: true
-  builtin/verification:
+  builtin/g-security:
     enabled: true
-  builtin/test-strategy:
+  builtin/g-tester:
     enabled: true
-  builtin/web-research:
+  builtin/g-researcher:
     enabled: true
-  builtin/code-review:
+  builtin/g-reviewer:
     enabled: true
-  builtin/debugging:
+  builtin/g-designer:
     enabled: true
-  builtin/technical-writing:
+  builtin/g-debugger:
+    enabled: true
+  builtin/g-docs-writer:
     enabled: true
 assignments:
+  builtin/orchestrator:
+    skills: [builtin/g-orchestrator]
   builtin/explorer:
-    skills: [builtin/codebase-research]
+    skills: [builtin/g-explorer]
   builtin/implementer:
-    skills: [builtin/coding-standards]
+    skills: [builtin/g-implementer]
   builtin/security:
-    skills: [builtin/gaara-security]
+    skills: [builtin/g-security]
   builtin/tester:
-    skills: [builtin/verification, builtin/test-strategy]
+    skills: [builtin/g-tester]
   builtin/researcher:
-    skills: [builtin/web-research]
+    skills: [builtin/g-researcher]
   builtin/reviewer:
-    skills: [builtin/code-review]
+    skills: [builtin/g-reviewer]
+  builtin/designer:
+    skills: [builtin/g-designer]
   builtin/debugger:
-    skills: [builtin/debugging]
+    skills: [builtin/g-debugger]
   builtin/docs-writer:
-    skills: [builtin/technical-writing]
+    skills: [builtin/g-docs-writer]

@@ -1,5 +1,5 @@
 schema_version: 1
-id: builtin/technical-writing
+id: builtin/g-docs-writer
 name: Technical Writing
 description: Write and maintain documentation — READMEs, guides, API reference and changelogs — grounded in the actual code.
 tags: [documentation]

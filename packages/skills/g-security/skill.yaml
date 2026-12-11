@@ -1,6 +1,6 @@
 schema_version: 1
-id: builtin/gaara-security
-name: GAARA Security
+id: builtin/g-security
+name: Security
 version: 3.18.0
 description: "Defensive security skill for the user's own repo/server: log triage, CVEs, secret scanning, hardening."
 entrypoint: SKILL.md

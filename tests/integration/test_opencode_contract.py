@@ -36,7 +36,7 @@ def test_agent_artifact_contract(paths: Paths) -> None:
     digest = snapshot(source, paths).digest
     description = "Agente de pesquisa"
     mode = "primary"
-    allowed = ("gaara-security", "outra-skill")
+    allowed = ("g-security", "outra-skill")
 
     desired = DesiredState(
         agents=(
@@ -66,7 +66,7 @@ def test_agent_artifact_contract(paths: Paths) -> None:
         '    resource: "*"\n'
         "    effect: deny\n"
         "  - action: skill\n"
-        '    resource: "gaara-security"\n'
+        '    resource: "g-security"\n'
         "    effect: allow\n"
         "  - action: skill\n"
         '    resource: "outra-skill"\n'
@@ -98,7 +98,7 @@ def test_agent_description_cannot_inject_frontmatter(paths: Paths) -> None:
                 description=hostile,
                 mode="primary",
                 prompt_path="PROMPT.md",
-                allowed_skill_host_ids=("gaara-security", "outra-skill"),
+                allowed_skill_host_ids=("g-security", "outra-skill"),
             ),
         )
     )
@@ -116,7 +116,7 @@ def test_agent_description_cannot_inject_frontmatter(paths: Paths) -> None:
     assert data["mode"] == "primary"
     assert data["permissions"] == [
         {"action": "skill", "resource": "*", "effect": "deny"},
-        {"action": "skill", "resource": "gaara-security", "effect": "allow"},
+        {"action": "skill", "resource": "g-security", "effect": "allow"},
         {"action": "skill", "resource": "outra-skill", "effect": "allow"},
     ]
     assert body == prompt.decode()  # permissions did not leak into the body

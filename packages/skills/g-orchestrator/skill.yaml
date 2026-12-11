@@ -1,0 +1,6 @@
+schema_version: 1
+id: builtin/g-orchestrator
+name: Orchestration
+description: Plan and run multi-step work — restate the goal, decompose into steps, delegate one step at a time, verify each result, then report.
+tags: [orchestration]
+entrypoint: SKILL.md

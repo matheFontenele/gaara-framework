@@ -1,5 +1,5 @@
 schema_version: 1
-id: builtin/coding-standards
+id: builtin/g-implementer
 name: Coding Standards
 description: Minimal diffs that match existing conventions and leave no dead code behind.
 tags: [coding, implementation, quality]

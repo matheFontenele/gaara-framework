@@ -1,5 +1,5 @@
 schema_version: 1
-id: builtin/code-review
+id: builtin/g-reviewer
 name: Code Review
 description: Review a change for correctness, clarity, tests and maintainability, with actionable findings.
 tags: [coding, quality]

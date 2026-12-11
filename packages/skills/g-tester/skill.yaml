@@ -1,0 +1,6 @@
+schema_version: 1
+id: builtin/g-tester
+name: Testing
+description: Decide what to test and plan/run project-specific checks, from the narrowest test to the full suite, with exact commands and exit codes.
+tags: [testing, verification]
+entrypoint: SKILL.md

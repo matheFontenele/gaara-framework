@@ -1,5 +1,5 @@
 schema_version: 1
-id: builtin/debugging
+id: builtin/g-debugger
 name: Debugging
 description: Reproduce, isolate and root-cause a failure, then propose the smallest fix with evidence.
 tags: [coding, quality, verification]

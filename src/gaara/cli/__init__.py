@@ -1912,7 +1912,7 @@ def doctor(
         if legacy.is_symlink():
             console.print(
                 f"[yellow]symlink legado não gerenciado[/yellow]: {legacy} -> "
-                f"{legacy.resolve()} (remova manualmente após migrar para `builtin/gaara-security`)"
+                f"{legacy.resolve()} (remova manualmente após migrar para `builtin/g-security`)"
             )
         drift = opencode.inspect(paths)
         if drift:

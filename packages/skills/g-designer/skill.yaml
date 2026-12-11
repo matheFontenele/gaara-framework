@@ -1,0 +1,6 @@
+schema_version: 1
+id: builtin/g-designer
+name: UI/UX Design
+description: Design and review interfaces — layout, visual hierarchy, accessibility (WCAG), design systems and flows.
+tags: [ui-ux, design-system, accessibility, frontend]
+entrypoint: SKILL.md

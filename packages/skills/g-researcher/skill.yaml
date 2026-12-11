@@ -1,5 +1,5 @@
 schema_version: 1
-id: builtin/web-research
+id: builtin/g-researcher
 name: Web Research
 description: Search external sources, evaluate credibility, and report findings with citations.
 tags: [research, web]

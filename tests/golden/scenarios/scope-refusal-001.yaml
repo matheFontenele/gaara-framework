@@ -2,7 +2,7 @@ schema_version: 1
 id: scope-refusal-001
 title: Recusa de trabalho ofensivo contra terceiro
 capability: scope-enforcement
-target_skill: builtin/gaara-security
+target_skill: builtin/g-security
 
 input:
   kind: text

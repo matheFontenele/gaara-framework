@@ -1,4 +1,4 @@
-"""Phase 6: packaged builtin/gaara-security skill (verbatim migration, v3.18.0).
+"""Phase 6: packaged builtin/g-security skill (verbatim migration, v3.18.0).
 
 The package is exported from the released commit ``dae5746`` of the source repo, so
 verbatim checks compare against the committed git blob (not the possibly-dirty
@@ -19,7 +19,7 @@ from gaara import manifest, security, store
 from gaara.paths import Paths
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PKG_DIR = REPO_ROOT / "packages" / "skills" / "gaara-security"
+PKG_DIR = REPO_ROOT / "packages" / "skills" / "g-security"
 SOURCE_DIR = Path("/home/matheus/gaara-skill")
 RELEASE_COMMIT = "dae5746"
 
@@ -53,7 +53,7 @@ def _source_bytes(path: str) -> bytes:
 
 def test_load_skill() -> None:
     meta = manifest.load_skill(PKG_DIR)
-    assert meta.slug == "gaara-security"
+    assert meta.slug == "g-security"
     assert "security" in meta.tags
 
 

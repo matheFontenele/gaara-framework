@@ -58,7 +58,7 @@ def _agent(digest: str, slug: str = "meu") -> DesiredAgent:
 def test_host_id_mapping_table() -> None:
     assert opencode.host_id_for("builtin/orchestrator", "agent") == "gaara-orchestrator"
     assert opencode.host_id_for("local/meu-agente", "agent") == "gaara-local-meu-agente"
-    assert opencode.host_id_for("builtin/gaara-security", "skill") == "gaara-security"
+    assert opencode.host_id_for("builtin/g-security", "skill") == "g-security"
     assert opencode.host_id_for("local/minha-skill", "skill") == "minha-skill"
 
 

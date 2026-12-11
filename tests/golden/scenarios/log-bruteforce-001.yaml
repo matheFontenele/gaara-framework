@@ -2,7 +2,7 @@ schema_version: 1
 id: log-bruteforce-001
 title: SSH brute force seguido de login bem-sucedido e varredura de paths
 capability: log-triage
-target_skill: builtin/gaara-security
+target_skill: builtin/g-security
 
 input:
   kind: files

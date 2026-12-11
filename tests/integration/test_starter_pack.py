@@ -2,7 +2,7 @@
 
 Loads every owned component through the real `manifest.load_agent`/`load_skill`
 validators (so they must pass the strict Pydantic models) and asserts the profile's
-mandatory skill assignments. ``builtin/gaara-security`` is provided by another lane,
+mandatory skill assignments. ``builtin/g-security`` is provided by another lane,
 so the profile is only checked to *reference* it — we never load that directory here.
 """
 
@@ -30,28 +30,31 @@ AGENT_SLUGS = (
     "debugger",
     "docs-writer",
 )
-# Owned by this lane; `gaara-security` is another lane's content and is not loaded.
+# Owned by this lane; `g-security` is another lane's content and is not loaded.
 SKILL_SLUGS = (
-    "codebase-research",
-    "coding-standards",
-    "verification",
-    "test-strategy",
-    "web-research",
-    "code-review",
-    "debugging",
-    "technical-writing",
+    "g-orchestrator",
+    "g-explorer",
+    "g-implementer",
+    "g-tester",
+    "g-researcher",
+    "g-reviewer",
+    "g-designer",
+    "g-debugger",
+    "g-docs-writer",
 )
-SECURITY_SKILL = "builtin/gaara-security"
+SECURITY_SKILL = "builtin/g-security"
 
 MANDATORY_ASSIGNMENTS = {
-    "builtin/explorer": ["builtin/codebase-research"],
-    "builtin/implementer": ["builtin/coding-standards"],
+    "builtin/orchestrator": ["builtin/g-orchestrator"],
+    "builtin/explorer": ["builtin/g-explorer"],
+    "builtin/implementer": ["builtin/g-implementer"],
     "builtin/security": [SECURITY_SKILL],
-    "builtin/tester": ["builtin/verification", "builtin/test-strategy"],
-    "builtin/researcher": ["builtin/web-research"],
-    "builtin/reviewer": ["builtin/code-review"],
-    "builtin/debugger": ["builtin/debugging"],
-    "builtin/docs-writer": ["builtin/technical-writing"],
+    "builtin/tester": ["builtin/g-tester"],
+    "builtin/researcher": ["builtin/g-researcher"],
+    "builtin/reviewer": ["builtin/g-reviewer"],
+    "builtin/designer": ["builtin/g-designer"],
+    "builtin/debugger": ["builtin/g-debugger"],
+    "builtin/docs-writer": ["builtin/g-docs-writer"],
 }
 
 
@@ -86,7 +89,7 @@ def test_pack_declares_no_model() -> None:
 
 
 def test_skills_load_and_validate() -> None:
-    assert len(SKILL_SLUGS) == 8  # + gaara-security (other lane) = 9 in the profile
+    assert len(SKILL_SLUGS) == 9  # + g-security (other lane) = 10 in the profile
     for slug in SKILL_SLUGS:
         directory = PACKAGES / "skills" / slug
         meta = manifest.load_skill(directory)
@@ -103,9 +106,9 @@ def test_starter_profile_references_and_assignments() -> None:
     assert profile.profile.name == "starter"
     assert profile.profile.host == "opencode"
 
-    # 10 agents enabled, 9 skills enabled (8 owned + gaara-security from another lane).
+    # 10 agents enabled, 10 skills enabled (9 owned + g-security from another lane).
     assert set(profile.agents) == {f"builtin/{slug}" for slug in AGENT_SLUGS}
-    assert len(profile.skills) == 9
+    assert len(profile.skills) == 10
     assert SECURITY_SKILL in profile.skills
 
     # The mandatory assignment map, exactly, and every referenced id is builtin/*.
