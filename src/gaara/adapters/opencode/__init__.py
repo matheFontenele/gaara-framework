@@ -238,6 +238,14 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     ]
     if agent.model:
         lines.append(f"model: {agent.model}")
+    if agent.tools:
+        lines.append("tools:")
+        for tool in agent.tools:
+            lines.append(f"  {tool}: true")
+    if agent.network:
+        lines.append("permission:")
+        lines.append(f"  webfetch: {agent.network}")
+        lines.append(f"  websearch: {agent.network}")
     lines += [
         "permissions:",
         "  - action: skill",

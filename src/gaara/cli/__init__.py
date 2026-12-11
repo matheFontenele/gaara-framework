@@ -298,6 +298,10 @@ def _desired_state(paths: Paths, profile_name: str, project_root: Path | None) -
         mode = getattr(manifest_obj, "mode", None) or "subagent"
         model = effective.models.get(component.id) or getattr(manifest_obj, "model", None)
         prompt_path = getattr(manifest_obj, "prompt", None) or "PROMPT.md"
+        tools = tuple(getattr(manifest_obj, "tools", None) or ())
+        permissions = getattr(manifest_obj, "permissions", None) or {}
+        network_value = permissions.get("network")
+        network = getattr(network_value, "value", network_value)
         assigned = resolver.assigned_skills(effective, component.id)
         allowed = tuple(host_map[skill_id] for skill_id in assigned if skill_id in host_map)
         agents.append(
@@ -310,6 +314,8 @@ def _desired_state(paths: Paths, profile_name: str, project_root: Path | None) -
                 prompt_path=prompt_path,
                 allowed_skill_host_ids=allowed,
                 model=model,
+                tools=tools,
+                network=network,
             )
         )
 

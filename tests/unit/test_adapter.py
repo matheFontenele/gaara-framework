@@ -201,6 +201,49 @@ def test_agent_model_emitted_only_when_set(paths: Paths, tmp_path: Path) -> None
     assert "model:" not in text2
 
 
+def test_agent_tools_and_network_emitted(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_agent(paths, tmp_path, "agent-web")
+    agent = DesiredAgent(
+        component_id="local/web",
+        host_id="gaara-local-web",
+        digest=digest,
+        description="Web agent",
+        mode="subagent",
+        prompt_path="PROMPT.md",
+        tools=("webfetch", "websearch"),
+        network="allow",
+    )
+    desired = DesiredState(agents=(agent,))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+    text = (opencode.opencode_config_dir() / "agents" / "gaara-local-web.md").read_text(
+        encoding="utf-8"
+    )
+    assert "tools:" in text
+    assert "  webfetch: true" in text
+    assert "  websearch: true" in text
+    assert "permission:" in text
+    assert "  webfetch: allow" in text
+
+
+def test_agent_without_tools_has_no_blocks(paths: Paths, tmp_path: Path) -> None:
+    digest = _snapshot_agent(paths, tmp_path, "agent-plain")
+    agent = DesiredAgent(
+        component_id="local/plain",
+        host_id="gaara-local-plain",
+        digest=digest,
+        description="Plain agent",
+        mode="subagent",
+        prompt_path="PROMPT.md",
+    )
+    desired = DesiredState(agents=(agent,))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+    text = (opencode.opencode_config_dir() / "agents" / "gaara-local-plain.md").read_text(
+        encoding="utf-8"
+    )
+    assert "tools:" not in text
+    assert "permission:" not in text
+
+
 # --- uninstall --------------------------------------------------------------
 
 
