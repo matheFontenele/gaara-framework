@@ -8,14 +8,16 @@ so an already-installed profile keeps working after the rename.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import yaml
 from typer.testing import CliRunner
 
 from gaara import resolver
+from gaara.adapters import opencode
 from gaara.cli import app
-from gaara.paths import Paths
+from gaara.paths import Paths, opencode_config_dir
 
 runner = CliRunner()
 
@@ -44,6 +46,34 @@ def _write_profile(paths: Paths, name: str, body: str) -> Path:
     path = directory / f"{name}.yaml"
     path.write_text(body, encoding="utf-8")
     return path
+
+
+_OLD_SKILL_ID = "builtin/gaara-security"
+
+
+def _seed_stale_host_artifact(paths: Paths) -> Path:
+    """Materialize + inventory-register a managed skill dir for an OLD renamed id."""
+    host_id = opencode.host_id_for(_OLD_SKILL_ID, "skill")
+    skill_dir = opencode_config_dir() / "skills" / host_id
+    skill_dir.mkdir(parents=True, exist_ok=True)
+    body = skill_dir / "SKILL.md"
+    body.write_text("# old skill\n", encoding="utf-8")
+
+    inventory = opencode.load_inventory(paths)
+    inventory.entries.append(
+        opencode.InventoryEntry(
+            path=str(body),
+            kind="skill",
+            component_id=_OLD_SKILL_ID,
+            host_id=host_id,
+            content_sha256=hashlib.sha256(body.read_bytes()).hexdigest(),
+            source_digest="sha256:" + "0" * 64,
+            profile="default",
+            generated_at="2026-01-01T00:00:00Z",
+        )
+    )
+    opencode._save_inventory(paths, inventory)
+    return skill_dir
 
 
 def test_migrate_renames_skill_ids_in_toggles_and_assignments(paths, monkeypatch) -> None:
@@ -82,3 +112,33 @@ def test_migrate_renames_leaves_no_reference_missing(paths, monkeypatch) -> None
     effective = resolver.resolve(paths, profile="default")
     missing = [d for d in effective.diagnostics if d.code == "reference_missing"]
     assert missing == []
+
+
+def test_migrate_removes_stale_host_artifacts(paths, monkeypatch) -> None:
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    _write_profile(paths, "default", _PROFILE)
+    skill_dir = _seed_stale_host_artifact(paths)
+
+    result = runner.invoke(app, ["migrate", "--yes"])
+    assert result.exit_code == 0, result.stdout
+    assert "would remove host artifacts" in result.stdout
+    assert "removed 1 stale host artifact(s)" in result.stdout
+
+    assert not skill_dir.exists()
+    inventory = opencode.load_inventory(paths)
+    assert all(entry.component_id != _OLD_SKILL_ID for entry in inventory.entries)
+    assert [d for d in opencode.inspect(paths) if d.component_id == _OLD_SKILL_ID] == []
+
+    doctor = runner.invoke(app, ["doctor"])
+    assert _OLD_SKILL_ID not in doctor.stdout
+
+
+def test_migrate_stale_removal_is_idempotent(paths, monkeypatch) -> None:
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    _write_profile(paths, "default", _PROFILE)
+    _seed_stale_host_artifact(paths)
+
+    assert runner.invoke(app, ["migrate", "--yes"]).exit_code == 0
+    second = runner.invoke(app, ["migrate", "--yes"])
+    assert second.exit_code == 0, second.stdout
+    assert "nothing to migrate" in second.stdout

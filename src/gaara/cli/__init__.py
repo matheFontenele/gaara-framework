@@ -1344,7 +1344,12 @@ def migrate(
         referenced.update(skill_ids)
     renames = {old: new for old, new in _RENAMED_COMPONENTS.items() if old in referenced}
 
-    if not pending and not renames:
+    # Renamed (old) ids still materialized in the host inventory. Driven by the host,
+    # not the profile, so a rerun after the profile was already rewritten still cleans up.
+    managed_ids = {entry.component_id for entry in opencode.load_inventory(paths).entries}
+    stale_ids = sorted(old for old in _RENAMED_COMPONENTS if old in managed_ids)
+
+    if not pending and not renames and not stale_ids:
         console.print("[green]nothing to migrate[/green]: the profile is the source of truth")
         return
 
@@ -1363,6 +1368,9 @@ def migrate(
         for old, new in sorted(renames.items()):
             rename_table.add_row(old, new)
         console.print(rename_table)
+
+    if stale_ids:
+        console.print(f"would remove host artifacts: {', '.join(stale_ids)}")
 
     if not yes:
         if not sys.stdin.isatty():
@@ -1422,6 +1430,19 @@ def migrate(
         console.print(f"[green]renamed[/green] {len(renames)} component(s) in profile {name!r}")
     if pending:
         console.print(f"[green]migrated[/green] {len(pending)} component(s) into profile {name!r}")
+
+    # Host cleanup last: the profile rewrite above is the source of truth, and the
+    # inventory drives which old artifacts to prune. ``uninstall`` is a no-op when empty.
+    if stale_ids:
+        with file_lock(paths.locks_dir / "host.lock"):
+            removed = opencode.uninstall(paths, component_ids=stale_ids)
+        count = sum(1 for op in removed if op.action == "remove")
+        console.print(f"removed {count} stale host artifact(s)")
+        for op in removed:
+            if op.action != "remove":
+                console.print(
+                    f"[yellow]{op.action}[/yellow]: {op.path} ({op.reason or op.component_id})"
+                )
 
 
 @app.command("list")
