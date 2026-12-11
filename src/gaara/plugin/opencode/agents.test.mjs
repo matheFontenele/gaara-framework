@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, modelLabel, runningSubagents, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, modelLabel, parseAgentSkillsJson, runningSubagents, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -213,4 +213,26 @@ test("spinnerFrame maps negative and non-numeric ticks to a valid frame", () => 
   assert.equal(spinnerFrame(-1), "◟");
   assert.equal(spinnerFrame(-SPINNER_FRAMES.length - 1), "◟");
   assert.equal(spinnerFrame(undefined), "◜");
+});
+
+test("parseAgentSkillsJson extracts ids from a well-formed payload", () => {
+  const text = JSON.stringify({
+    agent: "gaara-explorer",
+    assigned: [{ id: "builtin/g-explorer", enabled: true, installed: true }],
+    candidates: [{ id: "local/x", tags: ["research"] }],
+    available: ["local/brainstorming", "builtin/g-tester"],
+  });
+  assert.deepEqual(parseAgentSkillsJson(text), {
+    assigned: ["builtin/g-explorer"],
+    candidates: ["local/x"],
+    available: ["local/brainstorming", "builtin/g-tester"],
+  });
+});
+
+test("parseAgentSkillsJson yields empty arrays on bad or absent JSON", () => {
+  const empty = { assigned: [], candidates: [], available: [] };
+  assert.deepEqual(parseAgentSkillsJson("[]"), empty);
+  assert.deepEqual(parseAgentSkillsJson("{}"), empty);
+  assert.deepEqual(parseAgentSkillsJson("not json"), empty);
+  assert.deepEqual(parseAgentSkillsJson(undefined), empty);
 });

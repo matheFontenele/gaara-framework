@@ -142,6 +142,37 @@ export function agentToggleArgs(verb, id) {
 }
 
 /**
+ * Parse `gaara agent skills list <agent> --json` for the panel's skill picker.
+ * `assigned`/`candidates` are `id` strings; `available` is already an id-string array.
+ * Bad/absent JSON or a wrong shape yields all-empty arrays.
+ * @param {string | undefined} jsonText
+ * @returns {{assigned: string[], candidates: string[], available: string[]}}
+ */
+export function parseAgentSkillsJson(jsonText) {
+  let data;
+  try {
+    data = JSON.parse(jsonText);
+  } catch {
+    return { assigned: [], candidates: [], available: [] };
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return { assigned: [], candidates: [], available: [] };
+  }
+  const idsOf = (list) =>
+    Array.isArray(list)
+      ? list.map((entry) => (entry && typeof entry.id === "string" ? entry.id : null)).filter(
+          (id) => id !== null,
+        )
+      : [];
+  const stringsOf = (list) => (Array.isArray(list) ? list.filter((id) => typeof id === "string") : []);
+  return {
+    assigned: idsOf(data.assigned),
+    candidates: idsOf(data.candidates),
+    available: stringsOf(data.available),
+  };
+}
+
+/**
  * Reverse the host id back to a GAARA component id, so the panel can call the CLI.
  * ``opencode.host_id_for``: builtin/<slug> → ``gaara-<slug>``; local/<slug> →
  * ``gaara-local-<slug>``. Non-``gaara-`` ids pass through unchanged.
