@@ -663,13 +663,50 @@ def skill_list(
     _list_agent_skills(paths, agent_id, _active_name(paths, profile), project_root)
 
 
+def _agent_skills_view(
+    paths: Paths, agent_id: str, profile: str, project_root: Path | None
+) -> tuple[resolver.EffectiveProfile, dict[str, resolver.KnownComponent], list[str], list]:
+    """Shared view for the human table and ``--json``: effective, known, assigned, candidates."""
+    effective = _resolve_effective(paths, profile, project_root)
+    known = resolver.known_components(paths, project_root)
+    assigned = resolver.assigned_skills(effective, agent_id)
+    suggestions = resolver.candidate_skills(paths, effective, agent_id, project_root=project_root)
+    return effective, known, assigned, suggestions
+
+
+def _agent_skills_json(
+    paths: Paths, agent_id: str, profile: str, project_root: Path | None
+) -> dict:
+    """Machine-readable ``agent skills list --json`` payload (mirrors ``list --json``)."""
+    effective, known, assigned, suggestions = _agent_skills_view(
+        paths, agent_id, profile, project_root
+    )
+    assigned_set = set(assigned)
+    return {
+        "agent": agent_id,
+        "assigned": [
+            {
+                "id": skill_id,
+                "enabled": bool(effective.skills.get(skill_id, False)),
+                "installed": bool(known.get(skill_id) and known[skill_id].installed),
+            }
+            for skill_id in assigned
+        ],
+        "candidates": [{"id": s.id, "tags": list(s.tags_matched)} for s in suggestions],
+        "available": sorted(
+            component_id
+            for component_id, component in known.items()
+            if component.kind == Kind.skill.value and component_id not in assigned_set
+        ),
+    }
+
+
 def _list_agent_skills(
     paths: Paths, agent_id: str, profile: str, project_root: Path | None
 ) -> None:
-    effective = _resolve_effective(paths, profile, project_root)
-    known = resolver.known_components(paths, project_root)
-
-    assigned = resolver.assigned_skills(effective, agent_id)
+    effective, known, assigned, suggestions = _agent_skills_view(
+        paths, agent_id, profile, project_root
+    )
     if assigned:
         table = Table(title=f"Skills atribuídas — {agent_id}")
         table.add_column("id", no_wrap=True)
@@ -696,7 +733,6 @@ def _list_agent_skills(
     else:
         console.print(f"[dim]nenhuma skill atribuída para {agent_id}[/dim]")
 
-    suggestions = resolver.candidate_skills(paths, effective, agent_id, project_root=project_root)
     if suggestions:
         table = Table(title="Skills candidatas (sugestão por tag)")
         table.add_column("id", no_wrap=True)
@@ -1708,12 +1744,17 @@ def agent_skills_list(
     agent: str = typer.Argument(..., help="Agent id or short name, e.g. orchestrator."),
     profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
+    json_output: bool = typer.Option(False, "--json", help="Machine-readable output."),
 ) -> None:
     """Show an agent's assigned and candidate skills, plus what is missing."""
     paths = _paths()
     project_root = _project_root(project)
     agent_id = _resolve_component_id(paths, agent, Kind.agent.value, project_root)
-    _list_agent_skills(paths, agent_id, _active_name(paths, profile), project_root)
+    profile_name = _active_name(paths, profile)
+    if json_output:
+        console.print(json.dumps(_agent_skills_json(paths, agent_id, profile_name, project_root)))
+        raise typer.Exit(0)
+    _list_agent_skills(paths, agent_id, profile_name, project_root)
 
 
 @skills_app.command("add")
