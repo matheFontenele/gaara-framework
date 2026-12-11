@@ -15,6 +15,10 @@ from gaara.paths import Paths
 
 @pytest.fixture
 def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Paths:
+    # Isolate from the developer's shell: a stray GAARA_PACKAGES_HOME would make
+    # builtins discoverable and leak into tests that assume only local components.
+    # Tests that need builtins set it themselves via monkeypatch.
+    monkeypatch.delenv("GAARA_PACKAGES_HOME", raising=False)
     monkeypatch.setenv("GAARA_CONFIG_HOME", str(tmp_path / "config"))
     monkeypatch.setenv("GAARA_DATA_HOME", str(tmp_path / "data"))
     monkeypatch.setenv("GAARA_STATE_HOME", str(tmp_path / "state"))
