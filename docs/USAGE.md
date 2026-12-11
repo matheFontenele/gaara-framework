@@ -88,8 +88,10 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
 `install`, `list`, `validate` and `doctor` all derive `enabled` from the effective profile.
 
 - `gaara migrate [--yes] [--profile NAME]` — imports legacy store `enabled` flags into
-  the active profile. Dry-run by default; `--yes` backs up the profile file first, then
-  strips the legacy field from the store. Idempotent (a rerun finds nothing to do).
+  the active profile and rewrites renamed component ids (old builtin skill id -> new
+  `g-<agent>` id in toggles and assignments). Dry-run by default; `--yes` backs up the
+  profile file first, then strips the legacy field from the store. Idempotent (a rerun
+  finds nothing to do).
 - `gaara validate --strict` — warnings become errors. Without `--strict`, only
   `reference_missing`, `dependency_missing` and `delegates_to_missing` are fatal;
   `delegates_to_disabled` (known agent, not enabled) is a warning that `--strict`

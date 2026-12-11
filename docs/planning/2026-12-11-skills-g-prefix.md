@@ -49,3 +49,21 @@ Two commits, so the host rename can be told apart from the pack rename:
 2. **Follow-up `migrate` commit** — teach `gaara migrate` to move an already-installed
    `builtin/gaara-security` host dir to `g-security` (the hint string updated here points
    at the new id; the automatic rename lands next).
+
+## Migrate (rename de ids)
+
+Done in the follow-up commit. `gaara migrate` now also rewrites **renamed component ids**
+in the active profile, alongside the legacy `enabled` folding:
+
+- `_RENAMED_COMPONENTS` (module constant in `src/gaara/cli/__init__.py`) maps each old
+  skill id to its new id (the pack rename table above).
+- A rename is *pending* when an old id still appears as a key in `skills:` or as an id in
+  any agent's `assignments:` list. Agent toggles and `models:` keys are never renamed.
+- Dry-run prints a `old id -> new id` table; `--yes` backs up the profile, moves each
+  toggle to the new id (logical OR when both exist), rewrites every assignment reference
+  and de-duplicates each list (so `builtin/verification` + `builtin/test-strategy`
+  collapse to one `builtin/g-tester`), then folds the legacy flags.
+- For each new id the profile enables with no digest yet, it snapshots/audits/approves the
+  component so the following `gaara install` can materialize it (`migrate` never touches
+  the host).
+- Idempotent: a rerun sees no old ids and reports `nothing to migrate`.

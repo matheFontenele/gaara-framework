@@ -1300,12 +1300,27 @@ def init() -> None:
     console.print(f"active profile: {profiles.get_active(paths)}")
 
 
+# Builtin skill ids renamed by the pack rename (docs/planning/2026-12-11-skills-g-prefix.md).
+# Only skill ids move; agent toggles and ``models`` keys are untouched.
+_RENAMED_COMPONENTS: dict[str, str] = {
+    "builtin/codebase-research": "builtin/g-explorer",
+    "builtin/coding-standards": "builtin/g-implementer",
+    "builtin/gaara-security": "builtin/g-security",
+    "builtin/verification": "builtin/g-tester",
+    "builtin/test-strategy": "builtin/g-tester",
+    "builtin/web-research": "builtin/g-researcher",
+    "builtin/code-review": "builtin/g-reviewer",
+    "builtin/debugging": "builtin/g-debugger",
+    "builtin/technical-writing": "builtin/g-docs-writer",
+}
+
+
 @app.command("migrate")
 def migrate(
     profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
     yes: bool = typer.Option(False, "--yes", "-y", help="Apply the migration (no prompt)."),
 ) -> None:
-    """Fold legacy store ``enabled`` flags into the active profile (dry-run by default)."""
+    """Fix the active profile in place: fold legacy ``enabled`` and rename component ids."""
     paths = _paths()
     name = _active_name(paths, profile)
     editable = _load_editable_profile(paths, name)
@@ -1323,28 +1338,55 @@ def migrate(
     }
     pending = sorted(set(legacy) - enabled)
 
-    if not pending:
+    # Old skill ids still present as toggles or in any assignment list.
+    referenced = set(editable.skills)
+    for skill_ids in editable.assignments.values():
+        referenced.update(skill_ids)
+    renames = {old: new for old, new in _RENAMED_COMPONENTS.items() if old in referenced}
+
+    if not pending and not renames:
         console.print("[green]nothing to migrate[/green]: the profile is the source of truth")
         return
 
-    table = Table(title="Migrate — legacy store ``enabled``")
-    table.add_column("id", no_wrap=True)
-    table.add_column("kind", no_wrap=True)
-    for component_id in pending:
-        table.add_row(component_id, legacy[component_id].kind)
-    console.print(table)
+    if pending:
+        table = Table(title="Migrate — legacy store ``enabled``")
+        table.add_column("id", no_wrap=True)
+        table.add_column("kind", no_wrap=True)
+        for component_id in pending:
+            table.add_row(component_id, legacy[component_id].kind)
+        console.print(table)
+
+    if renames:
+        rename_table = Table(title="Migrate — renamed components")
+        rename_table.add_column("old id", no_wrap=True)
+        rename_table.add_column("new id", no_wrap=True)
+        for old, new in sorted(renames.items()):
+            rename_table.add_row(old, new)
+        console.print(rename_table)
 
     if not yes:
         if not sys.stdin.isatty():
             console.print("[dim]dry-run[/dim]: pass --yes to apply (profile is backed up first)")
             return
         if not typer.confirm(
-            f"Enable {len(pending)} legacy component(s) in profile {name!r}?", default=False
+            f"Apply {len(pending) + len(renames)} migration(s) in profile {name!r}?",
+            default=False,
         ):
             console.print("aborted; nothing migrated")
             raise typer.Exit(0)
 
     backup = _backup_profile(paths, name)
+
+    # Rename skill ids: move each enabled toggle to its new id (logical OR when both
+    # exist), rewrite every assignment reference, then de-duplicate per agent.
+    for old, new in renames.items():
+        if old in editable.skills:
+            was_on = editable.skills.pop(old)
+            editable.skills[new] = bool(was_on) or editable.skills.get(new, False)
+    for agent_id, skill_ids in list(editable.assignments.items()):
+        rewritten = [renames.get(skill_id, skill_id) for skill_id in skill_ids]
+        editable.assignments[agent_id] = list(dict.fromkeys(rewritten))
+
     for component_id in pending:
         component = legacy[component_id]
         target = editable.skills if component.kind == Kind.skill.value else editable.agents
@@ -1356,9 +1398,30 @@ def migrate(
         if registry.legacy_enabled(paths, component.id) is not None:
             registry.save(paths, component)
 
+    # A renamed id was never snapshotted under its new name: snapshot/audit/approve it
+    # so the following `gaara install` can materialize it (migrate never touches the host).
+    effective_strict = _resolve_effective(paths, name, None).policy.strict
+    for new in sorted({new for new in renames.values()}):
+        if not editable.skills.get(new):
+            continue
+        component = registry.resolve(paths, new, None)
+        if component is not None and component.digest is None:
+            _enable(
+                paths,
+                new,
+                yes=True,
+                strict=effective_strict,
+                project_root=None,
+                noun="skill",
+                profile=name,
+            )
+
     if backup is not None:
         console.print(f"backup: {backup}")
-    console.print(f"[green]migrated[/green] {len(pending)} component(s) into profile {name!r}")
+    if renames:
+        console.print(f"[green]renamed[/green] {len(renames)} component(s) in profile {name!r}")
+    if pending:
+        console.print(f"[green]migrated[/green] {len(pending)} component(s) into profile {name!r}")
 
 
 @app.command("list")
