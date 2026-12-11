@@ -21,6 +21,8 @@ agents:
     enabled: true
   builtin/debugger:
     enabled: true
+  builtin/docs-writer:
+    enabled: true
 skills:
   builtin/codebase-research:
     enabled: true
@@ -38,6 +40,8 @@ skills:
     enabled: true
   builtin/debugging:
     enabled: true
+  builtin/technical-writing:
+    enabled: true
 assignments:
   builtin/explorer:
     skills: [builtin/codebase-research]
@@ -53,3 +57,5 @@ assignments:
     skills: [builtin/code-review]
   builtin/debugger:
     skills: [builtin/debugging]
+  builtin/docs-writer:
+    skills: [builtin/technical-writing]

@@ -1,0 +1,6 @@
+schema_version: 1
+id: builtin/technical-writing
+name: Technical Writing
+description: Write and maintain documentation — READMEs, guides, API reference and changelogs — grounded in the actual code.
+tags: [documentation]
+entrypoint: SKILL.md

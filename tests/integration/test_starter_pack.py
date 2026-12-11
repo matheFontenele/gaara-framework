@@ -28,6 +28,7 @@ AGENT_SLUGS = (
     "reviewer",
     "designer",
     "debugger",
+    "docs-writer",
 )
 # Owned by this lane; `gaara-security` is another lane's content and is not loaded.
 SKILL_SLUGS = (
@@ -38,6 +39,7 @@ SKILL_SLUGS = (
     "web-research",
     "code-review",
     "debugging",
+    "technical-writing",
 )
 SECURITY_SKILL = "builtin/gaara-security"
 
@@ -49,11 +51,12 @@ MANDATORY_ASSIGNMENTS = {
     "builtin/researcher": ["builtin/web-research"],
     "builtin/reviewer": ["builtin/code-review"],
     "builtin/debugger": ["builtin/debugging"],
+    "builtin/docs-writer": ["builtin/technical-writing"],
 }
 
 
 def test_agents_load_and_validate() -> None:
-    assert len(AGENT_SLUGS) == 9
+    assert len(AGENT_SLUGS) == 10
     for slug in AGENT_SLUGS:
         directory = PACKAGES / "agents" / slug
         meta = manifest.load_agent(directory)
@@ -83,7 +86,7 @@ def test_pack_declares_no_model() -> None:
 
 
 def test_skills_load_and_validate() -> None:
-    assert len(SKILL_SLUGS) == 7  # + gaara-security (other lane) = 8 in the profile
+    assert len(SKILL_SLUGS) == 8  # + gaara-security (other lane) = 9 in the profile
     for slug in SKILL_SLUGS:
         directory = PACKAGES / "skills" / slug
         meta = manifest.load_skill(directory)
@@ -100,9 +103,9 @@ def test_starter_profile_references_and_assignments() -> None:
     assert profile.profile.name == "starter"
     assert profile.profile.host == "opencode"
 
-    # 9 agents enabled, 8 skills enabled (7 owned + gaara-security from another lane).
+    # 10 agents enabled, 9 skills enabled (8 owned + gaara-security from another lane).
     assert set(profile.agents) == {f"builtin/{slug}" for slug in AGENT_SLUGS}
-    assert len(profile.skills) == 8
+    assert len(profile.skills) == 9
     assert SECURITY_SKILL in profile.skills
 
     # The mandatory assignment map, exactly, and every referenced id is builtin/*.

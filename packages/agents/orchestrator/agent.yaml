@@ -20,3 +20,4 @@ routing:
     - builtin/reviewer
     - builtin/designer
     - builtin/debugger
+    - builtin/docs-writer

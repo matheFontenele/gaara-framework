@@ -1,0 +1,11 @@
+schema_version: 1
+id: builtin/docs-writer
+name: Docs Writer
+description: Writes and maintains documentation — READMEs, guides, API reference and changelogs — grounded in the actual code.
+mode: subagent
+tags: [documentation]
+accepted_skill_tags: [documentation]
+capabilities: [read, shell]
+permissions:
+  shell: ask
+  network: deny

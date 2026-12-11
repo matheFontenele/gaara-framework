@@ -182,9 +182,10 @@ Implementado nesta rodada:
   `GAARA_PACKAGES_HOME` apontando para `packages/` (opt-in; não altera a suíte padrão nem
   os fluxos sem builtins). Autoria `user_authored`, escopo global; `builtin/foo` convive
   com `local/foo`; duplicata de slug builtin vira `id_collision`.
-- Starter pack em `packages/`: 9 agentes (`orchestrator` primary + 8 subagents, com
-  `routing.delegates_to`) e 7 skills autorais (`codebase-research`, `coding-standards`,
-  `verification`, `test-strategy`, `web-research`, `code-review`, `debugging`). Manifests
+- Starter pack em `packages/`: 10 agentes (`orchestrator` primary + 9 subagents, com
+  `routing.delegates_to`) e 8 skills autorais (`codebase-research`, `coding-standards`,
+  `verification`, `test-strategy`, `web-research`, `code-review`, `debugging`,
+  `technical-writing`). Manifests
   validam pelos modelos estritos.
 - `builtin/gaara-security`: empacotado **verbatim** do commit de release `dae5746`
   (v3.18.0, MIT) via `git archive` — `SKILL.md` + `references/` + `scripts/` + assets de
@@ -194,8 +195,9 @@ Implementado nesta rodada:
 - `packages/profiles/starter.yaml`: perfil com as associações obrigatórias
   (explorer→codebase-research, implementer→coding-standards, security→gaara-security,
   tester→verification+test-strategy, researcher→web-research, reviewer→code-review,
-  debugger→debugging, designer→nenhuma, orchestrator→nenhuma).
-- `packages/builtin-digests.json`: vetor congelado `gaara-tree-v1` dos 17 builtins
+  debugger→debugging, docs-writer→technical-writing, designer→nenhuma,
+  orchestrator→nenhuma).
+- `packages/builtin-digests.json`: vetor congelado `gaara-tree-v1` dos 19 builtins
   (teste `test_builtin_digests.py` detecta drift). `doctor --host opencode` avisa o
   symlink legado `~/.config/opencode/skills/gaara` (detecção; remoção manual).
 - 252 testes verdes.
