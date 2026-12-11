@@ -112,6 +112,17 @@ does all three in one command.
 `agent list`, `agent add PATH`, `agent enable ID`, `agent disable ID`,
 `agent remove ID [--force]` — same lifecycle as skills.
 
+### `agent model` (model override)
+
+| Command | Purpose |
+|---|---|
+| `agent model set AGENT provider/model [--apply]` | set the agent's model override in the active profile; `--apply` installs |
+| `agent model reset AGENT [--apply]` | clear the override, back to the agent's `agent.yaml` model |
+
+The override lives in the profile's `models:` map and is applied on top of `agent.yaml.model`
+at install time — changing a model needs only this command (plus `--apply` or `gaara install`),
+never a re-snapshot.
+
 ### `project`
 
 `project trust`, `project untrust`, `project status` — gate reading a project's
@@ -137,8 +148,10 @@ gaara plugin install --dry-run           # plan only
 - In OpenCode: press `ctrl+g` (or run the palette command **Gaara: manage agent skills**):
   pick an agent, then a skill to **add** (assign + enable + install) or **remove** (unassign).
 - Slash commands (type `/`): `gaara_list` (dialog: agents + their skills), `gaara_manage`
-  (same as `ctrl+g`), `gaara_profile`, `gaara_doctor`, `gaara_install`, `gaara_uninstall`
-  (the last two confirm first). Read commands render in a dialog; actions report via toast.
+  (same as `ctrl+g`), `gaara_manager` (pick an agent, then manage its **skills or model** —
+  provider → model, or reset), `gaara_profile`, `gaara_doctor`, `gaara_install`,
+  `gaara_uninstall` (the last two confirm first). Read commands render in a dialog; actions
+  report via toast.
 - This works by shelling out to this GAARA (`runner.json`, written by `plugin install`).
   Without it the panel stays read-only.
 - This is the only command that edits host configuration (OpenCode `cli.json`, `plugins`).
