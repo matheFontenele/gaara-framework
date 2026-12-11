@@ -67,6 +67,20 @@ def test_agent_skills_json_shape_and_partition(paths: Paths, monkeypatch) -> Non
     assert "local/brainstorming" in payload["available"]
 
 
+def test_agent_skills_json_stays_parseable_narrow_width(paths: Paths, monkeypatch) -> None:
+    """A narrow console must not hard-wrap the JSON into invalid control characters."""
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    monkeypatch.setenv("COLUMNS", "20")
+    write_agent(paths.agents_dir / AGENT_SLUG, agent_yaml=_AGENT_YAML)
+    write_skill(paths.skills_dir / "tool", body="# tool\n")
+    _write_profile(paths, _ASSIGNED_PROFILE)
+
+    result = runner.invoke(app, ["agent", "skills", "list", AGENT_SLUG, "--json"])
+    assert result.exit_code == 0, result.stdout
+    # Hard-wrapped console output would insert raw newlines inside string literals.
+    assert json.loads(result.stdout)["agent"] == AGENT_ID
+
+
 def test_agent_skills_json_no_assignment_yields_empty_assigned(paths: Paths, monkeypatch) -> None:
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
     write_agent(paths.agents_dir / "beta", agent_yaml=_AGENT_YAML)

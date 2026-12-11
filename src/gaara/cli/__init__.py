@@ -1437,7 +1437,8 @@ def migrate(
             console.print("[dim]dry-run[/dim]: pass --yes to apply (profile is backed up first)")
             return
         if not typer.confirm(
-            f"Apply {len(pending) + len(renames)} migration(s) in profile {name!r}?",
+            f"Apply {len(pending) + len(renames) + len(orphans) + len(stale_ids)} "
+            f"migration(s) in profile {name!r}?",
             default=False,
         ):
             console.print("aborted; nothing migrated")
@@ -1544,7 +1545,8 @@ def list_components(
                     }
                     for component in sorted(components, key=lambda item: item.id)
                 ]
-            )
+            ),
+            soft_wrap=True,
         )
         raise typer.Exit(0)
     if not components:
@@ -1793,7 +1795,10 @@ def agent_skills_list(
     agent_id = _resolve_component_id(paths, agent, Kind.agent.value, project_root)
     profile_name = _active_name(paths, profile)
     if json_output:
-        console.print(json.dumps(_agent_skills_json(paths, agent_id, profile_name, project_root)))
+        console.print(
+            json.dumps(_agent_skills_json(paths, agent_id, profile_name, project_root)),
+            soft_wrap=True,
+        )
         raise typer.Exit(0)
     _list_agent_skills(paths, agent_id, profile_name, project_root)
 

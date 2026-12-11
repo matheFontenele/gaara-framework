@@ -183,6 +183,29 @@ def test_migrate_keeps_referenced_old_record(paths, monkeypatch) -> None:
     assert "pruned" not in result.stdout
 
 
+def test_migrate_keeps_record_referenced_by_non_active_profile(paths, monkeypatch) -> None:
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    # Active profile references nothing; a *non-active* global profile still does.
+    _write_profile(
+        paths, "default", "schema_version: 1\nprofile:\n  name: default\n  host: opencode\n"
+    )
+    _write_profile(
+        paths,
+        "other",
+        "schema_version: 1\n"
+        "profile:\n  name: other\n  host: opencode\n"
+        f"skills:\n  {_OLD_SKILL_ID}: {{enabled: true}}\n",
+    )
+    _seed_registry_record(paths, _OLD_SKILL_ID, _DIGEST)  # referenced by non-active profile
+    _seed_registry_record(paths, _ORPHAN_OLD_ID, _DIGEST)  # unreferenced -> pruned
+
+    result = runner.invoke(app, ["migrate", "--yes"])
+    assert result.exit_code == 0, result.stdout
+    assert registry.load(paths, _OLD_SKILL_ID) is not None  # kept
+    assert registry.load(paths, _ORPHAN_OLD_ID) is None  # pruned
+    assert "pruned" in result.stdout
+
+
 def test_migrate_keeps_shared_snapshot(paths, monkeypatch) -> None:
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
     _write_profile(paths, "default", _PROFILE)
