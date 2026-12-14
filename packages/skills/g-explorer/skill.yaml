@@ -1,6 +1,6 @@
 schema_version: 1
 id: builtin/g-explorer
 name: Codebase Research
-description: Map an unfamiliar repo, find entry points and conventions, and report findings with evidence.
+description: Map an unfamiliar repository — read it in the right order, find entry points and conventions, and report findings with evidence. Use when starting in a new codebase or a task touches code you do not know — "how does this repo work?", "where is X handled?", "trace this flow". Read-only.
 tags: [research, codebase]
 entrypoint: SKILL.md
