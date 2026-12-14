@@ -158,6 +158,41 @@ def _host_path(path: Path) -> str:
         return _tilde_path(path)
 
 
+# Health-score deductions (deterministic). Each signal below subtracts its weight
+# once per distinct occurrence; the score is ``max(0, 100 - Σ)``. Documented so a
+# reviewer can reason about the number without reading the aggregation code.
+_DOCTOR_WEIGHTS = {
+    "snapshot_corrupt": 25,  # snapshot missing/corrupt in the store
+    "host_orphan": 10,  # managed host component root vanished
+    "host_unmanaged": 10,  # managed skill dir holds untracked files
+    "host_modified": 10,  # managed file content drifted from the inventory
+    "host_missing": 10,  # managed file no longer present
+    "enabled_not_snapshotted": 10,  # enabled in profile but never snapshotted
+    "profile_divergent": 5,  # global profile differs from the shipped pack
+    "enabled_not_hosted": 5,  # enabled+snapshotted but absent from the host
+}
+
+# Drift component state → weight key (``ok`` deducts nothing).
+_DRIFT_WEIGHT_KEY = {
+    "orphan": "host_orphan",
+    "unmanaged": "host_unmanaged",
+    "modified": "host_modified",
+    "missing": "host_missing",
+}
+
+
+def _health_score(deduction: int) -> int:
+    return max(0, 100 - deduction)
+
+
+def _health_band(score: int) -> str:
+    if score >= 90:
+        return "saudável"
+    if score >= 70:
+        return "atenção"
+    return "crítico"
+
+
 def _aggregate_drift(paths: Paths, drift: list[opencode.Drift]) -> list[dict]:
     """Collapse per-file drift rows into one row per component (worst state wins)."""
     inventory = opencode.load_inventory(paths)
@@ -2095,6 +2130,7 @@ def doctor(
     project_root = _project_root(project)
     name = _active_name(paths, profile)
     problems = 0
+    deduction = 0
     divergences: list[str] = []
 
     if context:
@@ -2110,6 +2146,7 @@ def doctor(
         except SnapshotError as error:
             state = error.code
             problems += 1
+            deduction += _DOCTOR_WEIGHTS["snapshot_corrupt"]
         snapshot_rows.append((component.id, _short(component.digest), _state_label(state)))
 
     effective = _resolve_effective(paths, name, project_root)
@@ -2123,6 +2160,7 @@ def doctor(
         for component_id in sorted(ids):
             record = registry.load(paths, component_id)
             if record is None or not record.digest:
+                deduction += _DOCTOR_WEIGHTS["enabled_not_snapshotted"]
                 divergences.append(
                     f"{component_id}: enabled in profile but not snapshotted "
                     f"— run `gaara {kind} enable {component_id}`"
@@ -2141,6 +2179,7 @@ def doctor(
                 f"{profile_name}: global profile differs from the shipped pack "
                 f"— `gaara profile refresh {profile_name}` backs up and replaces"
             )
+            deduction += _DOCTOR_WEIGHTS["profile_divergent"]
 
     drift: list[opencode.Drift] = []
     aggregated: list[dict] = []
@@ -2156,6 +2195,7 @@ def doctor(
         aggregated = _aggregate_drift(paths, drift) if drift else []
         off = [item for item in aggregated if item["state"] != "ok"]
         problems += len(off)
+        deduction += sum(_DOCTOR_WEIGHTS[_DRIFT_WEIGHT_KEY[item["state"]]] for item in off)
 
         # B6: declared (profile) vs materialized (host), both directions.
         present = {row.component_id for row in drift if row.state != "orphan"}
@@ -2163,6 +2203,7 @@ def doctor(
             for component_id in sorted(ids):
                 record = registry.load(paths, component_id)
                 if record is not None and record.digest and component_id not in present:
+                    deduction += _DOCTOR_WEIGHTS["enabled_not_hosted"]
                     divergences.append(
                         f"{component_id}: enabled but not materialized in host "
                         "— run `gaara install`"
@@ -2174,6 +2215,9 @@ def doctor(
 
     if divergences:
         problems += len(divergences)
+
+    score = _health_score(deduction)
+    console.print(f"saúde: {score}/100 ({_health_band(score)}) · {problems} problemas")
 
     table = Table(title="Snapshots")
     table.add_column("componente")

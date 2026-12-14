@@ -293,3 +293,64 @@ def test_doctor_reports_problems_and_exit_code(paths: Paths) -> None:
     assert result.exit_code == 0, result.stdout
     assert "problemas:" in result.stdout
     assert "problemas: 0" not in result.stdout
+
+
+# --- health score -----------------------------------------------------------
+
+
+def test_health_band_and_score_boundaries() -> None:
+    assert cli._health_band(100) == "saudável"
+    assert cli._health_band(90) == "saudável"
+    assert cli._health_band(89) == "atenção"
+    assert cli._health_band(70) == "atenção"
+    assert cli._health_band(69) == "crítico"
+    assert cli._health_score(0) == 100
+    assert cli._health_score(35) == 65
+    assert cli._health_score(130) == 0
+
+
+def test_doctor_health_score_is_100_on_clean_env(paths: Paths) -> None:
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 0, result.stdout
+    assert "saúde: 100/100 (saudável) · 0 problemas" in result.stdout
+
+
+def test_doctor_health_score_drops_on_drift(paths: Paths) -> None:
+    slug = "deriva"
+    _install_skill(paths, slug)
+    (_host() / "skills" / slug / "SKILL.md").write_text("# mutated\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 0, result.stdout
+    assert "saúde: 90/100 (saudável) · 1 problemas" in result.stdout
+    assert "problemas: 1" in result.stdout
+
+
+def test_doctor_health_score_drops_on_divergence(paths: Paths) -> None:
+    write_agent(paths.agents_dir / AGENT_SLUG, agent_yaml=_agent_yaml())
+    _write_profile(
+        paths,
+        "default",
+        "schema_version: 1\nprofile:\n  name: default\n  host: opencode\n"
+        f"agents:\n  {AGENT_ID}: {{enabled: true}}\n",
+    )
+
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 0, result.stdout
+    assert "saúde: 90/100 (saudável) · 1 problemas" in result.stdout
+
+
+def test_doctor_health_score_attention_band(paths: Paths, monkeypatch) -> None:
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    _write_profile(paths, "starter", "# local edit\n")
+    write_agent(paths.agents_dir / AGENT_SLUG, agent_yaml=_agent_yaml())
+    _write_profile(
+        paths,
+        "default",
+        "schema_version: 1\nprofile:\n  name: default\n  host: opencode\n"
+        f"agents:\n  {AGENT_ID}: {{enabled: true}}\n",
+    )
+
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 0, result.stdout
+    assert "saúde: 85/100 (atenção) · 2 problemas" in result.stdout
