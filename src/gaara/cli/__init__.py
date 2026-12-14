@@ -1090,37 +1090,65 @@ def profile_list() -> None:
 def profile_show(
     name: str = typer.Argument(..., help="Profile name (e.g. default)."),
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
+    full: bool = typer.Option(False, "--full", help="Show the detailed per-component tables."),
 ) -> None:
     """Resolve a profile and print the effective configuration."""
     paths = _paths()
     effective = _resolve_effective(paths, name, _project_root(project))
 
-    console.print(f"profile: {effective.name}")
-    console.print(f"host: {effective.host}")
-    console.print(f"layers: {', '.join(effective.layers) if effective.layers else 'none'}")
+    if full:
+        console.print(f"profile: {effective.name}")
+        console.print(f"host: {effective.host}")
+        console.print(f"layers: {', '.join(effective.layers) if effective.layers else 'none'}")
 
-    _print_bool_map("Agentes", effective.agents, "agentes")
-    _print_bool_map("Skills", effective.skills, "skills")
+        _print_bool_map("Agentes", effective.agents, "agentes")
+        _print_bool_map("Skills", effective.skills, "skills")
 
-    if effective.assignments:
-        table = Table(title="Atribuições")
-        table.add_column("agent", no_wrap=True)
-        table.add_column("skills")
-        for agent_id in sorted(effective.assignments):
-            table.add_row(agent_id, ", ".join(effective.assignments[agent_id]) or "-")
-        console.print(table)
+        if effective.assignments:
+            table = Table(title="Atribuições")
+            table.add_column("agent", no_wrap=True)
+            table.add_column("skills")
+            for agent_id in sorted(effective.assignments):
+                table.add_row(agent_id, ", ".join(effective.assignments[agent_id]) or "-")
+            console.print(table)
+        else:
+            console.print("[dim]sem atribuições[/dim]")
+
+        if effective.models:
+            table = Table(title="Modelos")
+            table.add_column("agent", no_wrap=True)
+            table.add_column("model")
+            for component_id in sorted(effective.models):
+                table.add_row(component_id, effective.models[component_id])
+            console.print(table)
+        else:
+            console.print("[dim]sem modelos[/dim]")
     else:
-        console.print("[dim]sem atribuições[/dim]")
-
-    if effective.models:
-        table = Table(title="Modelos")
-        table.add_column("agent", no_wrap=True)
-        table.add_column("model")
-        for component_id in sorted(effective.models):
-            table.add_row(component_id, effective.models[component_id])
-        console.print(table)
-    else:
-        console.print("[dim]sem modelos[/dim]")
+        # Compact default: one summary line per axis + one row per agent, so the
+        # panel dialog fits without scrolling. Detail stays behind ``--full``.
+        layers = ", ".join(effective.layers) if effective.layers else "none"
+        console.print(f"profile: {effective.name} · host: {effective.host} · layers: {layers}")
+        console.print(
+            f"agentes {sum(effective.agents.values())}/{len(effective.agents)} · "
+            f"skills {sum(effective.skills.values())}/{len(effective.skills)} · "
+            f"modelos {len(effective.models)}"
+        )
+        if effective.agents:
+            table = Table(title="Agentes")
+            table.add_column("agent", no_wrap=True)
+            table.add_column("on", no_wrap=True)
+            table.add_column("model", no_wrap=True)
+            table.add_column("skills", no_wrap=True)
+            for agent_id in sorted(effective.agents):
+                table.add_row(
+                    agent_id.rsplit("/", 1)[-1],
+                    "yes" if effective.agents[agent_id] else "no",
+                    effective.models.get(agent_id, "—"),
+                    str(len(effective.assignments.get(agent_id, []))),
+                )
+            console.print(table)
+        else:
+            console.print("[dim]sem agentes[/dim]")
 
     policy = effective.policy
     console.print(
