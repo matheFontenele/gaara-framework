@@ -228,8 +228,9 @@ Implementado nesta rodada:
   `tools/scan_secrets_history.py` (varredura stdlib-only do histórico da skill) com
   resultado registrado em `GAARA_MIGRATION.md` §2.
 - **Release local**: `__version__ = 0.1.0`; sdist carrega `packages/` (starter pack); wheel
-  leva só `src/gaara` (builtins continuam opt-in por `GAARA_PACKAGES_HOME`). 262 testes
-  verdes.
+  agora embarca o starter pack em `gaara/_packages` — builtins resolvem por padrão a partir
+  dele, e `GAARA_PACKAGES_HOME` passa a **sobrescrever** o pack root (pack custom/dev).
+  262 testes verdes.
 
 Adiado: execução golden **LLM** (exige credencial, N/K) permanece sob demanda; publicação
 pública (PyPI) depende de verificar termos NVD/DVWA e não é objetivo do MVP local.

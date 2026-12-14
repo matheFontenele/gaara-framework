@@ -28,9 +28,9 @@ All state is local and XDG-based; override the base directories with env vars:
 | `GAARA_DATA_HOME` | `$XDG_DATA_HOME/gaara` | content-addressed store, registry |
 | `GAARA_STATE_HOME` | `$XDG_STATE_HOME/gaara` | locks, host inventory state |
 | `GAARA_OPENCODE_CONFIG_HOME` | `~/.config/opencode` | host config dir (adapter writes here) |
-| `GAARA_PACKAGES_HOME` | unset | enables discovery of `builtin/*` from a packages tree |
+| `GAARA_PACKAGES_HOME` | unset | overrides the `builtin/*` pack root (defaults to the bundled pack) |
 
-`builtin/*` discovery is **opt-in**. To use the bundled starter pack from a checkout:
+With `GAARA_PACKAGES_HOME` **unset**, `builtin/*` resolves from the **bundled starter pack** (`gaara/_packages`, shipped in the wheel). Set it only to **override** the pack root with a custom/dev pack:
 
 ```bash
 export GAARA_PACKAGES_HOME="$PWD/packages"

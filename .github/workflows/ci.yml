@@ -40,8 +40,12 @@ jobs:
           ls dist/*.whl dist/*.tar.gz
       - name: Wheel ships the starter pack
         run: |
+          set -euo pipefail
           python -m venv /tmp/wheelcheck
           /tmp/wheelcheck/bin/pip install dist/*.whl
+          SITE=$(ls -d /tmp/wheelcheck/lib/python*/site-packages/gaara/_packages)
           /tmp/wheelcheck/bin/gaara list --json > /tmp/list.json
-          grep -E 'builtin/(orchestrator|explorer)' /tmp/list.json
-          test "$(ls /tmp/wheelcheck/lib/python*/site-packages/gaara/_packages/skills | wc -l)" -ge 10
+          grep -E 'builtin/(orchestrator|explorer)' /tmp/list.json > /dev/null
+          test "$(ls "$SITE/skills" | wc -l)" -ge 10
+          test -f "$SITE/profiles/starter.yaml"
+          test "$(find "$SITE/skills/g-security/references" -name '*.md' | wc -l)" -gt 0
