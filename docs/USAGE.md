@@ -121,6 +121,12 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
 | `skill assign SKILL AGENT` | assign to an agent in the active profile |
 | `skill unassign SKILL AGENT` | remove the assignment |
 
+A skill may ship a `references/` directory for progressive disclosure: the host loads
+`SKILL.md` first and opens a routed reference file only when the deep case is needed. The
+gatekeeper skills `g-reviewer`, `g-tester` and `g-debugger` now ship `references/`
+(severity rubric, checklists, test-level matrix, flaky policy, debugging method and
+taxonomy).
+
 ### `agent skills` (agent-centric)
 
 | Command | Purpose |
