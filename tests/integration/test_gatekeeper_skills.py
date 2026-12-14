@@ -18,7 +18,16 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS_DIR = ROOT / "packages" / "skills"
 
-SKILLS = ["g-reviewer", "g-tester", "g-debugger", "g-explorer", "g-implementer", "g-researcher"]
+SKILLS = [
+    "g-reviewer",
+    "g-tester",
+    "g-debugger",
+    "g-explorer",
+    "g-implementer",
+    "g-researcher",
+    "g-designer",
+    "g-docs-writer",
+]
 
 EXPECTED_REFS = {
     "g-reviewer": ["severity.md", "checklists.md", "report-templates.md", "tests-review.md"],

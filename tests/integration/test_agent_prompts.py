@@ -9,7 +9,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 AGENTS_DIR = ROOT / "packages" / "agents"
 
-AGENTS = ["explorer", "implementer", "researcher"]
+AGENTS = ["explorer", "implementer", "researcher", "designer", "docs-writer"]
 
 REQUIRED_SECTIONS = ("## Skill", "## Non-goals", "## Output contract")
 
