@@ -1,6 +1,6 @@
 schema_version: 1
 id: builtin/g-researcher
 name: Web Research
-description: Search external sources, evaluate credibility, and report findings with citations.
+description: Research external sources — find credible primary evidence, cross-check it, and report findings with citations. Use when the answer lives outside the repo — docs, specs, changelogs, issues, standards — "what does the API say?", "which version fixed this?", "is this deprecated?". Reports findings with URLs and a confidence level.
 tags: [research, web]
 entrypoint: SKILL.md
