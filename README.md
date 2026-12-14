@@ -46,6 +46,11 @@ or remove skills with `gaara agent skills add|remove` or the `/gaara_manager` pa
 `g-security` is bundled verbatim from upstream (MIT, v3.18.0); the remaining skills are
 authored by the project.
 
+The three gatekeeper skills — `g-reviewer`, `g-tester`, `g-debugger` — ship a slim
+`SKILL.md` (numbered rules, an intent router and an output contract) with the depth in
+`references/` opened on demand, the same progressive-disclosure pattern as the bundled
+`g-security`.
+
 ## Project documentation
 
 | Document | Contents |
@@ -75,7 +80,8 @@ Post-MVP work adds:
 - **Model overrides.** The builtin pack declares no model; an agent's model comes from a
   per-agent override / profile `models:` map (`gaara agent model set|reset`), falling back to
   the host default. `reset` returns to the profile/host default, never to a pack-fixed id.
-- **Agent- and skill-centric shortcuts:** `gaara agent skills list/add/remove` and
+- **Agent- and skill-centric shortcuts:** `gaara agent skills list/add/remove` (with
+  `gaara agent skills list <agent> --json` for machine-readable output) and
   `gaara skill add PATH --agent A --apply` — import + assign + enable + install in one
   command, using short names.
 - **Single source of truth for `enabled`.** The active profile owns which agents/skills are
@@ -84,11 +90,14 @@ Post-MVP work adds:
   (dry-run by default, backs up, idempotent), `gaara profile refresh <name>` replaces a
   shipped profile with the packaged one (backup), `gaara validate --strict` promotes
   warnings (e.g. `delegates_to_disabled`) to errors, and `gaara doctor` reports
-  profile/store/host divergence.
+  profile/store/host divergence with a health score (`saúde: N/100`) and the host drift
+  aggregated per component (`--all` shows every component, `--verbose` expands per file).
 - **OpenCode panel plugin** (`gaara plugin install`): lists agents and their skills in the
   sidebar and manages them from the command palette. It registers `ctrl+g` and the slash
   commands `/gaara_list`, `/gaara_manager`, `/gaara_agents`, `/gaara_profile`,
   `/gaara_doctor`, `/gaara_install`, `/gaara_uninstall`. See [`docs/USAGE.md`](docs/USAGE.md).
+  The Skills picker lists the skills registered in GAARA (assigned + addable), so
+  `gaara skill add <path>` makes a skill available to add or remove per agent in the panel.
 
 ## OpenCode shortcuts
 
@@ -98,8 +107,8 @@ Inside OpenCode, type `/` and pick a GAARA command (or press `ctrl+g`):
 /gaara_list       # list every agent and its skills (opens a dialog)
 /gaara_manager    # pick an agent, then manage its skills or its model (provider → model, or reset)
 /gaara_agents     # list every GAARA agent (on/off) and enable/disable it (applies to the host)
-/gaara_profile    # show the active profile: agents, skills, assignments, models
-/gaara_doctor     # check store integrity and host drift
+/gaara_profile    # show the active profile (compact: per-agent on/off, model, skill count; --full for detail)
+/gaara_doctor     # health score + host drift (store integrity, per-component divergence)
 /gaara_install    # materialize enabled components into OpenCode (asks to confirm)
 /gaara_uninstall  # remove GAARA-managed artifacts from OpenCode (asks to confirm)
 ```
