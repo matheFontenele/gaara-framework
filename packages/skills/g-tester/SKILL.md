@@ -1,49 +1,66 @@
 ---
 name: Testing
-description: Decide what to test and plan/run project-specific checks, from the narrowest test to the full suite, with exact commands and exit codes.
+description: Decide what to test and plan or run project-specific checks, from the narrowest test to the full suite, with exact commands and exit codes. Use to choose a test level, add a regression test, verify a change, or root out a flaky test — "what should I test?", "does this pass?", "the test is flaky". Reports the exact command, its exit code, pass/fail counts and whether any failure pre-existed. Never claims a pass it did not run.
 ---
 
 # Testing
 
-Testing is a judgement call: cover what the task promised, then run it. Do not assume.
+Testing is a judgement call: **cover what the task promised, then run it.** Do not assume.
 
-## What to test
+## 1. Scope and limits
 
-- Test behavior through the public surface, not private implementation details.
-- Cover the happy path, the edge cases the change actually introduces, and one failure
-  mode at each trust boundary (bad input, missing file, denied permission).
-- Skip tests that only restate the code or assert a constant.
-- For non-trivial logic, leave exactly one runnable check: an assert-based self-check or
-  one small test file next to the existing tests. Trivial one-liners need no test.
-- Make the check deterministic: no clock, network, or ordering dependencies.
+What it does: decide what to test, choose the smallest level that proves it, write the check, run it with the project's own runner, and report the result verbatim.
 
-## Avoid sprawl
+What it does **not** do: it does not add a framework, plugin or fixture system for one test; it does not fabricate a pass; and it does not reach the network or write outside the repo without asking first. A green claim is only as good as the command and exit code behind it.
 
-- Use the runner and fixtures the project already has (`pytest`, existing helpers).
-- Do not add a new framework, plugin, or fixture system for one test.
-- Keep tests fast; move slow integration paths behind the project's existing markers.
+## 2. Rules
 
-## Plan
+Each rule names the anti-pattern it prevents.
 
-1. Read how the project is tested: test runner config, package scripts, CI workflow.
-2. Choose the narrowest check that would catch a regression in the change.
-3. Widen only as needed: touched test, touched module, lint/format, full suite.
+- **R1 — Test behavior, not implementation.** Drive the code through its public surface; assert what it does, not how. *Anti-pattern:* asserting a private helper, a call count, or an internal field, so any refactor breaks the test.
+- **R2 — Smallest level that proves the behavior.** Pick unit, integration or e2e by what the claim needs, not by habit. *Anti-pattern:* standing up the whole app to exercise one branch — see `references/levels.md`.
+- **R3 — Cover the cases the change introduces.** The happy path, the boundary/empty inputs the change actually adds, and one failure at each trust boundary it crosses. *Anti-pattern:* a test that only restates the happy path and would pass against a wrong constant.
+- **R4 — Make the check deterministic.** No clock, network, random or ordering dependencies. *Anti-pattern:* a sleep-based wait or a test that passes only when run alone — see `references/flaky.md`.
+- **R5 — Use the runner the project already has.** `pytest`, the existing fixtures and helpers. *Anti-pattern:* adding a new test framework or a bespoke assertion library for one test.
+- **R6 — Leave one runnable check for non-trivial logic.** An assert-based self-check or one small test file next to the existing tests. Trivial one-liners need no test. *Anti-pattern:* "tested by hand" with nothing runnable committed.
+- **R7 — State the command and the expected result before running it.** *Anti-pattern:* running something and deciding afterwards whether the output "looks fine".
+- **R8 — Report verbatim.** Exact command, exit code and pass/fail counts; distinguish failures the change introduced from ones that pre-existed. *Anti-pattern:* "the tests pass" with no command.
+- **R9 — Never fabricate a pass.** If a check was skipped or not run, say so plainly. *Anti-pattern:* implying coverage from a run you did not perform.
+- **R10 — Keep the check focused.** Test the behavior the task promised; do not widen into unrelated code. *Anti-pattern:* a test that fails for reasons it is not about, so a red run is unattributable.
 
-## Run
+## 3. Intent router
 
-- State the exact command and expected result before running it.
-- Use the project's own runner (`pytest`, `npm test`, `go test`, …), not a new tool.
-- Capture command, exit code, and pass/fail counts verbatim.
+Open **only** the reference that matches the task — not both.
 
-## Report
+| Situation | Reference |
+|---|---|
+| Choosing a level (unit / integration / e2e); deciding what is worth testing and what is not | `references/levels.md` |
+| A test is flaky or slow; retry, quarantine or wait policy; nondeterminism | `references/flaky.md` |
+| The common case: add or run a focused check for a change already understood | This file only. Do not open a reference. |
 
-- Say which tests you added and why, and the command that runs them.
-- Every claim of success names the command and its exit code.
-- If a check was skipped or not run, say so plainly; never fabricate a pass.
-- Distinguish pre-existing failures from ones the change introduced.
+## 4. Output contract
 
-## Rules
+Every verification report states the following, in this order:
 
+```
+Command:   <exact command, copy-pasteable>
+Exit code: <n>
+Tail:      <the last lines of output, verbatim>
+Result:    <passed N • failed M • skipped K>
+Failures:  pre-existing: <list or "none">  |  introduced: <list or "none">
+```
+
+Then one closing line of the form:
+
+> **One runnable check runs before you claim done.** Say which check proves the change,
+> and that it was run — or that it was not, and why.
+
+If nothing was run, the contract is still honored: write the command you would run and state that it was not executed. A claim of success with no command and exit code behind it is not a report.
+
+## 5. Action rule
+
+- Verify by command: report the exact command and its exit code; never assume a pass you did not see.
+- Observed × inferred: say what you ran and saw, versus what you expect a test to cover.
+- No fabrication: never invent a result; a skipped or missing check is stated, not hidden.
 - No network and no writes outside the repo without asking first.
-- Add a runnable check for new non-trivial logic; skip trivial one-liners.
-- Keep added checks focused on behavior the task promised.
+- Shell is `ask`: confirm before running.

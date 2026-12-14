@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS_DIR = ROOT / "packages" / "skills"
 
-SKILLS = ["g-reviewer"]
+SKILLS = ["g-reviewer", "g-tester"]
 
 EXPECTED_REFS = {
     "g-reviewer": ["severity.md", "checklists.md"],

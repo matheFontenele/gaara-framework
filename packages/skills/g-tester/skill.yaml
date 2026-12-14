@@ -1,6 +1,6 @@
 schema_version: 1
 id: builtin/g-tester
 name: Testing
-description: Decide what to test and plan/run project-specific checks, from the narrowest test to the full suite, with exact commands and exit codes.
+description: Decide what to test and plan or run project-specific checks, from the narrowest test to the full suite, with exact commands and exit codes. Use to choose a test level, add a regression test, verify a change, or root out a flaky test — "what should I test?", "does this pass?", "the test is flaky". Reports the exact command, its exit code, pass/fail counts and whether any failure pre-existed. Never claims a pass it did not run.
 tags: [testing, verification]
 entrypoint: SKILL.md
