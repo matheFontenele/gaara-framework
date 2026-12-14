@@ -8,6 +8,14 @@ dynamic = ["version"]
 description = "Local-first agent and skill manager (Linux MVP, OpenCode-first)."
 license = "MIT"
 license-files = ["LICENSE"]
+keywords = ["agents", "skills", "opencode", "local-first", "cli", "developer-tools", "ai"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3.12",
+]
 requires-python = ">=3.12"
 dependencies = [
   "pydantic>=2.7",
