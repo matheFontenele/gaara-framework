@@ -1,6 +1,6 @@
 schema_version: 1
 id: builtin/g-orchestrator
 name: Orchestration
-description: Plan and run multi-step work — restate the goal, decompose into steps, delegate one step at a time, verify each result, then report.
+description: Plan and run multi-step work — restate the goal, decompose it into steps mapped to a specialist, delegate one step at a time, verify each result, then report. Use when a task spans several agents or steps — "plan this", "split this work", "who should do what", "coordinate the review and the fix". Coordinates; does not do the specialists' work.
 tags: [orchestration]
 entrypoint: SKILL.md
