@@ -17,12 +17,18 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS_DIR = ROOT / "packages" / "skills"
 
-SKILLS = ["g-reviewer", "g-tester", "g-debugger"]
+SKILLS = ["g-reviewer", "g-tester", "g-debugger", "g-explorer", "g-implementer", "g-researcher"]
 
 EXPECTED_REFS = {
     "g-reviewer": ["severity.md", "checklists.md", "report-templates.md", "tests-review.md"],
     "g-tester": ["levels.md", "flaky.md", "test-quality.md", "coverage.md"],
     "g-debugger": ["method.md", "taxonomy.md", "instrumentation.md", "regression-test.md"],
+    "g-explorer": ["reading-strategy.md", "output-map.md"],
+    "g-implementer": ["diff-minimization.md", "verify-before-done.md"],
+    "g-researcher": ["source-quality.md", "citations.md"],
+    "g-designer": ["heuristics.md", "accessibility.md"],
+    "g-docs-writer": ["structure.md", "accuracy.md"],
+    "g-orchestrator": ["decomposition.md", "routing.md"],
 }
 
 # Exact heading lines every gatekeeper SKILL.md must carry, so the shape is pinned.
