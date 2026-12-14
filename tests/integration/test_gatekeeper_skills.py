@@ -1,11 +1,10 @@
 """Gatekeeper skills: the slim ``SKILL.md`` + ``references/`` structural contract.
 
-``g-reviewer``, ``g-tester`` and ``g-debugger`` follow the ``g-security`` shape, and
-``g-explorer``, ``g-implementer`` and ``g-researcher`` now do too (the rest to follow): a
-short SKILL.md with numbered rules, an intent router and an output contract, plus the
-depth in ``references/`` opened on demand. This pins the shared headings, that a
-numbered rule exists, and that every routed reference file is present. Hermetic:
-reads the repo tree, touches no host state.
+Every skill listed in ``SKILLS`` is pinned to the gatekeeper shape — a short SKILL.md
+with numbered rules, an intent router and an output contract, plus the depth in
+``references/`` opened on demand. This pins the shared headings, that each numbered rule
+carries one Anti-pattern marker, and that every routed reference file is present.
+Hermetic: reads the repo tree, touches no host state.
 """
 
 from __future__ import annotations
@@ -70,8 +69,10 @@ def test_shared_headings_and_frontmatter() -> None:
         for heading in SHARED_HEADINGS:
             assert heading in text, f"{skill_id}: missing heading {heading!r}"
 
-        assert re.search(r"\bR1\b", text), f"{skill_id}: no numbered rule R1"
-        assert "Anti-pattern" in text, f"{skill_id}: no Anti-pattern markers"
+        rules = re.findall(r"\bR\d+\s+—", text)
+        anti = text.count("Anti-pattern")
+        assert rules, f"{skill_id}: no numbered rules (R<n> —)"
+        assert anti == len(rules), f"{skill_id}: {len(rules)} rules but {anti} Anti-pattern markers"
 
         manifest = yaml.safe_load((skill_dir / "skill.yaml").read_text(encoding="utf-8"))
         assert manifest["description"] == frontmatter["description"], (
