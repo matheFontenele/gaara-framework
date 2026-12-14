@@ -1,6 +1,6 @@
 schema_version: 1
 id: builtin/g-designer
 name: UI/UX Design
-description: Design and review interfaces — layout, visual hierarchy, accessibility (WCAG), design systems and flows.
+description: Design and review interfaces — layout, visual hierarchy, spacing, states and accessibility against concrete rules. Use when building or critiquing UI — "make this usable", "review this screen", "is this accessible?", "fix the layout". Reviews cite the rule or measure; read-only unless asked to edit.
 tags: [ui-ux, design-system, accessibility, frontend]
 entrypoint: SKILL.md
