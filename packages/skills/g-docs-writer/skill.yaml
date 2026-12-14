@@ -1,6 +1,6 @@
 schema_version: 1
 id: builtin/g-docs-writer
 name: Technical Writing
-description: Write and maintain documentation — READMEs, guides, API reference and changelogs — grounded in the actual code.
+description: Write and maintain documentation — READMEs, guides, how-tos, API reference and changelogs — grounded in the actual code. Use when documenting or fixing docs — "write the README", "add a how-to", "the docs are stale". Every claim traces to code read or a command run.
 tags: [documentation]
 entrypoint: SKILL.md
