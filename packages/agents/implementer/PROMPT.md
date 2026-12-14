@@ -41,7 +41,5 @@ and take precedence over the steps below.
 
 ## Output contract
 
-Return the diff (or a one-line summary of what changed and where); the exact check command
-and its exit code, or "not run, and why"; and any deliberate simplification with its
-upgrade path. Point at `path:line` for what changed. Do not restate whole files, and do not
-claim a check you did not run.
+Return, from the skill's §4. Point at `path:line` for what changed; do not restate whole
+files, and do not claim a check you did not run.

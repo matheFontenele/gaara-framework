@@ -1,6 +1,7 @@
 """Gatekeeper skills: the slim ``SKILL.md`` + ``references/`` structural contract.
 
-``g-reviewer``, ``g-tester`` and ``g-debugger`` follow the ``g-security`` shape: a
+``g-reviewer``, ``g-tester`` and ``g-debugger`` follow the ``g-security`` shape, and
+``g-explorer``, ``g-implementer`` and ``g-researcher`` now do too (the rest to follow): a
 short SKILL.md with numbered rules, an intent router and an output contract, plus the
 depth in ``references/`` opened on demand. This pins the shared headings, that a
 numbered rule exists, and that every routed reference file is present. Hermetic:
