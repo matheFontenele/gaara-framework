@@ -9,6 +9,7 @@ to ``gaara doctor``.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import yaml
@@ -17,6 +18,7 @@ from typer.testing import CliRunner
 
 import gaara.cli as cli
 from gaara import registry
+from gaara.adapters import opencode
 from gaara.cli import app
 from gaara.paths import Paths
 
@@ -217,3 +219,77 @@ def test_doctor_stale_shipped_profile_warns(paths: Paths, monkeypatch) -> None:
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0, result.stdout
     assert "profile refresh starter" in result.stdout
+
+
+def _host() -> Path:
+    return Path(os.environ["GAARA_OPENCODE_CONFIG_HOME"])
+
+
+def _install_skill(paths: Paths, slug: str, *, extra: str | None = None) -> Path:
+    """Drop-in a skill, enable + install it; optionally add a second file."""
+    directory = write_skill(paths.skills_dir / slug, body="# Skill\n")
+    if extra is not None:
+        (directory / extra).write_text("# extra\n", encoding="utf-8")
+    assert runner.invoke(app, ["skill", "enable", f"local/{slug}", "--yes"]).exit_code == 0
+    assert runner.invoke(app, ["install"]).exit_code == 0
+    return directory
+
+
+def test_doctor_drift_aggregates_per_component(paths: Paths) -> None:
+    slug = "multi"
+    _install_skill(paths, slug, extra="detalhe-extra.md")
+    (_host() / "skills" / slug / "SKILL.md").write_text("# mutated\n", encoding="utf-8")
+
+    aggregated = cli._aggregate_drift(paths, opencode.inspect(paths))
+    rows = [row for row in aggregated if row["component_id"] == f"local/{slug}"]
+    assert len(rows) == 1, rows
+    assert rows[0]["state"] == "modified"
+    assert rows[0]["files"] == 2
+
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 0, result.stdout
+    assert "modificado" in result.stdout
+
+
+def test_doctor_all_shows_ok_and_default_hides_it(paths: Paths) -> None:
+    slug = "sazio"
+    _install_skill(paths, slug)
+    component_id = f"local/{slug}"
+
+    default = runner.invoke(app, ["doctor"])
+    assert default.exit_code == 0, default.stdout
+    assert "nada divergente" in default.stdout
+
+    shown = runner.invoke(app, ["doctor", "--all"])
+    assert shown.exit_code == 0, shown.stdout
+    assert "nada divergente" not in shown.stdout
+    assert shown.stdout.count(component_id) > default.stdout.count(component_id)
+
+
+def test_doctor_verbose_lists_per_file_rows(paths: Paths) -> None:
+    slug = "detalhado"
+    _install_skill(paths, slug, extra="detalhe-extra.md")
+
+    verbose = runner.invoke(app, ["doctor", "--verbose"])
+    assert verbose.exit_code == 0, verbose.stdout
+    assert "detalhe-extra.md" in verbose.stdout
+    assert "SKILL.md" in verbose.stdout
+
+    # ``--files`` is an alias and the default (aggregated) view hides file names.
+    assert "detalhe-extra.md" in runner.invoke(app, ["doctor", "--files"]).stdout
+    assert "detalhe-extra.md" not in runner.invoke(app, ["doctor"]).stdout
+
+
+def test_doctor_reports_problems_and_exit_code(paths: Paths) -> None:
+    write_agent(paths.agents_dir / AGENT_SLUG, agent_yaml=_agent_yaml())
+    _write_profile(
+        paths,
+        "default",
+        "schema_version: 1\nprofile:\n  name: default\n  host: opencode\n"
+        f"agents:\n  {AGENT_ID}: {{enabled: true}}\n",
+    )
+
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 0, result.stdout
+    assert "problemas:" in result.stdout
+    assert "problemas: 0" not in result.stdout

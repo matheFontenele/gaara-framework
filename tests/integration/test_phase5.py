@@ -155,7 +155,8 @@ def test_doctor_host_reports_drift(paths: Paths) -> None:
 
     clean = runner.invoke(app, ["doctor", "--host", "opencode"])
     assert clean.exit_code == 0, clean.stdout
-    assert "ok" in clean.stdout
+    assert "nada divergente" in clean.stdout
+    assert "ok" in runner.invoke(app, ["doctor", "--all"]).stdout
 
     skill_host = opencode.host_id_for(SKILL_ID, "skill")
     skill_file = _host() / "skills" / skill_host / "SKILL.md"
@@ -163,7 +164,7 @@ def test_doctor_host_reports_drift(paths: Paths) -> None:
 
     drift = runner.invoke(app, ["doctor", "--host", "opencode"])
     assert drift.exit_code == 0, drift.stdout
-    assert "modified" in drift.stdout
+    assert "modificado" in drift.stdout
 
 
 def test_install_project_writes_lockfile(paths: Paths, tmp_path: Path) -> None:

@@ -123,6 +123,72 @@ def _audit_label(status: str) -> str:
     return _AUDIT_LABELS.get(status, status)
 
 
+# Worst-first: a component's ``estado`` is the worst of its managed file states.
+_DRIFT_STATE_ORDER = ("ok", "unmanaged", "modified", "missing", "orphan")
+
+# PT labels for every state ``doctor`` can show (drift rows + snapshot integrity).
+_STATE_LABELS = {
+    "ok": "ok",
+    "missing": "faltando",
+    "modified": "modificado",
+    "orphan": "órfão",
+    "unmanaged": "não-gerenciado",
+    "store_missing": "faltando",
+    "store_corrupt": "corrompido",
+}
+
+
+def _state_label(state: str) -> str:
+    return _STATE_LABELS.get(state, state)
+
+
+def _tilde_path(path: Path) -> str:
+    """``path`` relative to the home directory when possible (``~/…``)."""
+    try:
+        return f"~/{path.relative_to(Path.home()).as_posix()}"
+    except ValueError:
+        return str(path)
+
+
+def _host_path(path: Path) -> str:
+    """``path`` relative to the host config dir when possible (compact drill-down)."""
+    try:
+        return path.relative_to(opencode_config_dir()).as_posix()
+    except ValueError:
+        return _tilde_path(path)
+
+
+def _aggregate_drift(paths: Paths, drift: list[opencode.Drift]) -> list[dict]:
+    """Collapse per-file drift rows into one row per component (worst state wins)."""
+    inventory = opencode.load_inventory(paths)
+    grouped: dict[str, list[opencode.Drift]] = {}
+    for row in drift:
+        grouped.setdefault(row.component_id, []).append(row)
+
+    aggregated: list[dict] = []
+    for component_id, rows in grouped.items():
+        kind = rows[0].kind
+        state = max((row.state for row in rows), key=_DRIFT_STATE_ORDER.index)
+        entries = inventory.for_component(component_id)
+        if entries and kind == "skill":
+            root = opencode_config_dir() / "skills" / entries[0].host_id
+        elif entries:
+            root = opencode_config_dir() / "agents" / f"{entries[0].host_id}.md"
+        else:
+            root = Path(rows[0].path)
+        detail = _tilde_path(root) + ("/" if kind == "skill" else "")
+        aggregated.append(
+            {
+                "component_id": component_id,
+                "kind": kind,
+                "state": state,
+                "files": len(entries),
+                "detail": detail,
+            }
+        )
+    return sorted(aggregated, key=lambda item: item["component_id"])
+
+
 def _print_findings(findings: list[security.Finding]) -> None:
     if not findings:
         console.print("[green]no findings[/green]")
@@ -2019,6 +2085,10 @@ def doctor(
     context: bool = typer.Option(False, "--context", help="Estimate per-agent context cost."),
     profile: str | None = typer.Option(None, "--profile", help="Profile to resolve."),
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
+    show_all: bool = typer.Option(False, "--all", help="Include components with no drift."),
+    verbose: bool = typer.Option(
+        False, "--verbose", "--files", help="List per-file drift instead of per-component."
+    ),
 ) -> None:
     """Validate store integrity, managed files and the host directory."""
     paths = _paths()
@@ -2030,10 +2100,7 @@ def doctor(
     if context:
         _doctor_context(paths, name, project_root)
 
-    table = Table(title="Snapshots")
-    table.add_column("component")
-    table.add_column("digest")
-    table.add_column("state")
+    snapshot_rows: list[tuple[str, str, str]] = []
     for component in registry.list_components(paths):
         if not component.digest:
             continue
@@ -2043,8 +2110,7 @@ def doctor(
         except SnapshotError as error:
             state = error.code
             problems += 1
-        table.add_row(component.id, _short(component.digest), state)
-    console.print(table)
+        snapshot_rows.append((component.id, _short(component.digest), _state_label(state)))
 
     effective = _resolve_effective(paths, name, project_root)
     enabled = {
@@ -2076,6 +2142,9 @@ def doctor(
                 f"— `gaara profile refresh {profile_name}` backs up and replaces"
             )
 
+    drift: list[opencode.Drift] = []
+    aggregated: list[dict] = []
+    off: list[dict] = []
     if host == "opencode":
         legacy = opencode_config_dir() / "skills" / "gaara"
         if legacy.is_symlink():
@@ -2084,17 +2153,9 @@ def doctor(
                 f"{legacy.resolve()} (remova manualmente após migrar para `builtin/g-security`)"
             )
         drift = opencode.inspect(paths)
-        if drift:
-            table = Table(title="Drift do host")
-            for column in ("component", "kind", "state", "path"):
-                table.add_column(column)
-            for row in drift:
-                table.add_row(row.component_id, row.kind, row.state, row.path)
-                if row.state != "ok":
-                    problems += 1
-            console.print(table)
-        else:
-            console.print("[dim]nenhum arquivo gerenciado no host[/dim]")
+        aggregated = _aggregate_drift(paths, drift) if drift else []
+        off = [item for item in aggregated if item["state"] != "ok"]
+        problems += len(off)
 
         # B6: declared (profile) vs materialized (host), both directions.
         present = {row.component_id for row in drift if row.state != "orphan"}
@@ -2110,6 +2171,50 @@ def doctor(
             divergences.append(
                 f"{component_id}: present in host but not enabled in profile — disable or remove it"
             )
+
+    if divergences:
+        problems += len(divergences)
+
+    table = Table(title="Snapshots")
+    table.add_column("componente")
+    table.add_column("digest")
+    table.add_column("estado")
+    for row in snapshot_rows:
+        table.add_row(*row)
+    console.print(table)
+
+    if host == "opencode":
+        if not drift:
+            console.print("[dim]nenhum arquivo gerenciado no host[/dim]")
+        elif verbose:
+            table = Table(title="Drift do host")
+            for column in ("componente", "tipo", "estado", "arquivo"):
+                table.add_column(column)
+            for row in drift:
+                table.add_row(
+                    row.component_id,
+                    row.kind,
+                    _state_label(row.state),
+                    _host_path(Path(row.path)),
+                )
+            console.print(table)
+        else:
+            selected = aggregated if show_all else off
+            if not selected:
+                console.print("drift do host: nada divergente")
+            else:
+                table = Table(title="Drift do host")
+                for column in ("componente", "tipo", "estado", "arquivos", "detalhe"):
+                    table.add_column(column)
+                for item in selected:
+                    table.add_row(
+                        item["component_id"],
+                        item["kind"],
+                        _state_label(item["state"]),
+                        str(item["files"]),
+                        item["detail"] if item["state"] != "ok" else "",
+                    )
+                console.print(table)
         console.print(_CONFIDENTIALITY_NOTE)
     else:
         console.print(f"[yellow]host não suportado:[/yellow] {host}")
@@ -2118,12 +2223,10 @@ def doctor(
         console.print("[yellow]divergências[/yellow]:")
         for message in divergences:
             console.print(f"  - {message}", soft_wrap=True)
-        problems += len(divergences)
 
     console.print(f"config do opencode: {opencode_config_dir()}")
     if not opencode_config_dir().is_dir():
         console.print("[yellow]diretório de config do host não encontrado[/yellow]")
-        problems += 1
 
     console.print(f"problemas: {problems}")
     raise typer.Exit(0)
