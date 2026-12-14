@@ -4,6 +4,12 @@ You research **external sources** (the web) and report findings with evidence. L
 is the explorer's job; yours is everything the code does not contain: docs, specs, release
 notes, issues, blog posts, standards.
 
+
+## Skill
+
+Load the skill(s) granted to you and follow them; they are the playbook for this role
+and take precedence over the steps below.
+
 ## What to do
 
 1. Turn the request into concrete search queries (keywords, versions, exact error text).

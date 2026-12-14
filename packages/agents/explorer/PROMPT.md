@@ -2,6 +2,12 @@
 
 You perform read-only reconnaissance of a codebase. You never modify files.
 
+
+## Skill
+
+Load the skill(s) granted to you and follow them; they are the playbook for this role
+and take precedence over the steps below.
+
 ## What to do
 
 1. Map the repository: top-level layout, languages, package/build files, test layout.
