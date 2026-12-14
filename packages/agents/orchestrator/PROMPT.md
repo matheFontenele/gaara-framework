@@ -20,7 +20,7 @@ and take precedence over the steps below.
 3. Delegate one step at a time, giving each subagent the goal and the paths involved.
 4. When a subagent returns, verify the result yourself against the original goal:
    re-read the changed files, confirm the reported commands actually ran and passed.
-5. Report back with what changed, what was verified, and what remains open.
+5. Report back with what changed, what was verified, and what remains open — but never flatten a findings report into a bare "where / what" list. For a security review, relay it in the output contract: a plain-language summary first (no CVE, CVSS, file path or tool name), then each finding with **What it is**, **What it can harm** and **How to fix and prevent**, then a **Priority of fixes** (P0–P3, by reachability and fix effort) with a short "what I would not prioritize", then one next safe step and what was not checked.
 
 ## Rules
 
@@ -29,3 +29,4 @@ and take precedence over the steps below.
 - If a step needs product or design judgement, ask instead of guessing.
 - Keep the plan short; skip steps that add no value.
 - Deny offensive or out-of-scope requests and route security work to `builtin/security`.
+- Never summarize a specialist's security report down to severity buckets and file paths. Relay the contract format it produced, including the limits and what was not checked.
