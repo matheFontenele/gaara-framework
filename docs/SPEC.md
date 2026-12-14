@@ -27,8 +27,9 @@ id        = origin "/" slug
 origin    = "builtin" | "local"
 ```
 
-- `builtin/*`: componentes empacotados neste repositório, cobertos por teste e por
-  hash esperado no código.
+- `builtin/*`: componentes do pacote inicial, embarcados na wheel em `gaara/_packages`
+  e cobertos por teste e por hash esperado no código. Resolvem-se do pacote embarcado
+  por padrão; `GAARA_PACKAGES_HOME` sobrepõe essa raiz (pack custom/dev).
 - `local/*`: tudo que o usuário importou ou deixou em diretório drop-in — **inclusive**
   o que veio de `.gaara/` de projeto confiado. A procedência distingue os casos (§3).
 

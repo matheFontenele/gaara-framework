@@ -22,6 +22,18 @@ local by default.
   See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - **Availability:** usable for the Linux + OpenCode workflow; interfaces may still change.
 
+## Install
+
+```bash
+pip install <wheel>
+```
+
+A wheel install gives you the `gaara` CLI plus the builtin starter pack (resolved from
+`gaara/_packages` inside the package). For development, install the editable tree with
+`pip install -e ".[dev]"`. To point GAARA at a custom/dev pack instead of the bundled
+one, set `GAARA_PACKAGES_HOME` to a directory with the same layout; the env var
+overrides the bundled pack.
+
 ## Starter pack
 
 The builtin pack ships **10 agents**, each with one default skill named `g-<agent>`.

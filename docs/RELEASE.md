@@ -12,9 +12,10 @@ python -m build
 
 Requires `build` (`pip install build`). Output lands in `dist/`:
 
-- `gaara_framework-0.1.0-py3-none-any.whl` — the **wheel** (runtime only):
-  it ships just `src/gaara/**`. The starter pack under `packages/` is **not**
-  bundled, so `builtin/*` components are absent from a wheel install.
+- `gaara_framework-0.1.0-py3-none-any.whl` — the **wheel** (runtime + pack):
+  it ships `src/gaara/**` plus the starter pack bundled under
+  `gaara/_packages/{agents,skills,profiles}`, so `builtin/*` components and the
+  shipped profile are present in a plain wheel install.
 - `gaara_framework-0.1.0.tar.gz` — the **sdist** (self-contained): it includes
   `src/`, `packages/`, `docs/`, `tests/`, `schemas/`, `pyproject.toml`,
   `README.md`, `CHANGELOG.md`. Installing from the sdist gives you the builtin
@@ -26,32 +27,33 @@ Version is single-sourced from `src/gaara/__init__.py` (`[tool.hatch.version]`).
 
 ```bash
 pip install dist/gaara_framework-0.1.0-py3-none-any.whl
-# or, to get the builtin pack on disk, install/extract the sdist:
+# or install from the sdist:
 pip install dist/gaara_framework-0.1.0.tar.gz
 ```
 
-The console entry point is `gaara` (`gaara.cli:main`).
+The console entry point is `gaara` (`gaara.cli:main`). The wheel bundles the starter
+pack under `gaara/_packages/{agents,skills,profiles}`, so a plain wheel install already
+has the `builtin/*` components and the shipped profile.
 
-## Enable builtins (opt-in)
+## Builtin pack and overrides
 
-Builtin components live under the repo's `packages/` tree and are only visible
-when `GAARA_PACKAGES_HOME` points at a real directory (see
-`src/gaara/builtin.py`). There is no repo-relative guessing:
+Builtin components resolve from the pack bundled in the wheel (`gaara/_packages`). To
+use a custom/dev pack instead, point `GAARA_PACKAGES_HOME` at a directory with the same
+layout (see `src/gaara/builtin.py`); the env var **overrides** the bundled root:
 
 ```bash
-export GAARA_PACKAGES_HOME="<repo>/packages"
+export GAARA_PACKAGES_HOME="<pack-dir>"
 ```
 
-`builtin/*` discovery is **opt-in** and, for this MVP, is deliberately **not**
-bundled into the wheel — set `GAARA_PACKAGES_HOME` to a checkout (or sdist
-extract) that contains `packages/`.
+There is no repo-relative guessing: builtins always come from the bundled pack or the
+explicit override dir.
 
 ## Limitations
 
 - **Linux only.** No macOS/Windows support in the MVP.
 - **Experimental / local.** Not published to PyPI; no marketplace or backend.
-- Builtin auto-discovery requires `GAARA_PACKAGES_HOME`; the wheel ships runtime
-  code only.
+- The wheel ships the starter pack; `GAARA_PACKAGES_HOME` overrides the pack root
+  (custom/dev pack).
 
 ## See also
 
