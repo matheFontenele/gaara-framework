@@ -15,7 +15,7 @@ reference only for the deep case.
 ## Goals
 
 - Every gatekeeper `SKILL.md` carries the same five headings: §1 Scope and limits, §2 Rules
-  (numbered `R1.`… with the anti-pattern each prevents), §3 Intent router (situation →
+  (numbered `R1 —`… with the anti-pattern each prevents), §3 Intent router (situation →
   `references/<file>.md`), §4 Output contract, §5 Action rule.
 - Each routes to exactly the references that exist, one per deep situation.
 - A hermetic structural test pins the shape and that every routed reference is present.
@@ -39,7 +39,7 @@ reference only for the deep case.
 ```
 
 - §1 — what the skill does / does not do (read-only posture where applicable).
-- §2 — numbered rules `R1.` `R2.` … each with the anti-pattern it prevents.
+- §2 — numbered rules `R1 —` `R2 —` … each with the anti-pattern it prevents.
 - §3 — "open only the reference that matches the task", a short route table; only
   references that exist are listed.
 - §4 — the finding/report contract, kept here like `g-security` §6/§8.

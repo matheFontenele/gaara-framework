@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS_DIR = ROOT / "packages" / "skills"
 
@@ -33,25 +35,32 @@ SHARED_HEADINGS = (
 )
 
 
-def _frontmatter(text: str) -> str:
-    """Text between the first two ``---`` fences (the YAML block)."""
+def _frontmatter(text: str) -> dict:
+    """The YAML block between the first two ``---`` fences, parsed."""
     start = text.index("---") + 3
     end = text.index("---", start)
-    return text[start:end]
+    return yaml.safe_load(text[start:end])
 
 
 def test_shared_headings_and_frontmatter() -> None:
     for skill_id in SKILLS:
-        text = (SKILLS_DIR / skill_id / "SKILL.md").read_text(encoding="utf-8")
+        skill_dir = SKILLS_DIR / skill_id
+        text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
 
         frontmatter = _frontmatter(text)
-        assert "name:" in frontmatter, f"{skill_id}: frontmatter lacks name:"
-        assert "description:" in frontmatter, f"{skill_id}: frontmatter lacks description:"
+        assert frontmatter.get("name"), f"{skill_id}: frontmatter lacks name:"
+        assert frontmatter.get("description"), f"{skill_id}: frontmatter lacks description:"
 
         for heading in SHARED_HEADINGS:
             assert heading in text, f"{skill_id}: missing heading {heading!r}"
 
         assert re.search(r"\bR1\b", text), f"{skill_id}: no numbered rule R1"
+        assert "Anti-pattern" in text, f"{skill_id}: no Anti-pattern markers"
+
+        manifest = yaml.safe_load((skill_dir / "skill.yaml").read_text(encoding="utf-8"))
+        assert manifest["description"] == frontmatter["description"], (
+            f"{skill_id}: description differs between SKILL.md and skill.yaml"
+        )
 
 
 def test_references_are_routed_and_exist() -> None:
@@ -66,3 +75,8 @@ def test_references_are_routed_and_exist() -> None:
             assert (skill_dir / "references" / filename).is_file(), (
                 f"{skill_id}: references/{filename} is missing"
             )
+
+        refs_on_disk = {p.name for p in (skill_dir / "references").glob("*.md")}
+        assert refs_on_disk == set(EXPECTED_REFS[skill_id]), (
+            f"{skill_id}: orphan/unlisted references {refs_on_disk ^ set(EXPECTED_REFS[skill_id])}"
+        )
