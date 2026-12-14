@@ -332,11 +332,20 @@ export default Plugin.define({
       }
     };
 
+    const displayWidth = () => {
+      const w = context.renderer?.width;
+      const base = typeof w === "number" && w > 0 ? w : 80;
+      return Math.min(72, Math.max(40, Math.floor(base)));
+    };
+
     const runGaara = (args) => {
       const runner = runnerCommand();
       if (!runner) return { ok: false, out: "runner ausente — rode `gaara plugin install`" };
       try {
-        const result = spawnSync(runner[0], [...runner.slice(1), ...args], { encoding: "utf8" });
+        const result = spawnSync(runner[0], [...runner.slice(1), ...args], {
+          encoding: "utf8",
+          env: { ...process.env, COLUMNS: String(displayWidth()) },
+        });
         const out = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
         return { ok: result.status === 0, out };
       } catch (error) {
