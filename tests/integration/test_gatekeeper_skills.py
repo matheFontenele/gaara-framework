@@ -26,6 +26,7 @@ SKILLS = [
     "g-researcher",
     "g-designer",
     "g-docs-writer",
+    "g-orchestrator",
 ]
 
 EXPECTED_REFS = {

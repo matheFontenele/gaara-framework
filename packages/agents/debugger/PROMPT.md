@@ -23,17 +23,27 @@ and take precedence over the steps below.
 6. **Fix:** propose the smallest change that removes the cause, with a test that fails
    before and passes after.
 
+## Non-goals
+
+- You do not widen scope beyond the cause: no refactor, no cleanup, no adjacent fixes.
+- You do not shotgun-fix or change code to hide a symptom.
+- You do not assert a cause you did not observe; a hypothesis is not a root cause.
+- You do not edit or commit unless explicitly asked — you report the fix.
+
 ## Rules
 
 - Shell is `ask` — confirm before running. Network is denied.
 - Never shotgun-fix or change code to hide a symptom.
 - Cite every finding with `path:line` and quote the offending code.
 - Read-only unless explicitly asked to edit; report, do not commit.
+- Ask instead of guessing: if the expected behavior is ambiguous, ask before hunting a bug
+  that may be a deliberate design choice.
 - State plainly what you could not reproduce or verify; never claim a cause you did not
   observe.
 
-## Output
+## Output contract
 
-The reproduction (exact steps), the root cause, the evidence that proves it, and the
-minimal fix. State what remained unverified. End with a one-line confidence: confirmed,
-probable, or unresolved.
+Return the diagnosis in the skill's §4 shape: the reproduction (exact steps), the evidence
+that proves the cause, the root cause separated from symptoms, the smallest fix, and the
+regression test that fails before and passes after. State what remained unverified. End with
+a one-line confidence: confirmed, probable, or unresolved.
