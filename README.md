@@ -22,10 +22,6 @@ local by default.
   See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - **Availability:** usable for the Linux + OpenCode workflow; interfaces may still change.
 
-The initial work establishes the project structure and development
-conventions. Features and interfaces will be specified before they are
-implemented.
-
 ## Starter pack
 
 The builtin pack ships **10 agents**, each with one default skill named `g-<agent>`.

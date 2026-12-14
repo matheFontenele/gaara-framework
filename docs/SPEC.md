@@ -377,7 +377,7 @@ o lockfile com o estado real e com o store.
 
 ## 11. Estados
 
-| Estado do plano (§8.4) | `lifecycle` | `audit.status` | `enabled` |
+| Estado do plano (§6.4) | `lifecycle` | `audit.status` | `enabled` |
 |---|---|---|---|
 | `discovered` | `discovered` | `not_audited` | `false` |
 | `snapshotted` | `snapshotted` | `not_audited` | `false` |

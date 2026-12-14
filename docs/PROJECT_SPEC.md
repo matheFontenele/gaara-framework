@@ -1,7 +1,7 @@
 # PROJECT_SPEC — GAARA Framework
 
 > Produto, escopo e critérios de aceite. Contratos técnicos: `docs/SPEC.md`.
-> Plano de origem: `PLANO_GAARA_FRAMEWORK_v0.3 (1).md` (este documento o interpreta; em
+> Plano de origem: `docs/planning/PLANO_GAARA_FRAMEWORK_v0.3.md` (este documento o interpreta; em
 > conflito, o plano vence e a diferença deve ser registrada no CHANGELOG de docs).
 
 ## 1. Problema
