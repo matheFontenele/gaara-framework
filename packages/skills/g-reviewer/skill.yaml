@@ -1,6 +1,6 @@
 schema_version: 1
 id: builtin/g-reviewer
 name: Code Review
-description: Review a change for correctness, clarity, tests and maintainability, with actionable findings.
+description: Review a change for correctness, clarity, tests and maintainability, with actionable findings. Use to review a diff, PR or patch — correctness and edge cases, error handling, test coverage, naming, conventions and blast radius. Reports each finding as path:line with a severity, the smallest fix and a confidence, and ends with an approve / approve-with-nits / request-changes verdict. Read-only apart from running lint and tests.
 tags: [coding, quality]
 entrypoint: SKILL.md
