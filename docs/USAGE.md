@@ -122,11 +122,9 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
 | `skill unassign SKILL AGENT` | remove the assignment |
 
 A skill may ship a `references/` directory for progressive disclosure: the host loads
-`SKILL.md` first and opens a routed reference file only when the deep case is needed. The
-gatekeeper skills `g-reviewer`, `g-tester` and `g-debugger` each ship `references/`
-(reviewer: severity, checklists, report templates, test review; tester: levels,
-flaky, test quality, coverage; debugger: method, taxonomy, instrumentation,
-regression test).
+`SKILL.md` first and opens a routed reference file only when the deep case is needed. Every
+gatekeeper-shaped skill — the nine non-security builtin skills — ships `references/` and
+routes to it from the `SKILL.md`.
 
 ### `agent skills` (agent-centric)
 
