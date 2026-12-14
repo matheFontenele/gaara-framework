@@ -10,7 +10,7 @@
   "builtin/g-implementer": "sha256:5c6853b818ff858371f191abba25fd27b1c3900c0874ebcabc92eeb2452a8a44",
   "builtin/g-orchestrator": "sha256:d665dceeeee2a59bc7b70bc7073e7cec95a59c18718d192e54a73731e381667b",
   "builtin/g-researcher": "sha256:95dc50370ac0ef73bf479f3c6db7715a449b3e8255666d60d1db16fb3eef4361",
-  "builtin/g-reviewer": "sha256:783571644090bbc37e41086d6099b6b184e9a3cb4a2be06193c6dd08aa7337ba",
+  "builtin/g-reviewer": "sha256:1f4dba590be6c55d2a56f88822460219ca4b5a5b5c51cfa615fb6ef6c18c524f",
   "builtin/g-security": "sha256:5732019dfce6fbfcf046af330ec22b822abcc646b2c13c97411d9891fe6dac3e",
   "builtin/g-tester": "sha256:6f3eaf65db8439900a7ec4c6d015db69ddb04cd3830d089d055b9b124d812b26",
   "builtin/implementer": "sha256:97c26912637ffb15671397ad0b458903abf0b47ef78372596fefdcabd1371541",

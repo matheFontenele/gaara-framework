@@ -36,6 +36,8 @@ Open **only** the reference that matches the task — not all of them.
 |---|---|
 | Deciding how severe a finding is; blocker vs major vs minor vs nit; when in doubt | `references/severity.md` |
 | Reviewing a specific kind of change — API/contract, migration, concurrency, input/security boundary, performance, error handling, config | `references/checklists.md` |
+| Writing the finding/verdict: phrasing, worked examples, ordering, tone | `references/report-templates.md` |
+| Reviewing the tests in a change — behavior vs implementation, tautology, edge/failure cases | `references/tests-review.md` |
 | The common case: a small, self-contained diff with an obvious shape | This file only. Do not open a reference. |
 
 ## 4. Output contract
