@@ -62,6 +62,10 @@ extend-immutable-calls = ["typer.Argument", "typer.Option"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Bare `pytest` (what CI runs) does not add the repo root to sys.path, so the
+# `tests` package is not importable (e.g. `from tests.conftest import ...`).
+# `python -m pytest` masks this; set pythonpath so both forms collect.
+pythonpath = ["."]
 # No --cov here on purpose: plain `pytest` stays fast. CI runs coverage as an
 # explicit command (`pytest --cov=gaara --cov-report=term-missing`).
 addopts = "-q"
