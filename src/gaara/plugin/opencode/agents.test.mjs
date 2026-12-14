@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, modelLabel, parseAgentSkillsJson, runningSubagents, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, modelLabel, parseAgentSkillsJson, runningSubagents, runningSubagentsFromMessages, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -198,6 +198,47 @@ test("runningSubagents de-dupes and tolerates undefined / non-array", () => {
   assert.deepEqual(runningSubagents(parts), ["explorer", "reviewer"]);
   assert.deepEqual(runningSubagents(undefined), []);
   assert.deepEqual(runningSubagents(null), []);
+});
+
+test("runningSubagentsFromMessages reads running subagent from assistant inline content", () => {
+  const messages = [
+    {
+      type: "assistant",
+      content: [
+        { type: "tool", name: "subagent", state: { status: "running", input: { agent: "gaara-explorer" } } },
+      ],
+    },
+  ];
+  assert.deepEqual(runningSubagentsFromMessages(messages), ["gaara-explorer"]);
+});
+
+test("runningSubagentsFromMessages ignores completed subagent tools", () => {
+  const messages = [
+    {
+      type: "assistant",
+      content: [
+        { type: "tool", name: "subagent", state: { status: "completed", input: { agent: "gaara-explorer" } } },
+      ],
+    },
+  ];
+  assert.deepEqual(runningSubagentsFromMessages(messages), []);
+});
+
+test("runningSubagentsFromMessages ignores user messages", () => {
+  const messages = [
+    { type: "user", content: [{ type: "tool", state: { status: "running", input: { agent: "x" } } }] },
+  ];
+  assert.deepEqual(runningSubagentsFromMessages(messages), []);
+});
+
+test("runningSubagentsFromMessages ignores messages without content", () => {
+  assert.deepEqual(runningSubagentsFromMessages([{ type: "assistant" }]), []);
+});
+
+test("runningSubagentsFromMessages tolerates empty / non-array", () => {
+  assert.deepEqual(runningSubagentsFromMessages([]), []);
+  assert.deepEqual(runningSubagentsFromMessages(undefined), []);
+  assert.deepEqual(runningSubagentsFromMessages(null), []);
 });
 
 test("spinnerFrame cycles frames in order and wraps", () => {

@@ -222,6 +222,25 @@ export function runningSubagents(parts) {
 }
 
 /**
+ * Running subagent ids from OpenCode v2 projected messages. Assistant messages
+ * carry inline `content`: tool entries are `{type:"tool", name, state:{status,input}}`
+ * and the delegation tool names the agent in `state.input.agent`. Non-assistant
+ * messages and those without `content` are skipped. Bad/non-array input yields `[]`.
+ * @param {Array<object> | undefined} messages
+ * @returns {string[]}
+ */
+export function runningSubagentsFromMessages(messages) {
+  if (!Array.isArray(messages)) return [];
+  const parts = [];
+  for (const message of messages) {
+    if (message && message.type === "assistant" && Array.isArray(message.content)) {
+      for (const entry of message.content) parts.push(entry);
+    }
+  }
+  return runningSubagents(parts);
+}
+
+/**
  * Rotating hollow-circle frames for the agent in use. Advanced one per tick.
  * @type {string[]}
  */

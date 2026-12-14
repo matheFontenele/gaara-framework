@@ -4,11 +4,11 @@
 // to the GAARA CLI. Reads host data; only writes through the CLI. Fail-safe if APIs missing.
 import { Plugin } from "@opencode/plugin/tui";
 import { createSignal, For, Show } from "solid-js";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, parseAgentSkillsJson, runningSubagents, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, parseAgentSkillsJson, runningSubagentsFromMessages, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const SPIN_MS = 120;
@@ -76,32 +76,14 @@ export default Plugin.define({
     const timer = setInterval(refresh, REFRESH_MS);
     const spinTimer = setInterval(() => setSpinTick((value) => value + 1), SPIN_MS);
 
-    // Light poller: read the MAIN session's in-progress delegation tool parts to find
-    // subagents that are running in a child session, so their agent row also spins.
+    // Light poller: read the MAIN session's projected messages to find subagents
+    // running in a child session, so their agent row also spins.
     const busyTimer = setInterval(() => {
       try {
-        const data = context.data ?? {};
-        const session = data.session;
-        const messagesOf = session?.messages;
-        const messagesFn =
-          typeof messagesOf === "function"
-            ? messagesOf.bind(session)
-            : typeof session?.message === "function"
-              ? session.message.bind(session)
-              : typeof data.state?.session?.messages === "function"
-                ? data.state.session.messages.bind(data.state.session)
-                : null;
-        const partOf = [data.part, data.message?.part, data.state?.part].find(
-          (fn) => typeof fn === "function",
-        );
-        if (!messagesFn || typeof partOf !== "function" || !currentSessionID) return;
-        const messages = messagesFn(currentSessionID) ?? [];
-        const parts = [];
-        for (const message of messages.slice(-12)) {
-          const ps = partOf(message.id) ?? [];
-          for (const part of ps) parts.push(part);
-        }
-        setBusy(new Set(runningSubagents(parts)));
+        const list = context.data?.session?.message?.list;
+        if (typeof list !== "function" || !currentSessionID) return;
+        const messages = context.data.session.message.list(currentSessionID) ?? [];
+        setBusy(new Set(runningSubagentsFromMessages(messages.slice(-12))));
       } catch {
         // keep the last known busy set; never break the panel
       }
@@ -488,7 +470,7 @@ export default Plugin.define({
     // refresh tick also covers it if this event name is unavailable in a given host).
     let stopSwitch = () => {};
     try {
-      stopSwitch = context.data.on?.("session.next.agent.switched", bump) ?? (() => {});
+      stopSwitch = context.data.on?.("session.agent.selected", bump) ?? (() => {});
     } catch {
       stopSwitch = () => {};
     }
@@ -510,68 +492,6 @@ export default Plugin.define({
           active = context.data.session.get?.(sessionID)?.agent ?? "";
         } catch {
           active = "";
-        }
-        if (process.env.GAARA_PANEL_DUMP) {
-          try {
-            writeFileSync(
-              process.env.GAARA_PANEL_DUMP,
-              JSON.stringify(
-                {
-                  profile: profileName(),
-                  active,
-                  busy: [...busy()],
-                  rows,
-                  debug: (() => {
-                    try {
-                      const d = context.data ?? {};
-                      const sess = d.session ?? {};
-                      const partOf = d.part ?? d.message?.part ?? d.state?.part;
-                      const trim = (value) =>
-                        typeof value === "string" ? value.slice(0, 300) : value;
-                      let messages = [];
-                      try {
-                        const msgs =
-                          (typeof sess.messages === "function"
-                            ? sess.messages(currentSessionID)
-                            : []) || [];
-                        messages = msgs.slice(-12).map((m) => ({
-                          id: m.id,
-                          role: m.role,
-                          agent: m.agent,
-                          parts: (typeof partOf === "function"
-                            ? (partOf(m.id) ?? [])
-                            : []
-                          ).map((p) => ({
-                            type: p.type,
-                            tool: p.tool,
-                            status: p.state?.status,
-                            inputKeys: p.state?.input ? Object.keys(p.state.input) : [],
-                            input: trim(p.input ?? p.state?.input ?? undefined),
-                            title: p.title,
-                          })),
-                        }));
-                      } catch {}
-                      return {
-                        dataKeys: Object.keys(d),
-                        sessionKeys: Object.keys(sess),
-                        partAccessors: {
-                          part: typeof d.part,
-                          messagePart: typeof d.message?.part,
-                          statePart: typeof d.state?.part,
-                        },
-                        locationKeys: Object.keys(d.location ?? {}),
-                        messages,
-                      };
-                    } catch (e) {
-                      return { error: String(e) };
-                    }
-                  })(),
-                },
-                null,
-                2,
-              ),
-            );
-          } catch {}
         }
         return (
           <box flexDirection="column">
