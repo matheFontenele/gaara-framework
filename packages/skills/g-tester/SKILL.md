@@ -36,6 +36,8 @@ Open **only** the reference that matches the task — not both.
 |---|---|
 | Choosing a level (unit / integration / e2e); deciding what is worth testing and what is not | `references/levels.md` |
 | A test is flaky or slow; retry, quarantine or wait policy; nondeterminism | `references/flaky.md` |
+| Writing or reviewing a single test's quality — structure, naming, mocks, what it asserts | `references/test-quality.md` |
+| What coverage and mutation testing do and don't prove; reading a coverage number | `references/coverage.md` |
 | The common case: add or run a focused check for a change already understood | This file only. Do not open a reference. |
 
 ## 4. Output contract

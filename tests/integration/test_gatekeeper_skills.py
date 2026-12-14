@@ -21,7 +21,7 @@ SKILLS = ["g-reviewer", "g-tester", "g-debugger"]
 
 EXPECTED_REFS = {
     "g-reviewer": ["severity.md", "checklists.md", "report-templates.md", "tests-review.md"],
-    "g-tester": ["levels.md", "flaky.md"],
+    "g-tester": ["levels.md", "flaky.md", "test-quality.md", "coverage.md"],
     "g-debugger": ["method.md", "taxonomy.md"],
 }
 
