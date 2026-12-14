@@ -1,5 +1,9 @@
 # GAARA Framework
 
+[![Live site](https://img.shields.io/badge/live-site-blue)](https://gaara-landing.matheusfontenele979700.workers.dev/)
+
+> **Website:** https://gaara-landing.matheusfontenele979700.workers.dev/
+
 GAARA is a local-first agent and skill manager for organizing reusable
 agent configurations and skills on a developer's machine.
 
