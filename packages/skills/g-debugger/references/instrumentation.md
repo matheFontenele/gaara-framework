@@ -6,7 +6,7 @@
 
 ## 1. Add the smallest probe at the suspect point
 
-One probe at the boundary where the value is still good and where it is already bad — the bug lives between the two.
+Bisect toward the failing line with a single probe — see the per-class "Probe" in `references/taxonomy.md` for *where* to put it.
 
 - **Log / print** the concrete value: the variable, its type, its length. `print(f"id={id!r} type={type(id)}")` beats `print("here")`.
 - **A trace** (a stack dump, a call trace) when you don't yet know which path runs.

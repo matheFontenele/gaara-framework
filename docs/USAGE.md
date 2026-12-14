@@ -123,9 +123,10 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
 
 A skill may ship a `references/` directory for progressive disclosure: the host loads
 `SKILL.md` first and opens a routed reference file only when the deep case is needed. The
-gatekeeper skills `g-reviewer`, `g-tester` and `g-debugger` now ship `references/`
-(severity rubric, checklists, test-level matrix, flaky policy, debugging method and
-taxonomy).
+gatekeeper skills `g-reviewer`, `g-tester` and `g-debugger` each ship `references/`
+(reviewer: severity, checklists, report templates, test review; tester: levels,
+flaky, test quality, coverage; debugger: method, taxonomy, instrumentation,
+regression test).
 
 ### `agent skills` (agent-centric)
 

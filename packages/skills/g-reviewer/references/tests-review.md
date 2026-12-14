@@ -64,5 +64,5 @@ Match the tests to what the change actually does.
 
 - No tests for trivia: trivial accessors, constants, generated code, the standard library.
 - No test "for line coverage" that asserts nothing meaningful.
-- No second level re-covering a path an existing test already proves — cover the *seam* instead (see `references/checklists.md`).
+- No second level re-covering a path an existing test already proves — cover the *seam* instead, the boundary where the two units meet.
 - Do not block the change on a test the project's own conventions do not require.

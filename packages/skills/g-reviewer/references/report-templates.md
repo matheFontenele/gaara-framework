@@ -32,6 +32,8 @@ Then a short **Not checked** line for anything unverified: "Did not run the e2e 
 
 ## 3. Worked example comments
 
+The shape — quote, consequence, fix, confidence — is the point; the level it illustrates does not change it.
+
 **A blocker — quote, consequence, fix, no hedging.**
 ```
 src/api/delete.py:42 — blocker
@@ -42,18 +44,7 @@ Smallest fix:   load via filter_by(id=account_id, owner=current_user.id); 404 if
 Confidence:     high — traced the handler and both callers in this session.
 ```
 
-**A major — a defect that bites soon, stated without drama.**
-```
-src/jobs/retry.py:18 — major
-Problem:        except Exception: retry() also catches TypeError, so a bad
-                payload retries forever instead of failing fast.
-Why it matters: the real bug hides behind an infinite loop and a growing log.
-Smallest fix:   catch the transient error type; let the rest propagate.
-Confidence:     medium — inferred from the signature; confirm the raised type.
-```
-
-**A nit — marked optional, one line, no lecture:**
-`src/jobs/retry.py:5 — nit (optional)` — Problem: local `d` holds the parsed deadline; the file spells it out elsewhere. Fix: rename `d` to `deadline`.
+The **major** and **nit** comments follow the same shape — the full worked example at every level lives in `references/severity.md`.
 
 **A question — when you cannot yet name the consequence:**
 `src/cache/store.py:31 — question` — "The entry is written before the lock is taken. Is eviction meant to run concurrently? If concurrent, two writers can double-insert; if single-writer, ignore this." A question is not a finding and carries no severity; it converts to one once you know the answer.
