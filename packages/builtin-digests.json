@@ -3,7 +3,7 @@
   "builtin/designer": "sha256:44635ac9beb58268962a068ac683dcd094bb8345d4ca99b2acb1ec3521ad8848",
   "builtin/docs-writer": "sha256:198f51e6782a5810cbd6d6cc0e1aa9be94f473a1f34e109820bb422af4988285",
   "builtin/explorer": "sha256:73cb239870743658ba0fb574d108710bb41e3b1d84634c2366eac49287921a52",
-  "builtin/g-debugger": "sha256:0726d21faaa67bcd6e3e46e99d997ab7289583d311bf8ff48838c74236fa4f64",
+  "builtin/g-debugger": "sha256:3d8d8bf758b90b62502a52381f54bfea5918e2fd650815bec86d798e616d29e1",
   "builtin/g-designer": "sha256:138ff904f64deda530ff56d569ac07f109494b109b2232ada9734ce4682acef5",
   "builtin/g-docs-writer": "sha256:98d2da4a69152a3b53e8c638a090952a7a74b6a9c80ad310a40aec9f6b04217b",
   "builtin/g-explorer": "sha256:a6dacca5072ec173ae7010fe8ba2314138757d08e886347b72858f71d5f07ebd",

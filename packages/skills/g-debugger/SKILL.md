@@ -36,6 +36,8 @@ Open **only** the reference that matches the task — not both.
 |---|---|
 | Forming/testing hypotheses, bisecting, telling root cause from symptom, observed vs inferred | `references/method.md` |
 | Classifying where the failure comes from — build/config, logic, environment, flaky/time, dependency, data — and how to localize each | `references/taxonomy.md` |
+| How to observe: where to probe, keeping behavior unchanged, temporary scaffolding to remove | `references/instrumentation.md` |
+| Writing the test that locks the fix — fails before, passes after | `references/regression-test.md` |
 | The common case: a small failure already isolated, with an obvious next probe | This file only. Do not open a reference. |
 
 ## 4. Output contract
