@@ -546,7 +546,13 @@ def inspect(paths: Paths) -> list[Drift]:
         if (
             kind == "skill"
             and root.is_dir()
-            and any(p.is_file() and str(p) not in tracked for p in root.rglob("*"))
+            and any(
+                p.is_file()
+                and str(p) not in tracked
+                and "__pycache__" not in p.parts
+                and p.suffix not in {".pyc", ".pyo"}
+                for p in root.rglob("*")
+            )
         ):
             drifts.append(
                 Drift(component_id=component_id, kind=kind, path=str(root), state="unmanaged")

@@ -353,6 +353,21 @@ def test_inspect_states(paths: Paths, tmp_path: Path) -> None:
     assert ("agent", "orphan") in _states(paths)
 
 
+def test_inspect_ignores_pycache(paths: Paths, tmp_path: Path) -> None:
+    skill = _skill(_snapshot_skill(paths, tmp_path, "skill-src"))
+    desired = DesiredState(skills=(skill,))
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+    root = opencode.opencode_config_dir() / "skills" / "minha"
+    cache = root / "__pycache__"
+    cache.mkdir()
+    (cache / "mod.cpython-312.pyc").write_bytes(b"\x00")
+    assert ("skill", "unmanaged") not in _states(paths)
+
+    (root / "extra.py").write_text("x", encoding="utf-8")
+    assert ("skill", "unmanaged") in _states(paths)
+
+
 def test_inspect_is_sorted(paths: Paths, tmp_path: Path) -> None:
     skill = _skill(_snapshot_skill(paths, tmp_path, "skill-src"), slug="aaa")
     agent = _agent(_snapshot_agent(paths, tmp_path, "agent-src"), slug="bbb")
