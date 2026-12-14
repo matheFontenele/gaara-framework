@@ -170,6 +170,7 @@ _DOCTOR_WEIGHTS = {
     "enabled_not_snapshotted": 10,  # enabled in profile but never snapshotted
     "profile_divergent": 5,  # global profile differs from the shipped pack
     "enabled_not_hosted": 5,  # enabled+snapshotted but absent from the host
+    "hosted_not_enabled": 5,  # in host but not enabled in profile (inverse of enabled_not_hosted)
 }
 
 # Drift component state → weight key (``ok`` deducts nothing).
@@ -2209,6 +2210,7 @@ def doctor(
                         "— run `gaara install`"
                     )
         for component_id in sorted(present - (enabled["agent"] | enabled["skill"])):
+            deduction += _DOCTOR_WEIGHTS["hosted_not_enabled"]
             divergences.append(
                 f"{component_id}: present in host but not enabled in profile — disable or remove it"
             )

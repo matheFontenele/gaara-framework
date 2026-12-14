@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 import yaml
@@ -338,6 +339,21 @@ def test_doctor_health_score_drops_on_divergence(paths: Paths) -> None:
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0, result.stdout
     assert "saúde: 90/100 (saudável) · 1 problemas" in result.stdout
+
+
+def test_doctor_hosted_not_enabled_counts_and_drops_health(paths: Paths) -> None:
+    slug = "hospedado"
+    _install_skill(paths, slug)
+    assert runner.invoke(app, ["skill", "disable", f"local/{slug}"]).exit_code == 0
+
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 0, result.stdout
+    assert f"local/{slug}: present in host but not enabled in profile" in result.stdout
+    assert "problemas: 1" in result.stdout
+
+    match = re.search(r"saúde: (\d+)/100", result.stdout)
+    assert match is not None, result.stdout
+    assert int(match.group(1)) < 100
 
 
 def test_doctor_health_score_attention_band(paths: Paths, monkeypatch) -> None:
