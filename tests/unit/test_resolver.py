@@ -164,8 +164,8 @@ def test_resolve_models_are_carried_and_project_overrides(paths: Paths, tmp_path
     _write_profile(
         paths,
         models={
-            "local/agent-a": "9router/lite-models",
-            "local/agent-b": "9router/Alucom",
+            "local/agent-a": "provider-a/model-lite",
+            "local/agent-b": "provider-a/model-a",
         },
     )
     project = _project(
@@ -179,7 +179,7 @@ def test_resolve_models_are_carried_and_project_overrides(paths: Paths, tmp_path
     # Project overrides the shared key; the global-only key survives.
     assert effective.models == {
         "local/agent-a": "openai/gpt-4o",
-        "local/agent-b": "9router/Alucom",
+        "local/agent-b": "provider-a/model-a",
     }
 
 

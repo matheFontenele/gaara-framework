@@ -148,7 +148,7 @@ def test_agent_artifact_emits_model(paths: Paths) -> None:
                 description="Agente com modelo",
                 mode="subagent",
                 prompt_path="PROMPT.md",
-                model="9router/Alucom",
+                model="provider-a/model-a",
             ),
         )
     )
@@ -158,8 +158,10 @@ def test_agent_artifact_emits_model(paths: Paths) -> None:
         encoding="utf-8"
     )
 
-    assert text.count("model: 9router/Alucom") == 1
-    assert text.index("mode:") < text.index("model: 9router/Alucom") < text.index("permissions:")
+    assert text.count("model: provider-a/model-a") == 1
+    assert (
+        text.index("mode:") < text.index("model: provider-a/model-a") < text.index("permissions:")
+    )
     frontmatter = text[len("---\n") :].partition("\n---\n")[2]
     assert frontmatter.encode() == prompt  # body still verbatim
 

@@ -176,14 +176,14 @@ def test_agent_model_emitted_only_when_set(paths: Paths, tmp_path: Path) -> None
         description="Agente",
         mode="subagent",
         prompt_path="PROMPT.md",
-        model="9router/Alucom",
+        model="provider-a/model-a",
     )
     desired = DesiredState(agents=(with_model,))
     opencode.apply(paths, opencode.plan(paths, desired), desired)
     text = (opencode.opencode_config_dir() / "agents" / "gaara-local-meu.md").read_text(
         encoding="utf-8"
     )
-    assert "model: 9router/Alucom" in text
+    assert "model: provider-a/model-a" in text
 
     without = DesiredAgent(
         component_id="local/outro",

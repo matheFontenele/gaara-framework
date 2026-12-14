@@ -142,13 +142,13 @@ def test_profile_model_accepts_valid_models() -> None:
             "schema_version": 1,
             "profile": {"name": "default"},
             "models": {
-                "builtin/orchestrator": "9router/lite-models",
+                "builtin/orchestrator": "provider-a/model-lite",
                 "local/pesquisador": "openai/gpt-4o@2024-05-13",
             },
         }
     )
     assert model.models == {
-        "builtin/orchestrator": "9router/lite-models",
+        "builtin/orchestrator": "provider-a/model-lite",
         "local/pesquisador": "openai/gpt-4o@2024-05-13",
     }
 
@@ -160,12 +160,12 @@ def test_profile_model_rejects_bad_model_key(bad_key: str) -> None:
             {
                 "schema_version": 1,
                 "profile": {"name": "default"},
-                "models": {bad_key: "9router/lite-models"},
+                "models": {bad_key: "provider-a/model-lite"},
             }
         )
 
 
-@pytest.mark.parametrize("bad_model", ["lite-models", "9router/", "/x", "9router lite"])
+@pytest.mark.parametrize("bad_model", ["model-lite", "provider-a/", "/x", "provider-a lite"])
 def test_profile_model_rejects_bad_model_value(bad_model: str) -> None:
     with pytest.raises(ValidationError):
         ProfileModel.model_validate(

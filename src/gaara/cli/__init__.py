@@ -1985,7 +1985,7 @@ def agent_skills_remove(
 @model_app.command("set")
 def agent_model_set(
     agent: str = typer.Argument(..., help="Agent id or short name, e.g. orchestrator."),
-    model: str = typer.Argument(..., help="provider/model, e.g. 9router/Alucom."),
+    model: str = typer.Argument(..., help="provider/model, e.g. provider/model."),
     apply: bool = typer.Option(False, "--apply", help="Also install (materialize) now."),
     profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
     project: str | None = typer.Option(None, help="Project root to include if trusted."),

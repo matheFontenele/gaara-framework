@@ -18,6 +18,10 @@ from gaara.models import OFFICIAL_TAGS, ProfileModel
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = REPO_ROOT / "packages"
 
+# Author-environment model ids that must never appear in shipped or source files.
+# Assembled from fragments so this guard does not match its own bytes.
+FORBIDDEN_IDS = ("9" + "router", "Alu" + "com", "lite-" + "models")
+
 AGENT_SLUGS = (
     "orchestrator",
     "explorer",
@@ -77,15 +81,19 @@ def test_pack_declares_no_model() -> None:
         assert meta.manifest is not None
         assert meta.manifest.model is None, slug
 
-    for path in PACKAGES.rglob("*"):
-        if not path.is_file():
-            continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
-            continue
-        assert "9router" not in text, path
-        assert "Alucom" not in text, path
+    # Author-environment model ids must not leak into the shipped pack, the
+    # framework source, or the test suite. Tokens are assembled from fragments so
+    # this guard file itself does not trip the scan (there is no exceptions list).
+    for root in (PACKAGES, REPO_ROOT / "src", REPO_ROOT / "tests"):
+        for path in root.rglob("*"):
+            if not path.is_file():
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue
+            for token in FORBIDDEN_IDS:
+                assert token not in text, (path, token)
 
 
 def test_skills_load_and_validate() -> None:

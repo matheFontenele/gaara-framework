@@ -19,9 +19,9 @@ test("toggleInSet adds then removes an id without mutating the input", () => {
 });
 
 test("modelLabel formats provider/id or empty", () => {
-  assert.equal(modelLabel({ providerID: "9router", id: "Alucom" }), "9router/Alucom");
+  assert.equal(modelLabel({ providerID: "provider-a", id: "model-a" }), "provider-a/model-a");
   assert.equal(modelLabel(undefined), "");
-  assert.equal(modelLabel({ providerID: "9router" }), "");
+  assert.equal(modelLabel({ providerID: "provider-a" }), "");
 });
 
 test("skillNames keeps allowed concrete skills, drops the wildcard, de-dupes, sorts", () => {
@@ -39,33 +39,33 @@ test("skillNames keeps allowed concrete skills, drops the wildcard, de-dupes, so
 
 test("gaaraAgents keeps only gaara-*; primary first, then sorted; carries skills", () => {
   const input = [
-    { id: "orchestrator", mode: "primary", model: { providerID: "9router", id: "Alucom" } },
+    { id: "orchestrator", mode: "primary", model: { providerID: "provider-a", id: "model-a" } },
     {
       id: "gaara-tester",
       mode: "subagent",
-      model: { providerID: "9router", id: "Alucom" },
+      model: { providerID: "provider-a", id: "model-a" },
       permissions: [{ action: "skill", resource: "test-driven-development", effect: "allow" }],
     },
     {
       id: "gaara-orchestrator",
       mode: "primary",
-      model: { providerID: "9router", id: "Alucom" },
+      model: { providerID: "provider-a", id: "model-a" },
       permissions: [
         { action: "skill", resource: "*", effect: "deny" },
         { action: "skill", resource: "brainstorming", effect: "allow" },
       ],
     },
-    { id: "gaara-explorer", mode: "subagent", model: { providerID: "9router", id: "lite-models" } },
+    { id: "gaara-explorer", mode: "subagent", model: { providerID: "provider-a", id: "model-lite" } },
     { id: "gaara-local-x", mode: "subagent" },
   ];
   assert.deepEqual(gaaraAgents(input), [
-    { id: "gaara-orchestrator", mode: "primary", model: "9router/Alucom", skills: ["brainstorming"] },
-    { id: "gaara-explorer", mode: "subagent", model: "9router/lite-models", skills: [] },
+    { id: "gaara-orchestrator", mode: "primary", model: "provider-a/model-a", skills: ["brainstorming"] },
+    { id: "gaara-explorer", mode: "subagent", model: "provider-a/model-lite", skills: [] },
     { id: "gaara-local-x", mode: "subagent", model: "", skills: [] },
     {
       id: "gaara-tester",
       mode: "subagent",
-      model: "9router/Alucom",
+      model: "provider-a/model-a",
       skills: ["test-driven-development"],
     },
   ]);
@@ -80,21 +80,21 @@ test("gaaraAgents tolerates non-array / bad entries", () => {
 
 test("groupModelsByProvider groups, sorts and builds provider/id values", () => {
   const grouped = groupModelsByProvider([
-    { providerID: "9router", id: "Alucom", name: "Alucom" },
+    { providerID: "provider-a", id: "model-a", name: "model-a" },
     { providerID: "openai", id: "gpt-4o", name: "GPT-4o" },
-    { providerID: "9router", id: "lite-models", name: "Lite" },
-    { providerID: "9router" }, // missing id -> skipped
+    { providerID: "provider-a", id: "model-lite", name: "Lite" },
+    { providerID: "provider-a" }, // missing id -> skipped
     null,
   ]);
   assert.deepEqual(
     grouped.map((group) => group.providerID),
-    ["9router", "openai"],
+    ["openai", "provider-a"],
   );
   assert.deepEqual(
-    grouped[0].models.map((model) => model.value),
-    ["9router/Alucom", "9router/lite-models"],
+    grouped[1].models.map((model) => model.value),
+    ["provider-a/model-lite", "provider-a/model-a"],
   );
-  assert.equal(grouped[1].models[0].value, "openai/gpt-4o");
+  assert.equal(grouped[0].models[0].value, "openai/gpt-4o");
 });
 
 test("groupModelsByProvider tolerates empty/non-array", () => {

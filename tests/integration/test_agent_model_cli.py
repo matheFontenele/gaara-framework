@@ -15,7 +15,7 @@ from gaara.paths import Paths
 runner = CliRunner()
 AGENT_SLUG = "pesquisador"
 AGENT_ID = f"local/{AGENT_SLUG}"
-MODEL = "9router/Alucom"
+MODEL = "provider-a/model-a"
 
 
 def _agent(paths: Paths) -> Path:
