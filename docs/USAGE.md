@@ -60,7 +60,9 @@ gaara install --host opencode --dry-run  # show the plan, write nothing
 gaara install --host opencode            # writes skills/ + agents/ under the host dir
 
 # 4. Inspect and tear down
-gaara doctor --host opencode             # host drift + legacy symlink warning
+gaara doctor --host opencode             # health score + aggregated host drift
+gaara doctor --all                       # include components with no drift
+gaara doctor --verbose                   # per-file drift rows (alias: --files)
 gaara doctor --context                   # approximate per-agent context cost
 gaara uninstall --host opencode          # removes managed files; preserves edited ones
 ```
@@ -80,7 +82,7 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 | `gaara migrate [--yes] [--profile NAME]` | import legacy store `enabled` into the active profile (dry-run default) |
 | `gaara install [--host opencode] [--dry-run] [--project DIR] [--profile NAME]` | materialize into the host |
 | `gaara uninstall [--host opencode] [--project DIR]` | remove managed host artifacts |
-| `gaara doctor [--context] [--host opencode] [--project DIR] [--profile NAME]` | health, drift, divergence, context estimate |
+| `gaara doctor [--context] [--all] [--verbose] [--host opencode] [--project DIR] [--profile NAME]` | health score, aggregated drift, divergence, context estimate |
 
 The **active profile** is the single source of truth for `enabled`; the store keeps only
 facts (snapshot, hash, audit, approval, provenance). `agent|skill enable|disable` persist
@@ -96,9 +98,15 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   `reference_missing`, `dependency_missing` and `delegates_to_missing` are fatal;
   `delegates_to_disabled` (known agent, not enabled) is a warning that `--strict`
   escalates.
-- `gaara doctor` — reports profile↔store↔host divergence (enabled but not snapshotted,
-  enabled but not materialized, materialized but not enabled) and stale/modified shipped
-  profiles.
+- `gaara doctor` — prints a deterministic health score first: `saúde: N/100 (faixa) · M problemas`
+  where the band is `saudável` (90–100), `atenção` (70–89) or `crítico` (<70) and `M` counts
+  distinct actionable problems. Then it reports profile↔store↔host divergence (enabled but
+  not snapshotted, enabled but not materialized, materialized but not enabled) and
+  stale/modified shipped profiles. The "Drift do host" table aggregates one row per component
+  (`componente | tipo | estado | arquivos | detalhe`) with the worst file state (`órfão >
+  faltando > modificado > não-gerenciado > ok`); only divergent components show by default.
+  `--all` includes clean components; `--verbose`/`--files` lists the per-file rows instead,
+  for drill-down. `problems: N` and exit code 0 are still emitted.
 
 ### `skill`
 
