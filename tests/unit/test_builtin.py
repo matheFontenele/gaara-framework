@@ -41,6 +41,44 @@ def test_package_root_set(monkeypatch, tmp_path):
     assert builtin.package_root() == root
 
 
+def test_package_root_env_wins_over_bundled(monkeypatch, tmp_path):
+    env_root = tmp_path / "packages"
+    env_root.mkdir()
+    bundled = tmp_path / "bundled"
+    bundled.mkdir()
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(env_root))
+    monkeypatch.setattr(builtin, "_BUNDLED_ROOT", bundled)
+    assert builtin.package_root() == env_root
+
+
+def test_package_root_falls_back_to_bundled(monkeypatch, tmp_path):
+    bundled = tmp_path / "bundled"
+    bundled.mkdir()
+    monkeypatch.delenv("GAARA_PACKAGES_HOME", raising=False)
+    monkeypatch.setattr(builtin, "_BUNDLED_ROOT", bundled)
+    assert builtin.package_root() == bundled
+
+
+def test_package_root_none_when_bundled_absent(monkeypatch, tmp_path):
+    monkeypatch.delenv("GAARA_PACKAGES_HOME", raising=False)
+    monkeypatch.setattr(builtin, "_BUNDLED_ROOT", tmp_path / "absent")
+    assert builtin.package_root() is None
+
+
+def test_package_root_env_not_dir_falls_back_to_bundled(monkeypatch, tmp_path):
+    bundled = tmp_path / "bundled"
+    bundled.mkdir()
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(tmp_path / "nope"))
+    monkeypatch.setattr(builtin, "_BUNDLED_ROOT", bundled)
+    assert builtin.package_root() == bundled
+
+
+def test_package_root_env_not_dir_and_no_bundled(monkeypatch, tmp_path):
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(tmp_path / "nope"))
+    monkeypatch.setattr(builtin, "_BUNDLED_ROOT", tmp_path / "absent")
+    assert builtin.package_root() is None
+
+
 def test_discover_builtins(monkeypatch, tmp_path, paths):
     root = tmp_path / "packages"
     _agent(root / "agents" / "meu-agente")

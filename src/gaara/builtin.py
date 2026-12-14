@@ -1,8 +1,9 @@
 """Builtin component roots (docs/SPEC.md §2.1).
 
-Builtin components are packaged under the repo's ``packages/`` tree and are only
-visible when ``GAARA_PACKAGES_HOME`` points at a real directory. No repo-relative
-guessing, so discovery stays deterministic in tests.
+Builtin components ship inside the wheel under ``gaara/_packages`` (agents, skills,
+profiles). ``GAARA_PACKAGES_HOME`` overrides that root with a custom/dev pack. Always
+inside the package or the explicit override dir — no repo-relative guessing, so
+discovery stays deterministic in tests.
 """
 
 from __future__ import annotations
@@ -12,14 +13,19 @@ from pathlib import Path
 
 from gaara import models
 
+_BUNDLED_ROOT = Path(__file__).resolve().parent / "_packages"
+
 
 def package_root() -> Path | None:
-    """``GAARA_PACKAGES_HOME`` as a Path when set and a directory, else ``None``."""
+    """The active pack root: ``GAARA_PACKAGES_HOME`` (override) else the bundled
+    ``gaara/_packages`` shipped in the wheel, else ``None``. Always inside the package
+    or the explicit override dir — no repo-relative guessing."""
     value = os.environ.get("GAARA_PACKAGES_HOME")
-    if not value:
-        return None
-    root = Path(value).expanduser()
-    return root if root.is_dir() else None
+    if value:
+        root = Path(value).expanduser()
+        if root.is_dir():
+            return root
+    return _BUNDLED_ROOT if _BUNDLED_ROOT.is_dir() else None
 
 
 def _subdirs(root: Path | None, group: str, marker: str) -> list[Path]:

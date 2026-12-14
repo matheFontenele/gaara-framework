@@ -35,9 +35,15 @@ gaara = "gaara.cli:main"
 packages = ["src/gaara"]
 exclude = ["src/gaara/plugin/opencode/agents.test.mjs"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"packages/agents" = "gaara/_packages/agents"
+"packages/skills" = "gaara/_packages/skills"
+"packages/profiles" = "gaara/_packages/profiles"
+
 # sdist carries the builtin starter pack + docs/tests/schemas so a source
-# distribution is self-contained. The wheel ships only src/gaara (runtime);
-# builtin/* discovery stays opt-in via GAARA_PACKAGES_HOME (see RELEASE.md).
+# distribution is self-contained. The wheel bundles the pack under gaara/_packages
+# (see force-include above); GAARA_PACKAGES_HOME overrides that pack root for a
+# custom/dev pack (see RELEASE.md).
 [tool.hatch.build.targets.sdist]
 include = [
   "src",
