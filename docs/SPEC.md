@@ -272,7 +272,7 @@ assignments:
   builtin/security:
     skills: [builtin/gaara-security]
 models:
-  builtin/orchestrator: 9router/lite-models
+  builtin/orchestrator: provider-a/model-lite
 ```
 
 - Só referenciar componentes instalados; ausente ⇒ erro de validação (não é "aviso que
