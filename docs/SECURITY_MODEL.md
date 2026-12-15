@@ -21,7 +21,7 @@ quando alguém sem autorização consegue fazer conteúdo passar por esse pipeli
 | T2 | Skill drop-in com prompt injection | `SKILL.md` pede ao modelo ignorar políticas/exfiltrar contexto | Scanner estático (§3) + resumo obrigatório na 1ª ativação + confirmação |
 | T3 | Agente pedindo ferramentas amplas | `agent.yaml` declara `bash`, rede, MCP e escrita irrestrita | Análise de permissões declaradas; resumo de permissões/permissões não suportadas |
 | T4 | TOCTOU entre auditoria e instalação | Autor troca o conteúdo depois do scan e antes do `install` | Snapshot imutável no store; revalidação de hash antes de materializar |
-| T5 | Escape de caminho no snapshot | `../`, symlink para `/etc`, hardlink, device node | Rejeição estrita (§5) |
+| T5 | Escape de caminho no snapshot | `../`, symlink para `/etc`, hardlink, device node | Rejeição estrita (§5; hardlink exceto no pack de builtins — instalação `uv`) |
 | T6 | Política de projeto relaxa segurança | `.gaara/` define `strict: false`, desliga scanner ou amplia limites | Merge monotônico (§6); tentativa é registrada |
 | T7 | Concorrência corrompe estado | Duas CLIs gravam estado/perfil/lockfile ao mesmo tempo | `flock` + escrita atômica (§7) |
 | T8 | Conteúdo aprovado é trocado no store | Corrupção ou edição manual em `~/.local/share/gaara/store` | Hash revalidado em import/install/doctor; divergência ⇒ `store_corrupt` |
@@ -116,8 +116,10 @@ descoberta → snapshot (store imutável) → hash → scan do snapshot → deci
   adaptador que aceite caminho de origem.
 - Mudança na origem não é detectada em tempo real; `refresh` compara e cria novo
   snapshot ⇒ novo hash ⇒ auditoria anterior não se aplica.
-- Rejeições: symlink (dentro ou fora), hardlink, arquivo especial, path traversal,
-  caminho absoluto, escape da raiz, profundidade/limites excedidos, NUL no nome.
+- Rejeições: symlink (dentro ou fora), arquivo especial, path traversal, caminho
+  absoluto, escape da raiz, profundidade/limites excedidos, NUL no nome. Hardlinks são
+  rejeitados (`st_nlink != 1`), exceto para o pack de builtins first-party (`component.id`
+  sob `builtin/*`), que pode ser instalado via `uv` (hardlinks do cache).
 - Diretórios vazios não entram; mtime/uid/gid não entram; bit executável **entra**.
 
 ## 6. Política monotônica

@@ -86,9 +86,11 @@ Incluído: arquivos regulares dentro da raiz do componente.
 Excluído: `.git/` (e demais metadados VCS documentados em §4.4), **diretórios vazios**,
 mtime, uid, gid, ACLs e xattrs — nenhum deles afeta o hash.
 
-Rejeitado (falha fechada, sem truncar): symlinks (para dentro ou fora), hardlinks
-(`st_nlink != 1`), sockets/FIFOs/devices, caminhos absolutos, `..` após normalização,
-qualquer caminho que escape da raiz após resolução, nomes com NUL, profundidade > 12.
+Rejeitado (falha fechada, sem truncar): symlinks (para dentro ou fora),
+sockets/FIFOs/devices, caminhos absolutos, `..` após normalização, qualquer caminho que
+escape da raiz após resolução, nomes com NUL, profundidade > 12. Hardlinks são rejeitados
+(`st_nlink != 1`), exceto para o pack de builtins first-party (`component.id` sob
+`builtin/*`), que pode ser instalado via `uv` (hardlinks do cache).
 
 ### 4.2 Limites (defaults do MVP)
 
