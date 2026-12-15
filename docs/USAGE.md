@@ -95,7 +95,7 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 | `gaara init [--starter]` | create the config/data/state dirs; `--starter` also provisions the starter bundle (profile + 20 builtins + install) |
 | `gaara list` | list discovered agents and skills |
 | `gaara validate [--strict]` | validate manifests and profile references; `--strict` turns warnings fatal |
-| `gaara audit [--all] [--json] [--strict]` | scan components; `--all` re-audits everything |
+| `gaara audit [--all] [--json] [--strict] [--verbose]` | scan components; `--all` re-audits everything; `--verbose` shows the full known-findings table (quiet when the baseline suppresses all) |
 | `gaara migrate [--yes] [--profile NAME]` | import legacy store `enabled` into the active profile (dry-run default) |
 | `gaara install [--host opencode] [--dry-run] [--project DIR] [--profile NAME] [--require-v2]` | materialize into the host |
 | `gaara uninstall [--host opencode] [--project DIR]` | remove managed host artifacts |
@@ -135,14 +135,19 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   would prompt). `gaara init` alone creates only the dirs + the empty `default` profile.
 - `gaara audit <id>` — scans the snapshot and prints the findings plus a `decision`. When
   a versioned baseline covers the component it also prints `baseline: K known, N new` and
-  only the **new** findings drive the decision (see "Audit baseline" below).
+  only the **new** findings drive the decision (see "Audit baseline" below). With a
+  baseline that suppresses everything (`N = 0`) the findings table is hidden as noise —
+  `--verbose` (`-v`) prints the full known-findings table; a **new** finding always prints.
 - **Agent permissions / enforcement (V2).** The adapter translates each declared
   `agent.yaml` permission into host `permissions` rules — `read`→`read`, `write`→`edit`,
   `shell`→`shell`, `subagent`→`subagent`, `network`→`webfetch`+`websearch` (same effect);
   `mcp` has no host action, so it emits nothing (no-op). OpenCode **V2** enforces these;
   the **V1** line ignores `permissions`, so the same rules are prompt-only there. The
   host line is probed by `install`/`doctor` (`GAARA_OPENCODE_BIN`, or `--require-v2` to
-  fail closed). GAARA is not a sandbox — the host does the enforcement.
+  fail closed). GAARA is not a sandbox — the host does the enforcement. The builtin pack
+  declares it explicitly: the read-only agents (`explorer`, `researcher`) and `orchestrator`
+  are `edit: deny` (`write: deny`), and the nine subagents are `subagent: deny` — only
+  `orchestrator` delegates (`subagent: allow`).
 - **Audit baseline (only new findings).** `packages/builtin-security-baseline.json` pins,
   per builtin component, its normalized findings (the snapshot digest is kept as
   informational metadata only). `audit`/`enable` suppress **known** findings — keyed on

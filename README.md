@@ -80,7 +80,9 @@ baseline with `tools/gen_builtin_baseline.py` when the pack changes.
 The builtin pack ships **10 agents**, each with one default skill named `g-<agent>`.
 `orchestrator` is the only **primary** agent (it plans and delegates); the other nine are
 **subagents**. Only `researcher` may reach the network; every other agent is
-network-denied. Skills are enabled per profile and assigned per agent, so a user can add
+network-denied. The read-only agents (`explorer`, `researcher`) and `orchestrator`
+enforce `edit: deny`; only `orchestrator` delegates — the nine subagents are
+`subagent: deny`. Skills are enabled per profile and assigned per agent, so a user can add
 or remove skills with `gaara agent skills add|remove` or the `/gaara_manager` panel.
 `gaara init --starter` (see [Quickstart](#quickstart)) provisions the whole pack in one
 command — it activates the shipped `starter` profile, enables the 20 builtins and

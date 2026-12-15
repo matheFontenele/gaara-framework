@@ -28,6 +28,14 @@ until they are cut into a release.
   (XDG on POSIX, APPDATA/LOCALAPPDATA on Windows); CI runs on Linux and Windows
   (macOS is supported but not covered by CI).
 
+### Changed
+
+- Read-only builtin agents (`explorer`, `researcher`) and `orchestrator` now enforce
+  `edit: deny`; subagents without delegation enforce `subagent: deny` (declared in
+  `agent.yaml`, emitted as OpenCode V2 `permissions`).
+- `gaara audit` and `skill|agent enable` are quiet when the audit baseline leaves no new
+  findings; `--verbose` (`-v`) prints the full findings table.
+
 ## [0.1.0] - 2026-12-15
 
 ### Changed
