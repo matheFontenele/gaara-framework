@@ -67,6 +67,14 @@ declares. Install the v2 line.
 instead of warning. The probe is best-effort: a missing binary reports `unknown`, never
 an error.
 
+## Audit baseline
+
+The builtin pack ships a versioned audit baseline (`packages/builtin-security-baseline.json`).
+`gaara audit` and `gaara skill enable` separate **known** from **new** findings, keyed by the
+finding set (so the same baseline applies on Linux, Windows and macOS); only new findings
+require approval. `builtin/g-security` currently reports `553 known, 0 new`. Regenerate the
+baseline with `tools/gen_builtin_baseline.py` when the pack changes.
+
 ## Starter pack
 
 The builtin pack ships **10 agents**, each with one default skill named `g-<agent>`.
@@ -111,7 +119,7 @@ The three gatekeeper skills — `g-reviewer`, `g-tester`, `g-debugger` — ship 
 | [`docs/GAARA_MIGRATION.md`](docs/GAARA_MIGRATION.md) | inventory of the existing security skill and migration plan |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | phases, status, risks |
 | [`docs/USAGE.md`](docs/USAGE.md) | quickstart and command reference |
-| [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | the 25 acceptance criteria mapped to owning tests |
+| [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | the MVP acceptance criteria mapped to owning tests, plus post-MVP additions |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | building and installing the local MVP release |
 | [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md) | licenses and attribution of bundled material |
 
@@ -180,6 +188,8 @@ ruff check .
 ruff format --check .
 pytest
 ```
+
+CI runs these on Linux and Windows; macOS is supported but not CI-covered.
 
 ## License
 
