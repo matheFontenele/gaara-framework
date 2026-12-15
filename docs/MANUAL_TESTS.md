@@ -50,8 +50,9 @@ Registre o resultado de cada item; para cada um, anote o **comando/passo** e a
 
 - **Checagem:** uma skill atribuída no perfil é carregada e usada pelo agente que a
   recebeu (e **não** por quem não a recebeu — é escopo de exposição, não confidencialidade).
-- **Passos:** com um agente que tenha a skill (ex.: gatekeeper `g-reviewer`, `g-tester`,
-  `g-debugger` atribuídas no starter), pedir `@<skill-id>` ou uma tarefa que a invoque;
+- **Passos:** com um agente que tenha a skill (ex.: as skills `g-reviewer`, `g-tester`,
+  `g-debugger` atribuídas aos agentes `reviewer`/`tester`/`debugger` no starter), pedir
+  `@<skill-id>` ou uma tarefa que a invoque;
   confirmar que ela é anunciada e o corpo entra no contexto.
 - **Evidência:** qual skill, qual agente, e a saída demonstrando o carregamento.
 
@@ -66,7 +67,7 @@ Registre o resultado de cada item; para cada um, anote o **comando/passo** e a
 ## 6. M4 — agente sem `model:` herda o padrão do host
 
 > Fecha o item **M4** (herdar o modelo do host era suposição não verificada), registrado
-> em `docs/OPENCODE_SPIKE.md` §7 e em
+> em `docs/OPENCODE_SPIKE.md` §8 e em
 > `docs/planning/2026-12-11-pendencias-1-2-report.md` §"Limitações".
 
 - **Checagem:** um agente do pack **sem** `model:` (e sem override `models:` no perfil)
