@@ -1,13 +1,17 @@
-"""Small POSIX durability helpers: atomic writes, directory fsync, advisory locks."""
+"""Portable durability helpers: atomic writes, directory fsync, advisory locks."""
 
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import os
 import time
 from collections.abc import Iterator
 from pathlib import Path
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 
 class LockTimeoutError(Exception):
@@ -15,6 +19,9 @@ class LockTimeoutError(Exception):
 
 
 def fsync_dir(path: Path) -> None:
+    if os.name == "nt":
+        # Windows has no os.O_DIRECTORY and cannot open+fsync a directory.
+        return
     fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
     try:
         os.fsync(fd)
@@ -41,24 +48,50 @@ def atomic_write_text(path: Path, text: str, *, mode: int = 0o644) -> None:
     atomic_write_bytes(path, text.encode("utf-8"), mode=mode)
 
 
+if os.name == "nt":
+
+    def _try_lock(handle) -> bool:
+        try:
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            return True
+        except OSError:
+            # msvcrt signals contention (and other failures) as OSError.
+            return False
+
+    def _unlock(handle) -> None:
+        with contextlib.suppress(OSError):
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+
+else:
+
+    def _try_lock(fd: int) -> bool:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            return False
+
+    def _unlock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
+
 @contextlib.contextmanager
 def file_lock(lock_path: Path, *, timeout: float = 10.0) -> Iterator[None]:
-    """Exclusive ``flock`` with a bounded, predictable wait."""
+    """Exclusive advisory lock with a bounded, predictable wait."""
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     handle = lock_path.open("a+b")
+    # POSIX locks act on a file descriptor; Windows locks act on the handle.
+    target = handle if os.name == "nt" else handle.fileno()
     deadline = time.monotonic() + timeout
     try:
-        while True:
-            try:
-                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except BlockingIOError:
-                if time.monotonic() >= deadline:
-                    msg = f"could not acquire lock {lock_path} within {timeout}s"
-                    raise LockTimeoutError(msg) from None
-                time.sleep(0.05)
+        while not _try_lock(target):
+            if time.monotonic() >= deadline:
+                msg = f"could not acquire lock {lock_path} within {timeout}s"
+                raise LockTimeoutError(msg) from None
+            time.sleep(0.05)
         yield
     finally:
-        with contextlib.suppress(OSError):
-            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        _unlock(target)
         handle.close()
