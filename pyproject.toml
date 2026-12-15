@@ -6,6 +6,8 @@ build-backend = "hatchling.build"
 name = "gaara-framework"
 dynamic = ["version"]
 description = "Local-first agent and skill manager (Linux MVP, OpenCode-first)."
+readme = "README.md"
+authors = [{ name = "Matheus Fontenele" }]
 license = "MIT"
 license-files = ["LICENSE"]
 keywords = ["agents", "skills", "opencode", "local-first", "cli", "developer-tools", "ai"]
@@ -26,6 +28,12 @@ dependencies = [
   "rich>=13.7",
   "packaging>=24",
 ]
+
+[project.urls]
+Homepage = "https://github.com/matheFontenele/gaara-framework"
+Repository = "https://github.com/matheFontenele/gaara-framework"
+Issues = "https://github.com/matheFontenele/gaara-framework/issues"
+Changelog = "https://github.com/matheFontenele/gaara-framework/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pytest-cov", "jsonschema>=4.22", "ruff>=0.5", "mypy"]
