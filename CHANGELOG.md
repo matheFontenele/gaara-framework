@@ -25,7 +25,8 @@ until they are cut into a release.
   all known). Exec-bit-insensitive, so it applies on all OS. Regenerate with
   `tools/gen_builtin_baseline.py`.
 - macOS and Windows support: portable advisory lock (fcntl/msvcrt) and native paths
-  (XDG on POSIX, APPDATA/LOCALAPPDATA on Windows); CI runs on Linux, macOS and Windows.
+  (XDG on POSIX, APPDATA/LOCALAPPDATA on Windows); CI runs on Linux and Windows
+  (macOS is supported but not covered by CI).
 
 ## [0.1.0] - 2026-12-15
 
