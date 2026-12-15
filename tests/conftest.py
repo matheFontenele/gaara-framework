@@ -45,7 +45,7 @@ def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Paths:
 
 def write_skill(directory: Path, *, body: str = "# Skill\n", frontmatter: str = "") -> Path:
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / "SKILL.md").write_text(frontmatter + body, encoding="utf-8")
+    (directory / "SKILL.md").write_text(frontmatter + body, encoding="utf-8", newline="\n")
     return directory
 
 
@@ -57,6 +57,6 @@ def write_agent(
     prompt_name: str = "PROMPT.md",
 ) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / "agent.yaml").write_text(agent_yaml, encoding="utf-8")
-    (directory / prompt_name).write_text(prompt, encoding="utf-8")
+    (directory / "agent.yaml").write_text(agent_yaml, encoding="utf-8", newline="\n")
+    (directory / prompt_name).write_text(prompt, encoding="utf-8", newline="\n")
     return directory
