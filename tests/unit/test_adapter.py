@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from gaara.adapters import opencode
-from gaara.adapters.base import DesiredAgent, DesiredSkill, DesiredState, Plan
+from gaara.adapters.base import DesiredAgent, DesiredSkill, DesiredState, Plan, PlannedOp
 from gaara.paths import Paths
 from gaara.store import snapshot
 
@@ -572,3 +572,21 @@ def test_apply_removes_undesired_skill_and_prunes(paths: Paths, tmp_path: Path) 
     second = opencode.plan(paths, empty)  # idempotent: nothing left to remove
     assert second.ops == ()
     assert opencode.apply(paths, second, empty).ops == ()
+
+
+def test_apply_removal_rejects_path_outside_managed_root(paths: Paths, tmp_path: Path) -> None:
+    evil = tmp_path / "evil.txt"
+    evil.write_text("keep me\n", encoding="utf-8")
+    op = PlannedOp(
+        action="remove",
+        kind="agent",
+        component_id="local/evil",
+        host_id="gaara-local-evil",
+        path=str(evil),  # outside agents/<host_id>.md
+    )
+
+    with pytest.raises(opencode.AdapterError) as caught:
+        opencode.apply(paths, Plan(ops=(op,)), DesiredState())
+
+    assert caught.value.code == "unmanaged_target"
+    assert evil.is_file()  # never unlinked outside the managed root

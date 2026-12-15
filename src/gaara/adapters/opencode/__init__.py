@@ -492,7 +492,16 @@ def _write_agent(paths: Paths, inventory: Inventory, agent: DesiredAgent, op: Pl
 
 
 def _apply_removal(inventory: Inventory, op: PlannedOp) -> None:
-    """Unlink a stale managed file and drop its inventory entry (reconcile removal)."""
+    """Unlink a stale managed file and drop its inventory entry (reconcile removal).
+
+    Refuses (fails closed) any target outside the managed root for ``op`` so a
+    tampered/odd inventory entry can never unlink a file outside GAARA's tree.
+    """
+    root = _root_for(op.kind, op.host_id)
+    if not Path(op.path).resolve().is_relative_to(root.resolve()):
+        raise AdapterError(
+            "unmanaged_target", f"{op.path} outside managed root {root}; refusing remove"
+        )
     Path(op.path).unlink(missing_ok=True)
     inventory.entries = [entry for entry in inventory.entries if entry.path != op.path]
     stop = _skills_root() if op.kind == "skill" else _agents_root()
