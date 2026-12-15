@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from conftest import make_symlink
 from typer.testing import CliRunner
 
 from gaara import registry, resolver
@@ -61,7 +62,7 @@ def test_agent_add_rejects_invalid_manifest(paths: Paths, tmp_path: Path) -> Non
 def test_agent_add_rejects_symlinked_directory(paths: Paths, tmp_path: Path) -> None:
     real = _agent_dir(tmp_path / "real")
     link = tmp_path / "link"
-    link.symlink_to(real, target_is_directory=True)
+    make_symlink(link, real, target_is_directory=True)
 
     result = runner.invoke(app, ["agent", "add", str(link)])
     assert result.exit_code == 2

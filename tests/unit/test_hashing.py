@@ -8,6 +8,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from conftest import make_symlink
 
 from gaara.hashing import TreeHashError, digest_directory
 
@@ -77,7 +78,7 @@ def test_git_directory_is_ignored(tmp_path: Path) -> None:
 
 def test_symlink_is_rejected(tmp_path: Path) -> None:
     write(tmp_path / "a.txt", b"a")
-    os.symlink(tmp_path / "a.txt", tmp_path / "link.txt")
+    make_symlink(tmp_path / "link.txt", tmp_path / "a.txt")
     with pytest.raises(TreeHashError):
         digest_directory(tmp_path)
 

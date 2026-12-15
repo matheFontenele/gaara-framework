@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
+
+from conftest import make_symlink
 
 from gaara import discovery, trust
 from gaara.paths import Paths
@@ -66,7 +67,7 @@ def test_gaara_symlink_is_rejected(paths: Paths, tmp_path: Path) -> None:
     real = tmp_path / "real"
     (real / "skills" / "s").mkdir(parents=True)
     (real / "skills" / "s" / "SKILL.md").write_text("# S\n", encoding="utf-8")
-    os.symlink(real, project / ".gaara")
+    make_symlink(project / ".gaara", real, target_is_directory=True)
 
     trust.trust(paths, project)
     result = discovery.discover(paths, project)

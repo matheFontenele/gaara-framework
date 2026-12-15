@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
+from conftest import make_symlink
 
 from gaara import profiles
 from gaara.models import Policy, PolicyLimits
@@ -139,7 +139,7 @@ def test_project_profile_symlink_rejected(tmp_path: Path) -> None:
     )
     project = tmp_path / "project"
     project.mkdir()
-    os.symlink(real, project / ".gaara")
+    make_symlink(project / ".gaara", real, target_is_directory=True)
 
     with pytest.raises(ProfileError) as caught:
         profiles.load_project(project)

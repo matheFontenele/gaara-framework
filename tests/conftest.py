@@ -6,11 +6,26 @@ precedence; new suites import these instead of duplicating the setup.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
 
 from gaara.paths import Paths
+
+
+def make_symlink(link_path: Path, target: Path, *, target_is_directory: bool = False) -> Path:
+    """Create a symlink, skipping the test where the platform forbids it.
+
+    Windows requires privilege (Developer Mode or admin) to create symlinks; a runner
+    without it raises OSError/NotImplementedError. Skip instead of failing so the
+    rejection assertions still run on POSIX.
+    """
+    try:
+        os.symlink(target, link_path, target_is_directory=target_is_directory)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation not permitted on this platform")
+    return link_path
 
 
 @pytest.fixture

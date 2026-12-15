@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 import pytest
+from conftest import make_symlink
 
 from gaara.hashing import digest_directory
 from gaara.paths import Paths
@@ -54,7 +55,7 @@ def test_source_is_never_modified(paths: Paths, tmp_path: Path) -> None:
 
 def test_symlink_rejected(paths: Paths, tmp_path: Path) -> None:
     source = make_skill(tmp_path / "src")
-    os.symlink(source / "SKILL.md", source / "link.md")
+    make_symlink(source / "link.md", source / "SKILL.md")
     with pytest.raises(SnapshotError) as error:
         snapshot(source, paths)
     assert error.value.code == "symlink"

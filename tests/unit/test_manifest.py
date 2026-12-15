@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
+from conftest import make_symlink
 
 from gaara.manifest import ManifestError, load_agent, load_skill
 from gaara.models import Kind
@@ -99,7 +99,7 @@ def test_agent_symlinked_prompt_is_rejected(tmp_path: Path) -> None:
     directory = tmp_path / "agente"
     _write(directory, "agent.yaml", VALID_AGENT)
     real = _write(tmp_path, "real.md", "# Prompt\n")
-    os.symlink(real, directory / "PROMPT.md")
+    make_symlink(directory / "PROMPT.md", real)
 
     with pytest.raises(ManifestError) as caught:
         load_agent(directory)
