@@ -25,27 +25,38 @@ local by default.
 
 ## Install
 
+PyPI is the primary install (Python 3.12+):
+
 ```bash
-pip install <wheel>
+pipx install gaara-framework     # recommended: isolated CLI
+uv tool install gaara-framework  # alternative
 ```
 
-A wheel install gives you the `gaara` CLI plus the builtin starter pack (resolved from
-`gaara/_packages` inside the package). For development, install the editable tree with
-`pip install -e ".[dev]"`. To point GAARA at a custom/dev pack instead of the bundled
-one, set `GAARA_PACKAGES_HOME` to a directory with the same layout; the env var
-overrides the bundled pack.
+`pipx`/`uv` put the `gaara` CLI on your `PATH` in its own environment. Either install
+gives you the CLI plus the builtin starter pack (resolved from `gaara/_packages` inside
+the package).
+
+Fallbacks — a locally built wheel or the dev tree:
+
+```bash
+pip install <wheel>              # wheel built by `python -m build`
+pip install -e ".[dev]"          # editable dev tree
+```
+
+To point GAARA at a custom/dev pack instead of the bundled one, set
+`GAARA_PACKAGES_HOME` to a directory with the same layout; the env var overrides the
+bundled pack.
 
 ## Quickstart
 
-One command provisions a working bundle — the dirs, the shipped `starter` profile,
-its 20 builtin components, and their materialization into the host:
-
 ```bash
-pip install <wheel>      # or: pip install -e ".[dev]"
+pipx install gaara-framework     # or: uv tool install gaara-framework
 gaara init --starter
-gaara doctor             # expects `problemas: 0`
+gaara doctor                     # expects `problemas: 0`
 ```
 
+`gaara init --starter` provisions a working bundle in one command — the dirs, the shipped
+`starter` profile, its 20 builtin components, and their materialization into the host.
 `gaara init` without the flag only creates the config/data/state dirs and an empty
 `default` profile — no components. `init --starter` is idempotent: a rerun keeps the
 same profile and re-applies nothing.
@@ -122,7 +133,7 @@ The three gatekeeper skills — `g-reviewer`, `g-tester`, `g-debugger` — ship 
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | phases, status, risks |
 | [`docs/USAGE.md`](docs/USAGE.md) | quickstart and command reference |
 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | the MVP acceptance criteria mapped to owning tests, plus post-MVP additions |
-| [`docs/RELEASE.md`](docs/RELEASE.md) | building and installing the local MVP release |
+| [`docs/RELEASE.md`](docs/RELEASE.md) | building, publishing and installing the release |
 | [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md) | licenses and attribution of bundled material |
 
 Phase 0 (spike + contracts), Phase 0C (vertical slice) and Phase 1 (core discovery/store)

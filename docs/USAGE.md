@@ -3,7 +3,9 @@
 Quickstart and command reference for the Linux, macOS and Windows MVP. Contracts live in
 [`SPEC.md`](SPEC.md); acceptance criteria in [`ACCEPTANCE.md`](ACCEPTANCE.md).
 
-> Experimental/local MVP. Linux, macOS and Windows (experimental). Not on PyPI; see [`RELEASE.md`](RELEASE.md).
+> Experimental/local MVP. Linux, macOS and Windows (experimental). Install with
+> `pipx install gaara-framework` (or `uv tool install gaara-framework`); see
+> [`RELEASE.md`](RELEASE.md).
 
 ## Requirements
 
@@ -14,7 +16,16 @@ Quickstart and command reference for the Linux, macOS and Windows MVP. Contracts
   silently ignores `permissions`, so GAARA's declared `shell`/`edit`/`subagent`/`read`
   are not enforced — install V2.
 
-## Install (development)
+## Install
+
+PyPI is the primary install (Python 3.12+):
+
+```bash
+pipx install gaara-framework     # recommended
+uv tool install gaara-framework  # alternative
+```
+
+From the dev tree (fallback):
 
 ```bash
 pip install -e ".[dev]"
@@ -46,7 +57,7 @@ Recommended: one command provisions the shipped starter bundle (dirs + the `star
 profile + its 20 builtins, materialized into the host):
 
 ```bash
-pip install -e ".[dev]"      # or the wheel
+pipx install gaara-framework     # or: uv tool install gaara-framework
 gaara init --starter         # dirs + starter profile + 20 builtins + install
 gaara doctor                 # expect `problemas: 0`
 ```

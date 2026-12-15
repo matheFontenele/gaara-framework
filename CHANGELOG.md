@@ -7,6 +7,8 @@ until they are cut into a release.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Added
 
 - `gaara init --starter`: provisions the shipped starter bundle in one command
