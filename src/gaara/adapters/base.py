@@ -7,7 +7,7 @@ knows about OpenCode paths — that lives in ``gaara.adapters.opencode``.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,7 +27,10 @@ class DesiredAgent:
     prompt_path: str
     allowed_skill_host_ids: tuple[str, ...] = ()
     model: str | None = None
-    network: str | None = None
+    # Declared ``agent.yaml`` permissions, ``{action: effect}`` with ``Effect.value``
+    # strings. The adapter maps each action to host ``permissions`` rules; ``network``
+    # fans out to ``webfetch``+``websearch`` (docs/SPEC.md §6.1, OPENCODE_SPIKE §4.2).
+    permissions: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

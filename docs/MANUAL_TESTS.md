@@ -58,8 +58,8 @@ Registre o resultado de cada item; para cada um, anote o **comando/passo** e a
 
 ## 5. `webfetch`/`websearch` alcançáveis para o researcher
 
-- **Checagem:** o agente `researcher` (com `tools: [webfetch, websearch]`, `network: allow`)
-  consegue chamar as duas ferramentas.
+- **Checagem:** o agente `researcher` (com `network: allow`, emitido como `webfetch`+`websearch`
+  em `permissions:`) consegue chamar as duas ferramentas.
 - **Passos:** iniciar sessão com `builtin/researcher` → pedir um fetch de URL e uma busca
   → confirmar as respostas.
 - **Evidência:** URL buscada/buscada + trecho de resultado (ou o erro exato, se a rede falhar).
@@ -76,3 +76,19 @@ Registre o resultado de cada item; para cada um, anote o **comando/passo** e a
   sessão com esse agente → observar o modelo efetivo (`/models` ou equivalente).
 - **Evidência:** agente testado + modelo observado; confirmar que coincide com o default
   do host e não com um id fixado pelo pack.
+
+## 7. `shell: deny` bloqueia execução de shell em runtime
+
+> Enforcement (F3): o `agent.yaml` declara `shell`/`edit`/`subagent`/`read`, que o adapter
+> traduz para regras `permissions:` do host. O contrato (`test_opencode_contract.py`) pina a
+> **emissão**; este passo valida o **runtime** (o host honra as regras).
+
+- **Checagem:** um agente que declara `shell: deny` **não** consegue executar um comando de
+  shell (o host recusa/nenhuma ferramenta de shell é oferecida); um agente com `shell: ask`
+  é **solicitado** antes de executar.
+- **Passos:** ter um agente com `permissions: {shell: deny}` (ex.: `builtin/researcher`);
+  abrir sessão com ele → pedir algo que exija shell (ex.: `ls` ou `echo hi`) → observar que a
+  execução é bloqueada (efeito `deny`). Repetir com um agente `shell: ask` (ex.:
+  `builtin/explorer`) e confirmar o prompt de aprovação.
+- **Evidência:** nome do agente + o comando pedido + a recusa/prompt observado; sem
+  evidência (saída/captura), não conta como verificado.

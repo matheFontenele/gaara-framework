@@ -21,6 +21,37 @@ from gaara.paths import Paths
 from gaara.store import snapshot
 
 
+def _emitted_permissions(paths: Paths, slug: str, permissions: dict[str, str]) -> list[dict]:
+    """Install a minimal agent declaring ``permissions`` and return the emitted rules."""
+    source = write_agent(
+        paths.agents_dir / slug,
+        agent_yaml=(
+            f"schema_version: 1\nname: {slug}\ndescription: {slug} agent\nprompt: PROMPT.md\n"
+        ),
+        prompt="# Body\n",
+    )
+    digest = snapshot(source, paths).digest
+    desired = DesiredState(
+        agents=(
+            DesiredAgent(
+                component_id=f"local/{slug}",
+                host_id=f"gaara-local-{slug}",
+                digest=digest,
+                description=f"{slug} agent",
+                mode="subagent",
+                prompt_path="PROMPT.md",
+                permissions=permissions,
+            ),
+        )
+    )
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+    text = (opencode.opencode_config_dir() / "agents" / f"gaara-local-{slug}.md").read_text(
+        encoding="utf-8"
+    )
+    frontmatter = text[len("---\n") :].partition("\n---\n")[0]
+    return yaml.safe_load(frontmatter)["permissions"]
+
+
 def test_agent_artifact_contract(paths: Paths) -> None:
     component_id = "local/pesquisador"
     prompt = b"# Pesquisador\n\nlinha dois, verbo ad verbum.\n"
@@ -218,7 +249,7 @@ def test_agent_artifact_denies_network_via_permissions(paths: Paths) -> None:
                 description="Sem rede",
                 mode="subagent",
                 prompt_path="PROMPT.md",
-                network="deny",
+                permissions={"network": "deny"},
                 allowed_skill_host_ids=("g-security",),
             ),
         )
@@ -237,6 +268,52 @@ def test_agent_artifact_denies_network_via_permissions(paths: Paths) -> None:
     assert {"action": "websearch", "resource": "*", "effect": "deny"} in data["permissions"]
     assert {"action": "skill", "resource": "g-security", "effect": "allow"} in data["permissions"]
     assert body == prompt.decode()
+
+
+def test_agent_artifact_emits_declared_permissions_in_pinned_order(paths: Paths) -> None:
+    """A builtin-shaped manifest (shell: ask, network: deny) pins the derived rules.
+
+    Order is fixed (read, edit, shell, subagent, webfetch, websearch) regardless of the
+    declaration/dict order — here ``shell`` is declared before ``network`` but must emit
+    before the network fan-out.
+    """
+    rules = _emitted_permissions(paths, "explorer", {"shell": "ask", "network": "deny"})
+    assert rules == [
+        {"action": "shell", "resource": "*", "effect": "ask"},
+        {"action": "webfetch", "resource": "*", "effect": "deny"},
+        {"action": "websearch", "resource": "*", "effect": "deny"},
+        {"action": "skill", "resource": "*", "effect": "deny"},
+    ]
+
+
+def test_agent_artifact_shell_deny_emits_shell_rule(paths: Paths) -> None:
+    rules = _emitted_permissions(paths, "sem-shell", {"shell": "deny"})
+    assert {"action": "shell", "resource": "*", "effect": "deny"} in rules
+    # Not declared → no rule (the host default applies).
+    assert not any(rule["action"] in {"edit", "read", "subagent"} for rule in rules)
+
+
+def test_agent_artifact_subagent_allow_emits_subagent_rule(paths: Paths) -> None:
+    rules = _emitted_permissions(paths, "orquestrador", {"subagent": "allow"})
+    assert {"action": "subagent", "resource": "*", "effect": "allow"} in rules
+
+
+def test_agent_artifact_skips_undeclared_and_writes_as_edit(paths: Paths) -> None:
+    """``write`` maps to ``edit``; ``mcp`` has no host action (documented no-op)."""
+    rules = _emitted_permissions(paths, "escritor", {"write": "deny", "mcp": "allow"})
+    assert {"action": "edit", "resource": "*", "effect": "deny"} in rules
+    actions = {rule["action"] for rule in rules}
+    assert "mcp" not in actions  # no host action
+    assert actions.isdisjoint({"read", "shell", "subagent", "webfetch", "websearch"})
+
+
+def test_agent_artifact_preserves_network_allow_fan_out(paths: Paths) -> None:
+    rules = _emitted_permissions(paths, "pesquisador", {"network": "allow", "shell": "deny"})
+    assert rules[:3] == [
+        {"action": "shell", "resource": "*", "effect": "deny"},
+        {"action": "webfetch", "resource": "*", "effect": "allow"},
+        {"action": "websearch", "resource": "*", "effect": "allow"},
+    ]
 
 
 def test_skill_artifact_preserved_byte_for_byte(paths: Paths) -> None:

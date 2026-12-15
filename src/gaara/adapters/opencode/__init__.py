@@ -45,6 +45,25 @@ if TYPE_CHECKING:
 ADAPTER_VERSION = "0.2.0"
 PROFILE_DEFAULT = "default"
 
+# ``agent.yaml`` permission action → opencode ``permissions`` host action(s)
+# (docs/SPEC.md §6.1, docs/OPENCODE_SPIKE.md §4.2). ``write`` becomes ``edit``; ``network``
+# is the only action that fans out (both host actions carry the same declared effect);
+# ``mcp`` has no host action, so a declared ``mcp`` is a documented no-op — we emit no
+# rule and the host default applies.
+_PERMISSION_HOST_ACTIONS: dict[str, tuple[str, ...]] = {
+    "read": ("read",),
+    "write": ("edit",),
+    "shell": ("shell",),
+    "subagent": ("subagent",),
+    "network": ("webfetch", "websearch"),
+    "mcp": (),
+}
+
+# Pinned emission order for the host rules. Different actions never overlap on
+# ``resource: "*"``, so cross-action order is cosmetic — but it is frozen for the
+# byte-level contract. The ``skill`` block (most specific) is always emitted LAST.
+_PERMISSION_EMIT_ORDER = ("read", "edit", "shell", "subagent", "webfetch", "websearch")
+
 __all__ = [
     "ADAPTER_VERSION",
     "AdapterError",
@@ -224,6 +243,11 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     ``permission:`` key is unsupported and silently dropped by opencode v2.2.0
     (``ignored unsupported agent fields fields=["permission"]``).
 
+    Declared ``agent.yaml`` permissions (``read``/``write``/``shell``/``subagent``/
+    ``network``) are enforced as host ``permissions`` rules via
+    :data:`_PERMISSION_HOST_ACTIONS`; an action that is not declared emits no rule, so the
+    host default applies. ``skill`` rules are emitted last (most specific).
+
     The legacy ``tools:`` field is also dropped by opencode v2.2.0 (``ignored
     unsupported agent fields fields=["tools"]``); network allow/deny rides on the
     ``permissions:`` entries below, so no ``tools:`` block is emitted.
@@ -248,15 +272,20 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     if agent.model:
         lines.append(f"model: {agent.model}")
     lines.append("permissions:")
-    if agent.network:
-        lines += [
-            "  - action: webfetch",
-            '    resource: "*"',
-            f"    effect: {agent.network}",
-            "  - action: websearch",
-            '    resource: "*"',
-            f"    effect: {agent.network}",
-        ]
+    # Declared permissions → ordered host rules. Expand each declared action to its host
+    # actions (keeping the declared effect), then emit in the pinned order so the output
+    # is deterministic regardless of the ``agent.yaml``/dict ordering.
+    host_effects: dict[str, str] = {}
+    for action, effect in agent.permissions.items():
+        for host_action in _PERMISSION_HOST_ACTIONS.get(action, ()):
+            host_effects[host_action] = effect
+    for host_action in _PERMISSION_EMIT_ORDER:
+        if host_action in host_effects:
+            lines += [
+                f"  - action: {host_action}",
+                '    resource: "*"',
+                f"    effect: {host_effects[host_action]}",
+            ]
     lines += [
         "  - action: skill",
         '    resource: "*"',

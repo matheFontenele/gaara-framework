@@ -211,7 +211,7 @@ def test_agent_network_emitted_via_permissions(paths: Paths, tmp_path: Path) -> 
         description="Web agent",
         mode="subagent",
         prompt_path="PROMPT.md",
-        network="allow",
+        permissions={"network": "allow"},
     )
     desired = DesiredState(agents=(agent,))
     opencode.apply(paths, opencode.plan(paths, desired), desired)
