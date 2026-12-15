@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import os
+import sys
+
+import pytest
 
 from gaara import paths
 
@@ -21,11 +24,13 @@ def _resolve(monkeypatch, os_name: str, env: dict[str, str]) -> paths.Paths:
     return paths.Paths.resolve()
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX pathlib")
 def test_env_override_wins_posix(monkeypatch, tmp_path) -> None:
     p = _resolve(monkeypatch, "posix", {"GAARA_CONFIG_HOME": str(tmp_path / "c")})
     assert p.config == tmp_path / "c"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX pathlib")
 def test_posix_xdg_default(monkeypatch, tmp_path) -> None:
     xdg = tmp_path / "xdg"
     p = _resolve(monkeypatch, "posix", {"XDG_CONFIG_HOME": str(xdg)})
@@ -55,6 +60,7 @@ def test_windows_env_override_wins(monkeypatch, tmp_path) -> None:
     assert p.config == override
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX pathlib")
 def test_posix_ignores_appdata(monkeypatch, tmp_path) -> None:
     xdg = tmp_path / "xdg"
     p = _resolve(
