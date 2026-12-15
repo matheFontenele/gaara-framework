@@ -1,7 +1,8 @@
-"""Filesystem layout resolution (XDG, Linux-only MVP).
+"""Filesystem layout resolution (XDG on POSIX, APPDATA/LOCALAPPDATA on Windows).
 
 Every path is resolved at call time so tests can point ``GAARA_*_HOME`` at a tmp dir
-without touching a real user profile.
+without touching a real user profile. The Windows/POSIX branch keys on ``os.name``
+at call time (not at import) so tests can monkeypatch it without a reload.
 """
 
 from __future__ import annotations
@@ -12,6 +13,11 @@ from pathlib import Path
 
 APP = "gaara"
 
+# Concrete host path class (PosixPath/WindowsPath). Captured once so that faking
+# ``os.name`` in tests exercises the env-var branch without switching pathlib's
+# class, which stays the real one for the running host.
+_Path = type(Path())
+
 
 def _home(env_var: str, xdg_var: str, fallback: str) -> Path:
     if value := os.environ.get(env_var):
@@ -19,6 +25,18 @@ def _home(env_var: str, xdg_var: str, fallback: str) -> Path:
     if value := os.environ.get(xdg_var):
         return Path(value).expanduser() / APP
     return Path.home() / fallback / APP
+
+
+def _win_base(env_var: str, fallback: tuple[str, ...]) -> Path:
+    if value := os.environ.get(env_var):
+        return _Path(value).expanduser()
+    return _Path.home().joinpath(*fallback)
+
+
+def _win_home(env_var: str, base: Path, *subdirs: str) -> Path:
+    if value := os.environ.get(env_var):
+        return _Path(value).expanduser()
+    return base.joinpath(*subdirs)
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +49,14 @@ class Paths:
 
     @classmethod
     def resolve(cls) -> Paths:
+        if os.name == "nt":
+            roaming = _win_base("APPDATA", ("AppData", "Roaming"))
+            local = _win_base("LOCALAPPDATA", ("AppData", "Local"))
+            return cls(
+                config=_win_home("GAARA_CONFIG_HOME", roaming, APP),
+                data=_win_home("GAARA_DATA_HOME", local, APP, "data"),
+                state=_win_home("GAARA_STATE_HOME", local, APP, "state"),
+            )
         return cls(
             config=_home("GAARA_CONFIG_HOME", "XDG_CONFIG_HOME", ".config"),
             data=_home("GAARA_DATA_HOME", "XDG_DATA_HOME", ".local/share"),
