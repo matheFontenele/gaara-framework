@@ -598,7 +598,11 @@ def _snapshot_and_audit(
     kind = Kind(component.kind)
 
     try:
-        snap = snapshot(component.source_path, paths)
+        snap = snapshot(
+            component.source_path,
+            paths,
+            allow_hardlinks=component.id.startswith("builtin/"),
+        )
     except SnapshotError as error:
         console.print(f"[red]snapshot rejected[/red] ({error.code}): {error}")
         raise typer.Exit(EXIT_VALIDATION) from error
@@ -1325,7 +1329,11 @@ def audit(
             raise typer.Exit(EXIT_INTEGRITY) from error
     elif component.source_path:
         try:
-            snap = snapshot(component.source_path, paths)
+            snap = snapshot(
+                component.source_path,
+                paths,
+                allow_hardlinks=component.id.startswith("builtin/"),
+            )
         except SnapshotError as error:
             console.print(f"[red]snapshot rejected[/red] ({error.code}): {error}")
             raise typer.Exit(EXIT_VALIDATION) from error
@@ -1369,7 +1377,11 @@ def _audit_payload(paths: Paths, component: Component, strict: bool) -> dict:
     if component.digest:
         root = revalidate(paths, component.digest)
     elif component.source_path:
-        snap = snapshot(component.source_path, paths)
+        snap = snapshot(
+            component.source_path,
+            paths,
+            allow_hardlinks=component.id.startswith("builtin/"),
+        )
         root = snap.path
     else:
         raise SnapshotError("no_source", f"{component.id} has no source path")

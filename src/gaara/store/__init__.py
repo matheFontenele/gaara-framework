@@ -62,8 +62,15 @@ class Snapshot:
         return self.digest.removeprefix("sha256:")
 
 
-def collect(root: Path | str, limits: Limits = DEFAULT_LIMITS) -> list[Entry]:
-    """Validate and enumerate a component tree without copying anything."""
+def collect(
+    root: Path | str, limits: Limits = DEFAULT_LIMITS, *, allow_hardlinks: bool = False
+) -> list[Entry]:
+    """Validate and enumerate a component tree without copying anything.
+
+    ``allow_hardlinks`` skips the hardlink rejection for first-party builtin packs,
+    whose install (`uv`) hardlinks files from its cache into ``site-packages``. All
+    other checks (symlink, special file, depth, size) still apply.
+    """
     base = Path(root)
     if base.is_symlink():
         raise SnapshotError("symlink_source", f"source is a symlink: {base}")
@@ -91,7 +98,7 @@ def collect(root: Path | str, limits: Limits = DEFAULT_LIMITS) -> list[Entry]:
                 raise SnapshotError("symlink", f"symlink file: {full}")
             if not stat.S_ISREG(info.st_mode):
                 raise SnapshotError("special_file", f"not a regular file: {full}")
-            if info.st_nlink != 1:
+            if not allow_hardlinks and info.st_nlink != 1:
                 raise SnapshotError("hardlink", f"hardlinked file: {full}")
 
             relative = full.relative_to(base)
@@ -151,9 +158,15 @@ def _copy_entry(entry: Entry, destination: Path) -> None:
     os.chmod(target, 0o755 if entry.executable else 0o644)
 
 
-def snapshot(root: Path | str, paths: Paths, limits: Limits = DEFAULT_LIMITS) -> Snapshot:
+def snapshot(
+    root: Path | str,
+    paths: Paths,
+    limits: Limits = DEFAULT_LIMITS,
+    *,
+    allow_hardlinks: bool = False,
+) -> Snapshot:
     """Copy a validated tree into the immutable store and return its digest."""
-    entries = collect(root, limits)
+    entries = collect(root, limits, allow_hardlinks=allow_hardlinks)
     paths.store_root.mkdir(parents=True, exist_ok=True)
 
     temp = paths.store_root / f".tmp-{os.getpid()}-{secrets.token_hex(6)}"
