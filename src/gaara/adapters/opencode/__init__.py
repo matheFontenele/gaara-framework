@@ -11,6 +11,10 @@ reads the live drop-in source: every byte comes from the immutable store snapsho
 
 Skills cannot carry a marker (YAML frontmatter must be the first bytes of ``SKILL.md``),
 so the managed inventory is authoritative for them. That is a documented limitation.
+
+:func:`plan` also reconciles the host: a GAARA-managed artifact whose ``component_id`` is
+no longer desired is planned as ``remove`` (a drifted one is a fatal ``conflict``), so a
+plain ``install`` after ``disable`` cleans up the materialized file.
 """
 
 from __future__ import annotations
@@ -44,6 +48,12 @@ if TYPE_CHECKING:
 
 ADAPTER_VERSION = "0.2.0"
 PROFILE_DEFAULT = "default"
+
+# Generated agent files carry this comment line inside the frontmatter; it is the only
+# in-file proof that GAARA manages the target (skills cannot carry a marker — YAML
+# frontmatter must be the first bytes of ``SKILL.md``). The exact string is frozen: the
+# host-reconcile removals in :func:`_plan_removals` match on it.
+_MANAGED_MARKER_PREFIX = "# gaara:managed component="
 
 # ``agent.yaml`` permission action → opencode ``permissions`` host action(s)
 # (docs/SPEC.md §6.1, docs/OPENCODE_SPIKE.md §4.2). ``write`` becomes ``edit``; ``network``
@@ -265,7 +275,7 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     body = body_path.read_bytes()
     lines = [
         "---",
-        f"# gaara:managed component={agent.component_id} source={agent.digest}",
+        f"{_MANAGED_MARKER_PREFIX}{agent.component_id} source={agent.digest}",
         f"description: {json.dumps(agent.description)}",
         f"mode: {agent.mode}",
     ]
@@ -353,12 +363,64 @@ def _plan_agent(paths: Paths, inventory: Inventory, agent: DesiredAgent) -> Plan
     )
 
 
+def _plan_removals(inventory: Inventory, desired: DesiredState) -> list[PlannedOp]:
+    """Reconcile the host: plan removal of managed artifacts no longer in ``desired``.
+
+    A managed artifact is stale when its ``component_id`` is absent from ``desired``. It
+    is removed only when its bytes still match the inventory; a drifted file is a fatal
+    ``conflict`` so :func:`apply` aborts before touching anything (fail closed). Agent
+    targets require the GAARA marker for this component — an unmarked (or differently
+    owned) agent file is never deleted. A managed file already missing on disk still
+    emits ``remove`` so ``apply`` drops the stale inventory entry.
+    """
+    desired_ids = {skill.component_id for skill in desired.skills} | {
+        agent.component_id for agent in desired.agents
+    }
+    ops: list[PlannedOp] = []
+    for entry in inventory.entries:
+        if entry.component_id in desired_ids:
+            continue
+        path = Path(entry.path)
+        if not path.is_file():
+            action, reason = "remove", ""
+        elif entry.kind == "agent":
+            data = path.read_bytes()
+            marker = f"{_MANAGED_MARKER_PREFIX}{entry.component_id} ".encode()
+            if marker not in data:
+                action, reason = "conflict", "unmanaged target"
+            elif _sha256_bytes(data) == entry.content_sha256:
+                action, reason = "remove", ""
+            else:
+                action, reason = "conflict", "modified since install"
+        else:  # skill: the inventory is the only ownership proof (no marker)
+            if _file_sha256(path) == entry.content_sha256:
+                action, reason = "remove", ""
+            else:
+                action, reason = "conflict", "modified since install"
+        ops.append(
+            PlannedOp(
+                action=action,
+                kind=entry.kind,
+                component_id=entry.component_id,
+                host_id=entry.host_id,
+                path=entry.path,
+                reason=reason,
+            )
+        )
+    return ops
+
+
 def plan(paths: Paths, desired: DesiredState) -> Plan:
-    """Compute the host changes for ``desired``. Pure: reads the store, writes nothing."""
+    """Compute the host changes for ``desired`` (pure: reads the store, writes nothing).
+
+    Plans the desired components, then reconciles: managed artifacts whose
+    ``component_id`` is no longer desired are planned for removal (:func:`_plan_removals`).
+    """
     inventory = load_inventory(paths)
     ops = [_plan_skill(paths, inventory, skill) for skill in desired.skills]
     ops.extend(_plan_agent(paths, inventory, agent) for agent in desired.agents)
-    ops.sort(key=lambda op: (op.kind, op.host_id))
+    ops.extend(_plan_removals(inventory, desired))
+    ops.sort(key=lambda op: (op.kind, op.host_id, op.path))
     return Plan(ops=tuple(ops))
 
 
@@ -429,6 +491,14 @@ def _write_agent(paths: Paths, inventory: Inventory, agent: DesiredAgent, op: Pl
     )
 
 
+def _apply_removal(inventory: Inventory, op: PlannedOp) -> None:
+    """Unlink a stale managed file and drop its inventory entry (reconcile removal)."""
+    Path(op.path).unlink(missing_ok=True)
+    inventory.entries = [entry for entry in inventory.entries if entry.path != op.path]
+    stop = _skills_root() if op.kind == "skill" else _agents_root()
+    _prune_empty(_root_for(op.kind, op.host_id), stop)
+
+
 def apply(paths: Paths, plan: Plan, desired: DesiredState) -> Plan:
     """Execute ``plan`` idempotently. Fails closed on any unmanaged-target conflict."""
     conflicts = [op for op in plan.ops if op.action == "conflict"]
@@ -448,7 +518,9 @@ def apply(paths: Paths, plan: Plan, desired: DesiredState) -> Plan:
         if op.action == "noop":
             continue
         changed = True
-        if op.kind == "skill":
+        if op.action == "remove":
+            _apply_removal(inventory, op)
+        elif op.kind == "skill":
             _write_skill(paths, inventory, skills[op.component_id], op)
         else:
             _write_agent(paths, inventory, agents[op.component_id], op)

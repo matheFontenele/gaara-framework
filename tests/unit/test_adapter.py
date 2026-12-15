@@ -419,8 +419,9 @@ def test_local_skill_preferred_managed_by_other_component_falls_back(
 
     local = DesiredSkill(component_id="local/foo", host_id="foo", digest=digest)
     plan = opencode.plan(paths, DesiredState(skills=(local,)))
-    assert plan.ops[0].host_id == "gaara-local-foo"
-    assert plan.ops[0].action == "create"
+    # ``plan`` also reconciles: the now-undesired ``builtin/foo`` is planned for removal.
+    create = next(op for op in plan.ops if op.action == "create")
+    assert create.host_id == "gaara-local-foo"
 
 
 def test_builtin_skill_managed_by_other_component_conflicts(paths: Paths, tmp_path: Path) -> None:
@@ -494,3 +495,80 @@ def test_plan_skill_unreadable_target_maps_to_adapter_error(paths: Paths, tmp_pa
     with pytest.raises(opencode.AdapterError) as caught:
         opencode.plan(paths, desired)
     assert caught.value.code == "unmanaged_target"
+
+
+# --- host reconcile: removals of stale managed artifacts --------------------
+
+
+def _install(paths: Paths, desired: DesiredState) -> None:
+    opencode.apply(paths, opencode.plan(paths, desired), desired)
+
+
+def test_plan_removes_undesired_agent(paths: Paths, tmp_path: Path) -> None:
+    agent = _agent(_snapshot_agent(paths, tmp_path, "agent-src"))
+    _install(paths, DesiredState(agents=(agent,)))
+    target = opencode.opencode_config_dir() / "agents" / "gaara-local-meu.md"
+
+    plan = opencode.plan(paths, DesiredState())  # empty → the installed agent is stale
+
+    assert [(op.action, op.kind, op.component_id) for op in plan.ops] == [
+        ("remove", "agent", "local/meu")
+    ]
+    assert plan.ops[0].path == str(target)
+    assert target.is_file()  # plan is pure — nothing written
+
+
+def test_plan_removal_agent_modified_is_conflict(paths: Paths, tmp_path: Path) -> None:
+    agent = _agent(_snapshot_agent(paths, tmp_path, "agent-src"))
+    _install(paths, DesiredState(agents=(agent,)))
+    target = opencode.opencode_config_dir() / "agents" / "gaara-local-meu.md"
+    target.write_text(target.read_text(encoding="utf-8") + "hand edit\n", encoding="utf-8")
+
+    op = opencode.plan(paths, DesiredState()).ops[0]
+    assert (op.action, op.reason) == ("conflict", "modified since install")
+
+
+def test_plan_removal_agent_unmarked_is_conflict(paths: Paths, tmp_path: Path) -> None:
+    agent = _agent(_snapshot_agent(paths, tmp_path, "agent-src"))
+    _install(paths, DesiredState(agents=(agent,)))
+    target = opencode.opencode_config_dir() / "agents" / "gaara-local-meu.md"
+    target.write_text("---\nmode: subagent\n---\nbody\n", encoding="utf-8")  # marker stripped
+
+    op = opencode.plan(paths, DesiredState()).ops[0]
+    assert (op.action, op.reason) == ("conflict", "unmanaged target")
+
+
+def test_plan_removes_undesired_skill(paths: Paths, tmp_path: Path) -> None:
+    skill = _skill(_snapshot_skill(paths, tmp_path, "skill-src"))
+    _install(paths, DesiredState(skills=(skill,)))
+
+    op = opencode.plan(paths, DesiredState()).ops[0]
+    assert (op.action, op.kind, op.component_id) == ("remove", "skill", "local/minha")
+
+
+def test_plan_removal_skill_modified_is_conflict(paths: Paths, tmp_path: Path) -> None:
+    skill = _skill(_snapshot_skill(paths, tmp_path, "skill-src"))
+    _install(paths, DesiredState(skills=(skill,)))
+    target = opencode.opencode_config_dir() / "skills" / "minha" / "SKILL.md"
+    target.write_text("# hand edited\n", encoding="utf-8")
+
+    op = opencode.plan(paths, DesiredState()).ops[0]
+    assert (op.action, op.reason) == ("conflict", "modified since install")
+
+
+def test_apply_removes_undesired_skill_and_prunes(paths: Paths, tmp_path: Path) -> None:
+    skill = _skill(_snapshot_skill(paths, tmp_path, "skill-src"))
+    _install(paths, DesiredState(skills=(skill,)))
+    skill_dir = opencode.opencode_config_dir() / "skills" / "minha"
+    assert (skill_dir / "SKILL.md").is_file()
+
+    empty = DesiredState()
+    opencode.apply(paths, opencode.plan(paths, empty), empty)
+
+    assert not skill_dir.exists()  # file unlinked, empty skill dir pruned
+    assert (opencode.opencode_config_dir() / "skills").is_dir()  # shared dir kept
+    assert opencode.load_inventory(paths).entries == []  # stale inventory entry dropped
+
+    second = opencode.plan(paths, empty)  # idempotent: nothing left to remove
+    assert second.ops == ()
+    assert opencode.apply(paths, second, empty).ops == ()
