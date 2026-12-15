@@ -11,8 +11,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
+from typer.testing import CliRunner
 
 from gaara import manifest
+from gaara.cli import app
 from gaara.models import OFFICIAL_TAGS, ProfileModel
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -128,3 +130,18 @@ def test_starter_profile_references_and_assignments() -> None:
         referenced.update(skills)
     for component_id in referenced:
         assert component_id.startswith("builtin/"), component_id
+
+
+def test_install_never_copies_the_shipped_profile(paths, monkeypatch) -> None:
+    """Criterion 18: the shipped profile is only obtained via ``profile refresh``."""
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    runner = CliRunner()
+    profiles_dir = paths.config / "profiles"
+
+    applied = runner.invoke(app, ["install"])
+    assert applied.exit_code == 0, applied.stdout
+    assert not (profiles_dir / "starter.yaml").exists(), "install must not copy the shipped profile"
+
+    refreshed = runner.invoke(app, ["profile", "refresh", "starter", "--yes"])
+    assert refreshed.exit_code == 0, refreshed.stdout
+    assert (profiles_dir / "starter.yaml").is_file()
