@@ -8,7 +8,10 @@ recorded `gaara-tree-v1` digest, so any content drift is caught deterministicall
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
+
+import pytest
 
 from gaara import discovery
 from gaara.paths import Paths
@@ -55,6 +58,9 @@ def test_all_starter_builtins_are_discovered(paths: Paths, monkeypatch) -> None:
         assert component_id in found
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="executable bit is POSIX-only; frozen vector computed on POSIX"
+)
 def test_builtin_digests_match_recorded_vector(paths: Paths, monkeypatch) -> None:
     recorded = json.loads(DIGESTS_PATH.read_text(encoding="utf-8"))
     assert set(recorded) == EXPECTED_IDS, "builtin-digests.json must cover exactly the starter set"

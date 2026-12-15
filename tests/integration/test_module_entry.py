@@ -11,6 +11,8 @@ def test_python_m_gaara_help_runs() -> None:
         [sys.executable, "-m", "gaara", "--help"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     assert proc.returncode == 0, proc.stderr
     assert "GAARA" in (proc.stdout + proc.stderr)
