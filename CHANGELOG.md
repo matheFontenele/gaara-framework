@@ -2,9 +2,12 @@
 
 All notable changes to this project are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Versioning has not started; entries stay under `Unreleased` until the first release.
+Versioning starts with the first release `0.1.0`. New changes go under `Unreleased`
+until they are cut into a release.
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-15
 
 ### Changed
 
