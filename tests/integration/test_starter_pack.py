@@ -163,6 +163,11 @@ def test_init_starter_provisions_bundle(paths, monkeypatch) -> None:
     assert result.exit_code == 0, result.stdout
     assert profiles.get_active(paths) == "starter"
 
+    # `init --starter` itself must materialize the host, not just `install`.
+    files = _host_files()
+    assert any(path.parts and path.parts[0] == "agents" for path in files)
+    assert any(path.parts and path.parts[0] == "skills" for path in files)
+
     records = registry.list_components(paths)
     assert len(records) == 20
     assert sum(1 for c in records if c.kind == "agent") == 10
@@ -172,9 +177,7 @@ def test_init_starter_provisions_bundle(paths, monkeypatch) -> None:
 
     installed = runner.invoke(app, ["install", "--host", "opencode"])
     assert installed.exit_code == 0, installed.stdout
-    files = _host_files()
-    assert any(path.parts and path.parts[0] == "agents" for path in files)
-    assert any(path.parts and path.parts[0] == "skills" for path in files)
+    assert _host_files() == files
 
     checked = runner.invoke(app, ["doctor"])
     assert checked.exit_code == 0, checked.stdout
@@ -188,11 +191,15 @@ def test_init_starter_is_idempotent(paths, monkeypatch) -> None:
     first = runner.invoke(app, ["init", "--starter"])
     assert first.exit_code == 0, first.stdout
     digests = {c.id: c.digest for c in registry.list_components(paths)}
+    audits = {c.id: c.audited_at for c in registry.list_components(paths)}
     files = _host_files()
 
     second = runner.invoke(app, ["init", "--starter"])
     assert second.exit_code == 0, second.stdout
     assert {c.id: c.digest for c in registry.list_components(paths)} == digests
+    # Digest equality can't detect a re-snapshot (content-addressed → same digest);
+    # the audit timestamp proves the second run did not re-audit.
+    assert {c.id: c.audited_at for c in registry.list_components(paths)} == audits
     assert _host_files() == files
 
 

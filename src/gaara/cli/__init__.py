@@ -1469,17 +1469,18 @@ def init(
     console.print(f"config: {paths.config}")
     console.print(f"data: {paths.data}")
     console.print(f"state: {paths.state}")
-    console.print(f"active profile: {profiles.get_active(paths)}")
 
     if starter:
         _provision_starter(paths)
+    console.print(f"active profile: {profiles.get_active(paths)}")
 
 
 def _provision_starter(paths: Paths) -> None:
     """Activate the shipped ``starter`` profile, enable its builtins, materialize them.
 
-    Idempotent: re-running re-copies the profile and re-decides each component, but an
-    already-registered digest is never re-snapshotted and the host apply reports noop.
+    Idempotent: re-running keeps an identical profile in place (differences are backed
+    up and replaced) and re-decides each component, but an already-registered digest is
+    never re-snapshotted and the host apply reports noop.
     Trust (D2): only ``builtin/*`` components are auto-approved; the audit summary from
     ``_enable`` stays visible.
     """
@@ -1490,8 +1491,11 @@ def _provision_starter(paths: Paths) -> None:
 
     text = shipped.read_text(encoding="utf-8")
     starter = profiles.parse_profile(text, scope="global", path=shipped)
-    with file_lock(paths.locks_dir / "profile.lock"):
-        atomic_write_text(profiles.global_profile_path(paths, "starter"), text)
+    target = profiles.global_profile_path(paths, "starter")
+    if not (target.is_file() and target.read_text(encoding="utf-8") == text):
+        _backup_profile(paths, "starter")
+        with file_lock(paths.locks_dir / "profile.lock"):
+            atomic_write_text(target, text)
     profiles.set_active(paths, "starter")
 
     toggles = [(component_id, "agent") for component_id, on in starter.agents.items() if on]
@@ -1509,7 +1513,7 @@ def _provision_starter(paths: Paths) -> None:
 
     installed = _apply_to_host(paths, None, "starter")
     console.print(
-        f"[green]starter:[/green] {len(toggles)} components enabled, {installed} files installed"
+        f"[green]starter:[/green] {len(toggles)} components in profile, {installed} files installed"
     )
 
 
