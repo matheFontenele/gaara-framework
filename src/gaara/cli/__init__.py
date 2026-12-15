@@ -6,6 +6,7 @@ Exit codes follow docs/ARCHITECTURE.md §6.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
 import sys
@@ -2308,6 +2309,10 @@ def doctor(
 
 def main() -> None:
     """Console-script entrypoint."""
+    # Windows consoles default to cp1252; rich output uses arrows/box-drawing.
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(AttributeError, ValueError, OSError):
+            stream.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
     app()
 
 
