@@ -41,6 +41,7 @@ exclude = ["src/gaara/plugin/opencode/agents.test.mjs"]
 "packages/agents" = "gaara/_packages/agents"
 "packages/skills" = "gaara/_packages/skills"
 "packages/profiles" = "gaara/_packages/profiles"
+"packages/builtin-security-baseline.json" = "gaara/_packages/builtin-security-baseline.json"
 
 # sdist carries the builtin starter pack + docs/tests/schemas so a source
 # distribution is self-contained. The wheel bundles the pack under gaara/_packages
