@@ -50,7 +50,7 @@ def builtin_pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return pack
 
 
-def test_builtin_pack_enables_despite_hardlink(builtin_pack: Path) -> None:
+def test_builtin_pack_enables_despite_hardlink(paths, builtin_pack: Path) -> None:
     result = runner.invoke(app, ["agent", "enable", f"builtin/{BUILTIN_SLUG}", "--yes"])
     assert result.exit_code == 0, result.stdout
     assert "enabled" in result.stdout

@@ -28,6 +28,24 @@ def make_symlink(link_path: Path, target: Path, *, target_is_directory: bool = F
     return link_path
 
 
+@pytest.fixture(autouse=True)
+def _isolate_gaara_home(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Safety net: every test resolves GAARA dirs under a per-test tmp dir.
+
+    A test that forgets the ``paths`` fixture (and only sets ``GAARA_PACKAGES_HOME``)
+    would otherwise resolve config/data/state/opencode against the real HOME and write
+    real artifacts. Point all four at a throwaway dir so no test can leak; the ``paths``
+    fixture overrides these with its own ``tmp_path`` when requested.
+    """
+    base = tmp_path_factory.mktemp("gaara-home")
+    monkeypatch.setenv("GAARA_CONFIG_HOME", str(base / "config"))
+    monkeypatch.setenv("GAARA_DATA_HOME", str(base / "data"))
+    monkeypatch.setenv("GAARA_STATE_HOME", str(base / "state"))
+    monkeypatch.setenv("GAARA_OPENCODE_CONFIG_HOME", str(base / "opencode"))
+
+
 @pytest.fixture
 def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Paths:
     # Isolate from the developer's shell: a stray GAARA_PACKAGES_HOME would make
