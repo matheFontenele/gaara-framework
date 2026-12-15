@@ -10,3 +10,5 @@ tools: [webfetch, websearch]
 permissions:
   network: allow
   shell: deny
+  write: deny
+  subagent: deny

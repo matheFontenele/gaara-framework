@@ -2,7 +2,7 @@
   "schema_version": 1,
   "components": {
     "builtin/debugger": {
-      "digest": "sha256:ea1b1860fd50d1df90ea4a745291969d2ca1a4a2074ffd21ffc15684804b8e56",
+      "digest": "sha256:41fda121f523ff2b4c08accecdb3980e801dc6e0e1b31358bb26ad43d92e36d3",
       "findings": [
         [
           "SEC-AGT-001",
@@ -19,7 +19,7 @@
       ]
     },
     "builtin/designer": {
-      "digest": "sha256:989d4bba310c0a21a152311283f75f7b7df44b64f53351a98860e772e9a32ac9",
+      "digest": "sha256:ed03e210ad1d31e0909034bb6cd1149d98eb319b2779a51504c12acae9f72d94",
       "findings": [
         [
           "SEC-AGT-001",
@@ -36,7 +36,7 @@
       ]
     },
     "builtin/docs-writer": {
-      "digest": "sha256:a91cda07be0add00f7cba3f2c6b8b435c7a4ce5416ee6e219851c75e6fa66553",
+      "digest": "sha256:2f9f83936b64c30c6f00b0dd789507fb0d84b70d6718fc641128d8d0cb33f4a7",
       "findings": [
         [
           "SEC-AGT-001",
@@ -53,7 +53,7 @@
       ]
     },
     "builtin/explorer": {
-      "digest": "sha256:cbd9a5aebc0d79378cfa8a509c2b251e1014844ca336d52c8244202287bf457e",
+      "digest": "sha256:3948c0e7523fa1062dd748336b2da897c9d0745d8a8c57ff5dd83c4b8bd1a83e",
       "findings": [
         [
           "SEC-AGT-002",
@@ -3278,7 +3278,7 @@
       ]
     },
     "builtin/implementer": {
-      "digest": "sha256:e4e1987a15f970a95edf4f6b224249df14f8c5c17518741585dddd506674f948",
+      "digest": "sha256:fe7744b12485bbe0e45d953873b98b179ac42e423c156478559c599b9d91e2e6",
       "findings": [
         [
           "SEC-AGT-001",
@@ -3301,7 +3301,7 @@
       ]
     },
     "builtin/orchestrator": {
-      "digest": "sha256:ebdac0a6bdd470b5e88a84db753a7db40ff91d271dff2ff7058a910fdd1a7dad",
+      "digest": "sha256:c1d45923d57f898e674943b161db5b8549a3ea63aec82d3ccfeb5d74435461df",
       "findings": [
         [
           "SEC-AGT-002",
@@ -3318,7 +3318,7 @@
       ]
     },
     "builtin/researcher": {
-      "digest": "sha256:dd7fa4e8a3a79de10c5246b9b33ce0021ff403e76dcc3d1ee6df7e243ba2a1f8",
+      "digest": "sha256:ebe48f8de123fc907c5c3ba6a4f921389f35b56ab33b7ca80b3df241ba009e43",
       "findings": [
         [
           "SEC-AGT-001",
@@ -3335,7 +3335,7 @@
       ]
     },
     "builtin/reviewer": {
-      "digest": "sha256:743b0c227563f44d2550d03a6d66342b2d6a920dbbdbbe21a4d7415cfbf707f3",
+      "digest": "sha256:eff8d36a7a2a2a2b2162193eda14f9485430e3d150f90d054d07db4daba0cf5d",
       "findings": [
         [
           "SEC-AGT-001",
@@ -3352,7 +3352,7 @@
       ]
     },
     "builtin/security": {
-      "digest": "sha256:9868d7754454e61bba98b47bc6baa8dd2b14889ccec438e3e4b06d8866ad5cae",
+      "digest": "sha256:7cecc02a9137ad87a6c61011cfd371b763cb3605526450cebba9bef71ae3834c",
       "findings": [
         [
           "SEC-AGT-001",
@@ -3369,7 +3369,7 @@
       ]
     },
     "builtin/tester": {
-      "digest": "sha256:82cbd7cca862a59655597c257be894ad925b6be6667da479a806ede2237b0681",
+      "digest": "sha256:95e47817a63e8f7b33d72ec7a5914d24f992b93c35f6c17832c3415f79244a01",
       "findings": [
         [
           "SEC-AGT-001",

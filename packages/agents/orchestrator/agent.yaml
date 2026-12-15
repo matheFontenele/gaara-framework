@@ -9,6 +9,7 @@ capabilities: [read, subagent]
 permissions:
   shell: ask
   network: deny
+  write: deny
   subagent: allow
 routing:
   delegates_to:

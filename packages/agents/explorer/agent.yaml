@@ -9,3 +9,5 @@ capabilities: [read]
 permissions:
   shell: ask
   network: deny
+  write: deny
+  subagent: deny
