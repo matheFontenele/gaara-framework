@@ -61,7 +61,7 @@ line-length = 100
 target-version = "py312"
 # Vendored skill payload (packages/skills/g-security) is shipped verbatim and must
 # not be refactored or lint-silenced; exclude it from framework lint/format.
-extend-exclude = ["packages/skills/g-security", "docs"]
+extend-exclude = ["packages/skills/g-security", "docs/planning"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "S"]

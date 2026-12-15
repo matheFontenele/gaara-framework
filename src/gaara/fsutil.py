@@ -74,7 +74,8 @@ else:
             return False
 
     def _unlock(fd: int) -> None:
-        fcntl.flock(fd, fcntl.LOCK_UN)
+        with contextlib.suppress(OSError):
+            fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 @contextlib.contextmanager
@@ -93,5 +94,7 @@ def file_lock(lock_path: Path, *, timeout: float = 10.0) -> Iterator[None]:
             time.sleep(0.05)
         yield
     finally:
-        _unlock(target)
-        handle.close()
+        try:
+            _unlock(target)
+        finally:
+            handle.close()
