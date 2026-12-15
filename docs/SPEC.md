@@ -306,6 +306,9 @@ models:
 defaults do pacote → perfil global ativo → .gaara/ (projeto confiado) → overrides da CLI
 ```
 
+O nível `overrides da CLI` é implementado hoje por flags/argumentos do CLI (ex.: `--profile`)
+e pelo mapa `models:` do perfil ativo, que fixa o modelo por agente (ver `agent model set`).
+
 Determinística e testada. Configuração de projeto pode **acrescentar** escopo de projeto,
 nunca remover componentes ativos globalmente sem declaração explícita (`[OPEN]` semântica
 de "remover" por projeto).
