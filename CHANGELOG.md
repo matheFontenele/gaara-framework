@@ -7,6 +7,11 @@ until they are cut into a release.
 
 ## [Unreleased]
 
+### Added
+
+- macOS and Windows support: portable advisory lock (fcntl/msvcrt) and native paths
+  (XDG on POSIX, APPDATA/LOCALAPPDATA on Windows); CI runs on Linux, macOS and Windows.
+
 ## [0.1.0] - 2026-12-15
 
 ### Changed

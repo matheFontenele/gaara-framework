@@ -1,7 +1,7 @@
 # SPEC — contratos consolidados do GAARA (v1)
 
 > Documento único de contratos (substitui `AGENT_SPEC`, `SKILL_SPEC` e `MANIFEST_SPEC`).
-> Escopo: MVP, Linux, host OpenCode v2.2.0.
+> Escopo: MVP, Linux/macOS/Windows (macOS e Windows experimentais), host OpenCode v2.2.0.
 > Estado: **rascunho implementável** — decisões marcadas `[OPEN]` ainda podem mudar sem
 > quebrar a implementação; tudo o mais é normativo para a Fase 1.
 

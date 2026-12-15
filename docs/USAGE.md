@@ -1,13 +1,13 @@
 # USAGE — GAARA Framework
 
-Quickstart and command reference for the Linux MVP. Contracts live in
+Quickstart and command reference for the Linux, macOS and Windows MVP. Contracts live in
 [`SPEC.md`](SPEC.md); acceptance criteria in [`ACCEPTANCE.md`](ACCEPTANCE.md).
 
-> Experimental/local MVP. Linux only. Not on PyPI; see [`RELEASE.md`](RELEASE.md).
+> Experimental/local MVP. Linux, macOS and Windows (experimental). Not on PyPI; see [`RELEASE.md`](RELEASE.md).
 
 ## Requirements
 
-- Linux (the only supported OS for the MVP).
+- Linux, macOS or Windows (macOS/Windows experimental; Linux is the primary platform).
 - Python 3.12+.
 - OpenCode `v2.2.0` as the host adapter target (see [`OPENCODE_SPIKE.md`](OPENCODE_SPIKE.md)).
 

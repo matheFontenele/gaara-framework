@@ -13,14 +13,15 @@ local by default.
 
 ## MVP scope
 
-- **Platform:** Linux-only MVP.
+- **Platform:** Linux, macOS and Windows (experimental).
 - **Initial host:** OpenCode first.
 - **Status:** MVP complete (Phases 0–7): discovery/store, profiles/resolver, security
   engine, the management CLI, the OpenCode adapter, and the starter pack (10 agents + 10
   skills) with the migrated `builtin/g-security`. Post-MVP adds per-agent model
   overrides, agent-centric skill management, and an opt-in OpenCode panel plugin.
   See [`docs/ROADMAP.md`](docs/ROADMAP.md).
-- **Availability:** usable for the Linux + OpenCode workflow; interfaces may still change.
+- **Availability:** usable for the Linux/macOS/Windows + OpenCode workflow; interfaces may
+  still change.
 
 ## Install
 

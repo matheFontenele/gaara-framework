@@ -1,7 +1,7 @@
 # RELEASE — GAARA Framework (local / experimental MVP)
 
 > Fase 7 of [`docs/ROADMAP.md`](ROADMAP.md). This is an **experimental, local MVP**:
-> no PyPI publication, no hosted backend, **Linux-only**. Artifacts are built and
+> no PyPI publication, no hosted backend, **Linux, macOS and Windows (experimental)**. Artifacts are built and
 > installed by hand for evaluation.
 
 ## Build locally
@@ -50,7 +50,8 @@ explicit override dir.
 
 ## Limitations
 
-- **Linux only.** No macOS/Windows support in the MVP.
+- **macOS and Windows are experimental.** Linux is the primary supported platform; macOS
+  and Windows are supported experimentally and may have rough edges.
 - **Experimental / local.** Not published to PyPI; no marketplace or backend.
 - The wheel ships the starter pack; `GAARA_PACKAGES_HOME` overrides the pack root
   (custom/dev pack).
