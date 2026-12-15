@@ -38,7 +38,7 @@ def test_load_malformed_never_raises(tmp_path: Path) -> None:
     assert baseline.load(listed) == {}
 
 
-def test_known_for_only_on_exact_digest() -> None:
+def test_known_for_returns_set_for_present_component() -> None:
     data = {
         "components": {
             "builtin/g-security": {
@@ -47,13 +47,37 @@ def test_known_for_only_on_exact_digest() -> None:
             }
         }
     }
-    known = baseline.known_for(data, "builtin/g-security", "sha256:aaa")
-    assert known == {("SEC-FS-001", "references/x.md", "high", "deadbeef")}
+    assert baseline.known_for(data, "builtin/g-security") == {
+        ("SEC-FS-001", "references/x.md", "high", "deadbeef")
+    }
 
-    # Stale digest, unknown component, and absent baseline all suppress nothing.
-    assert baseline.known_for(data, "builtin/g-security", "sha256:bbb") is None
-    assert baseline.known_for(data, "builtin/other", "sha256:aaa") is None
-    assert baseline.known_for({}, "builtin/g-security", "sha256:aaa") is None
+    # Unknown component, absent baseline, and malformed entries suppress nothing.
+    assert baseline.known_for(data, "builtin/other") is None
+    assert baseline.known_for({}, "builtin/g-security") is None
+    assert (
+        baseline.known_for({"components": {"builtin/g-security": "nope"}}, "builtin/g-security")
+        is None
+    )
+    assert (
+        baseline.known_for(
+            {"components": {"builtin/g-security": {"findings": "nope"}}}, "builtin/g-security"
+        )
+        is None
+    )
+
+
+def test_known_for_ignores_changed_digest() -> None:
+    """The digest is informational only: suppression is keyed on the finding set.
+
+    A baseline recorded on Linux (exec bit set) must suppress the same findings on
+    Windows, where ``digest_directory`` yields a different digest.
+    """
+    entry = {"findings": [["SEC-FS-001", "references/x.md", "high", "deadbeef"]]}
+    linux = {"components": {"builtin/g-security": {**entry, "digest": "sha256:linux"}}}
+    windows = {"components": {"builtin/g-security": {**entry, "digest": "sha256:windows"}}}
+    expected = {("SEC-FS-001", "references/x.md", "high", "deadbeef")}
+    assert baseline.known_for(linux, "builtin/g-security") == expected
+    assert baseline.known_for(windows, "builtin/g-security") == expected
 
 
 def test_split_separates_known_and_new() -> None:

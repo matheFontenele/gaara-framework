@@ -2,8 +2,10 @@
 
 Two guarantees:
 
-- **not stale** — every baseline entry matches the current pack (digest and the exact
-  normalized finding set), so a pack/rules change without regeneration fails here.
+- **not stale** — every baseline entry's exact normalized finding set matches the
+  current pack, so a pack/rules change without regeneration fails here. This is keyed
+  on findings (not the snapshot digest), so it is exec-bit-insensitive and runs on
+  every OS, Windows included.
 - **only new alerts** — ``gaara audit builtin/g-security`` reports the whole set as
   known and stays activatable; a synthetic extra finding forces ``approval_required``.
 """
@@ -12,11 +14,9 @@ from __future__ import annotations
 
 import copy
 import json
-import sys
 from collections import Counter
 from pathlib import Path
 
-import pytest
 from typer.testing import CliRunner
 
 from gaara import builtin, manifest, registry, security
@@ -43,9 +43,6 @@ def _dirs_by_id() -> dict[str, tuple[Kind, Path]]:
     return mapping
 
 
-@pytest.mark.skipif(
-    sys.platform == "win32", reason="executable bit is POSIX-only; baseline vector is POSIX"
-)
 def test_baseline_is_not_stale(paths, monkeypatch) -> None:
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
     data = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
@@ -61,7 +58,6 @@ def test_baseline_is_not_stale(paths, monkeypatch) -> None:
         loader = manifest.load_agent if kind is Kind.agent else manifest.load_skill
         meta = loader(snap.path, slug=directory.name)
         result = security.scan_component(snap.path, kind=kind, manifest=meta.manifest)
-        assert snap.digest == entry["digest"], f"{component_id}: pack drifted; regen baseline"
         assert {finding.normalized for finding in result.findings} == {
             tuple(item) for item in entry["findings"]
         }, f"{component_id}: findings drifted; regen baseline"

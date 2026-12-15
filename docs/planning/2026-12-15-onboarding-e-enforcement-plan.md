@@ -24,7 +24,7 @@ uma baseline versionada que faz a auditoria só alertar em achado novo.
 - **Auto-approve do pack de starter (D2)** → só para id `builtin/*`; não-`builtin/` volta ao audit normal com aprovação explícita.
 - **Enforcement (F3)** → ordem "última casa vence" é crítica; `deny` precisa vir depois de `allow`; teste de contrato pina a lista emitida.
 - **Sonda de host (F2)** → best-effort; sem binário ⇒ "desconhecido", nunca exceção; timeout curto.
-- **Baseline (F4)** → nunca suprimir além do digest pinado; teste falha se a baseline ficar stale vs o pack.
+- **Baseline (F4)** → nunca suprimir além do **conjunto de achados** pinado (exec-bit-insensitive); teste de igualdade falha se o conjunto divergir do pack.
 
 ---
 
@@ -71,9 +71,9 @@ uma baseline versionada que faz a auditoria só alertar em achado novo.
 
 **Files:** `packages/builtin-security-baseline.json` (novo), `src/gaara/security/__init__.py`, `src/gaara/cli/__init__.py`, `pyproject.toml`, `tests/integration/test_audit_baseline.py` (novo).
 
-- [ ] **Step 1: teste (falha primeiro)** — baseline cobre o pack pinado; um achado **novo** (fixture alterada) ⇒ volta a exigir aprovação; baseline stale (pack mudou) ⇒ teste falha.
-- [ ] **Step 2: gerar a baseline** — do `audit builtin/*` atual, keyed pelo digest de cada builtin (ou do pack); formato estável (`rule`, `path`, `line`).
-- [ ] **Step 3: supressão** — `security.decide`/`reassess` ignora achados presentes na baseline para o digest pinado; só `novo` conta para approve/block.
+- [ ] **Step 1: teste (falha primeiro)** — baseline cobre o pack pinado; um achado **novo** (fixture alterada) ⇒ volta a exigir aprovação; **conjunto de achados** diferente do pack (pack/regra mudou) ⇒ teste falha.
+- [ ] **Step 2: gerar a baseline** — do `audit builtin/*` atual, keyed pelo **conjunto de achados** de cada builtin (`digest` fica só como metadado informativo); formato estável (`rule`, `path`, `line`).
+- [ ] **Step 3: supressão** — `security.decide`/`reassess` ignora achados presentes na baseline para o componente pinado; só `novo` conta para approve/block.
 - [ ] **Step 4: wheel** — `force-include` da baseline.
 - [ ] **Step 5: gate + commit** — `feat(security): versioned builtin findings baseline (only new findings alert)`.
 
@@ -88,6 +88,6 @@ uma baseline versionada que faz a auditoria só alertar em achado novo.
 
 - **Spec coverage:** G1→Lote1, G2→Lote2, G3→Lote3, G4→Lote4.
 - **Step scan:** cada step é acionável/checável; corpos são do builder, assinaturas pinadas.
-- **Review Focus:** idempotência, digest-gate, ordem de permissões, best-effort da sonda e
+- **Review Focus:** idempotência, finding-set-gate, ordem de permissões, best-effort da sonda e
   não-stale da baseline têm teste/step dono.
 - **Proportion:** plano ≈ design; sem transcrição de corpo inteiro.

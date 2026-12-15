@@ -520,11 +520,12 @@ apenas informativa — nunca conta em `problemas`.
 
 ## 18. Baseline de auditoria (só achados novos)
 
-`packages/builtin-security-baseline.json` fixa, por componente builtin, o **digest** do
-snapshot a partir do qual foi gerado e o conjunto normalizado de achados daquele
-snapshot. `audit` e `enable` suprimem os achados **conhecidos** apenas quando o digest
-casa exatamente; digest divergente (pack/regras mudaram sem regenerar) ⇒ **stale** ⇒
-sem supressão (tudo volta a ser novo).
+`packages/builtin-security-baseline.json` fixa, por componente builtin, o conjunto
+normalizado de achados do snapshot a partir do qual foi gerado (o **digest** fica só
+como metadado informativo). `audit` e `enable` suprimem os achados **conhecidos** keyed
+pelo **conjunto de achados** (não pelo digest): um achado que não está no conjunto é
+**novo**. Como o conjunto não depende do bit de execução (POSIX-only), a supressão vale
+igual em todo SO.
 
 Só os achados **novos** decidem: todos conhecidos ⇒ `audited_with_findings` (ativável,
 sem aprovação); qualquer novo ⇒ `approval_required`; scan vazio ⇒ `audited_no_findings`.
@@ -535,4 +536,5 @@ novos ⇒ instalado por `init --starter` sem aprovação. Regenerar (determinís
 GAARA_PACKAGES_HOME=packages .venv/bin/python tools/gen_builtin_baseline.py
 ```
 
-Um teste (`tests/integration/test_audit_baseline.py`) falha quando o baseline fica stale.
+Um teste (`tests/integration/test_audit_baseline.py`) falha quando o conjunto de achados
+diverge do pack (exec-bit-insensitive).

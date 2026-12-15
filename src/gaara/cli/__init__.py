@@ -504,14 +504,15 @@ def _stored_findings(component: Component) -> list[security.Finding]:
 
 
 def _baseline_split(
-    component_id: str, digest: str, findings: list[security.Finding]
+    component_id: str, findings: list[security.Finding]
 ) -> tuple[list[security.Finding], list[security.Finding]] | None:
-    """``(known, new)`` when a baseline entry pins this exact digest; else ``None``.
+    """``(known, new)`` when a baseline entry pins this component; else ``None``.
 
-    ``None`` means no suppression (absent baseline or stale digest): the caller decides
-    on every finding, as before (D5).
+    ``None`` means no suppression (absent baseline): the caller decides on every
+    finding, as before (D5). Suppression is keyed on the finding set, not the content
+    digest, so it is exec-bit-insensitive and applies on every OS.
     """
-    known = baseline.known_for(baseline.load(), component_id, digest)
+    known = baseline.known_for(baseline.load(), component_id)
     return None if known is None else baseline.split(findings, known)
 
 
@@ -585,9 +586,10 @@ def _snapshot_and_audit(paths: Paths, component: Component, *, strict: bool = Fa
     console.print(f"snapshot {snap.digest} — {snap.file_count} files, {snap.total_bytes} bytes")
     result = security.scan_component(snap.path, kind=kind, manifest=meta.manifest if meta else None)
 
-    # Versioned baseline (D5): suppress known findings for the pinned digest only. A
-    # stale/absent entry suppresses nothing; ``strict`` escalates NEW findings only.
-    known = baseline.known_for(baseline.load(), component.id, snap.digest)
+    # Versioned baseline (D5): suppress known findings, keyed on the finding set (not
+    # the content digest, so it is exec-bit-insensitive). An absent entry suppresses
+    # nothing; ``strict`` escalates NEW findings only.
+    known = baseline.known_for(baseline.load(), component.id)
     if known is not None:
         known_findings, new_findings = baseline.split(result.findings, known)
         console.print(f"baseline: {len(known_findings)} known, {len(new_findings)} new")
@@ -682,7 +684,7 @@ def _enable(
         # documented `add` -> `enable` flow (F4 residual). The baseline suppresses
         # known findings so a pinned builtin re-enables without a fresh approval (D5).
         findings = _stored_findings(component)
-        parts = _baseline_split(component.id, component.digest, findings)
+        parts = _baseline_split(component.id, findings)
         decision = _decide(parts, findings, strict)
         if decision == "blocked":
             console.print(f"[red]blocked[/red]: {component.id} findings cannot be enabled")
@@ -1286,14 +1288,13 @@ def audit(
         except SnapshotError as error:
             console.print(f"[red]store error[/red] ({error.code}): {error}")
             raise typer.Exit(EXIT_INTEGRITY) from error
-        digest = component.digest
     elif component.source_path:
         try:
             snap = snapshot(component.source_path, paths)
         except SnapshotError as error:
             console.print(f"[red]snapshot rejected[/red] ({error.code}): {error}")
             raise typer.Exit(EXIT_VALIDATION) from error
-        root, digest = snap.path, snap.digest
+        root = snap.path
     else:
         console.print(f"[red]{component.id}[/red] has no source path")
         raise typer.Exit(EXIT_VALIDATION)
@@ -1301,7 +1302,7 @@ def audit(
     # Manifest comes from the snapshot bytes, never the live source (T4 / §3.4).
     meta = _load_meta(root, kind, _slug_of(component))
     result = security.scan_component(root, kind=kind, manifest=meta.manifest if meta else None)
-    parts = _baseline_split(component.id, digest, result.findings)
+    parts = _baseline_split(component.id, result.findings)
     known_findings, new_findings = parts if parts is not None else ([], [])
     decision = _decide(parts, result.findings, effective_strict)
 
@@ -1332,16 +1333,15 @@ def _audit_payload(paths: Paths, component: Component, strict: bool) -> dict:
     kind = Kind(component.kind)
     if component.digest:
         root = revalidate(paths, component.digest)
-        digest = component.digest
     elif component.source_path:
         snap = snapshot(component.source_path, paths)
-        root, digest = snap.path, snap.digest
+        root = snap.path
     else:
         raise SnapshotError("no_source", f"{component.id} has no source path")
 
     meta = _load_meta(root, kind, _slug_of(component))
     result = security.scan_component(root, kind=kind, manifest=meta.manifest if meta else None)
-    parts = _baseline_split(component.id, digest, result.findings)
+    parts = _baseline_split(component.id, result.findings)
     decision = _decide(parts, result.findings, strict)
     payload = {**result.to_dict(), "decision": decision}
     payload["component_id"] = component.id

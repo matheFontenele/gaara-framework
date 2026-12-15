@@ -19,10 +19,11 @@ until they are cut into a release.
 - Enforcement of declared agent permissions on OpenCode V2: the adapter translates
   `shell`/`edit`/`subagent`/`read` (+`network`) from `agent.yaml` into host
   `permissions` rules (prompt-only on V1; `mcp` is a no-op).
-- Versioned builtin audit baseline (`packages/builtin-security-baseline.json`): keyed
-  by snapshot digest, suppresses known findings so `audit`/`enable` only alert on new
-  ones (`audited_with_findings` without approval when all known; stale digest disables
-  suppression). Regenerate with `tools/gen_builtin_baseline.py`.
+- Versioned builtin audit baseline (`packages/builtin-security-baseline.json`): keyed by
+  the finding set (content-changing findings are new), suppresses known findings so
+  `audit`/`enable` only alert on new ones (`audited_with_findings` without approval when
+  all known). Exec-bit-insensitive, so it applies on all OS. Regenerate with
+  `tools/gen_builtin_baseline.py`.
 - macOS and Windows support: portable advisory lock (fcntl/msvcrt) and native paths
   (XDG on POSIX, APPDATA/LOCALAPPDATA on Windows); CI runs on Linux, macOS and Windows.
 

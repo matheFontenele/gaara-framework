@@ -144,11 +144,13 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   host line is probed by `install`/`doctor` (`GAARA_OPENCODE_BIN`, or `--require-v2` to
   fail closed). GAARA is not a sandbox — the host does the enforcement.
 - **Audit baseline (only new findings).** `packages/builtin-security-baseline.json` pins,
-  per builtin component, the snapshot digest it was generated from and its normalized
-  findings. `audit`/`enable` suppress **known** findings only on an exact digest match and
-  alert only on **new** ones; a stale digest (pack changed without regenerating) disables
-  suppression entirely. So `builtin/g-security` (`553 known, 0 new`) installs without an
-  approval prompt. Regenerate deterministically:
+  per builtin component, its normalized findings (the snapshot digest is kept as
+  informational metadata only). `audit`/`enable` suppress **known** findings — keyed on
+  the finding set, not the content digest — and alert only on **new** ones; a new finding
+  (pack changed without regenerating) is treated as new. Keying on findings is
+  exec-bit-insensitive, so the baseline applies unchanged on every OS. So
+  `builtin/g-security` (`553 known, 0 new`) installs without an approval prompt.
+  Regenerate deterministically:
 
   ```bash
   GAARA_PACKAGES_HOME=packages .venv/bin/python tools/gen_builtin_baseline.py

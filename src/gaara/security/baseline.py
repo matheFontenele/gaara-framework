@@ -1,10 +1,11 @@
 """Versioned builtin findings baseline (docs/planning/2026-12-15-onboarding-e-enforcement.md, D5).
 
-A baseline pins, per builtin component, the *snapshot digest* it was generated from and
-the ``Finding.normalized`` tuples it contained. Suppression is all-or-nothing: entries
-only match when the digest is identical, so any content drift (pack or rules) disables
-suppression for that component and every finding is treated as new again. Never raises:
-an absent or malformed file yields ``{}`` and therefore no suppression.
+A baseline pins, per builtin component, the ``Finding.normalized`` tuples it contained.
+Suppression is keyed on that finding set: every pinned finding stays suppressed and any
+finding that is not in the set is new again. The ``digest`` field is kept as
+informational metadata only — it is POSIX-dependent (the exec bit), so it no longer gates
+suppression and the baseline applies unchanged on every OS. Never raises: an absent or
+malformed file yields ``{}`` and therefore no suppression.
 """
 
 from __future__ import annotations
@@ -34,17 +35,18 @@ def load(path: Path | None = None) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def known_for(baseline: dict[str, Any], component_id: str, digest: str) -> set[Normalized] | None:
-    """The normalized tuples suppressed for *component_id*, only on an exact digest match.
+def known_for(baseline: dict[str, Any], component_id: str) -> set[Normalized] | None:
+    """The normalized tuples suppressed for *component_id*, keyed on the finding set.
 
-    Returns ``None`` when there is no entry, the entry is malformed, or the recorded
-    digest differs (stale) — in every case suppression is off and nothing is hidden.
+    Returns ``None`` when there is no entry or the entry is malformed — in every case
+    suppression is off and nothing is hidden. The recorded ``digest`` is informational
+    metadata only and does not gate suppression (it is POSIX-dependent).
     """
     components = baseline.get("components")
     if not isinstance(components, dict):
         return None
     entry = components.get(component_id)
-    if not isinstance(entry, dict) or entry.get("digest") != digest:
+    if not isinstance(entry, dict):
         return None
     findings = entry.get("findings")
     if not isinstance(findings, list):

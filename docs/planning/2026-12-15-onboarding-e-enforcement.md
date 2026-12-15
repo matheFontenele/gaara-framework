@@ -60,8 +60,10 @@ enforcement real, não só doc (`docs/OPENCODE_SPIKE.md:161-172`).
   `network`→`webfetch`+`websearch`; `mcp` não tem ação no host → documentado como no-op.
   Efeitos (`allow`/`ask`/`deny`) passam direto. Manter as regras `skill`. Lista ordenada.
 - **D5 (F4) — baseline versionada.** `packages/builtin-security-baseline.json` keyed pelo
-  digest do pack → suprime achados conhecidos; **novo** achado, ou drift de digest, volta a
-  exigir aprovação. Um teste garante que a baseline casa com o pack atual (sem stale).
+  **conjunto de achados** do pack (exec-bit-insensitive) → suprime achados conhecidos;
+  **novo** achado volta a exigir aprovação. O `digest` fica só como metadado informativo
+  (o bit de execução é POSIX-only, então o digest não gateia). Um teste garante que o
+  conjunto de achados casa com o pack atual (sem stale).
 - **D6 — compat.** Linux/`default` inalterados; enforcement (F3) é mudança intencional e
   restritiva. CI 3 SO verde é o aceite.
 
@@ -88,8 +90,10 @@ enforcement real, não só doc (`docs/OPENCODE_SPIKE.md:161-172`).
   ordem "última casa vence" é crítica (deny depois de allow). Teste pina a ordem.
 - **Sonda de host** pode não existir/atrasar → best-effort com timeout; sem binário =
   "desconhecido" (não explode). Nunca falhar por causa da sonda.
-- **Baseline stale** → teste que falha se o pack mudar sem regenerar a baseline.
-- **Auto-approve por digest** → só o pack pinado; qualquer drift volta ao fluxo de audit.
+- **Baseline stale** → teste de igualdade do **conjunto de achados** falha se o pack
+  mudar sem regenerar a baseline (exec-bit-insensitive, roda em todo SO).
+- **Auto-approve por achado** → achados pinados ficam suprimidos; qualquer achado novo
+  volta ao fluxo de audit. Keyed por achado, não por digest.
 - **`init --starter` idempotente** → re-rodar não re-audita nem re-instala sem necessidade.
 
 ## Lotes
@@ -110,4 +114,4 @@ Ordem aprovada (valor para o usuário): **F1 → F2 → F3 → F4**.
 | F1 | CONFIRMADO | D1+D2 → `init --starter` idempotente + teste HOME limpo |
 | F2 | PARTLY (sem detecção = confirmado) | D3 → sonda + aviso/fail-closed + doc V1×V2 |
 | F3 | CONFIRMADO (contrato existe) | D4 → enforçar via `permissions` + contrato |
-| F4 | CONFIRMADO (553) | D5 → baseline versionada; só achado novo alerta |
+| F4 | CONFIRMADO (553) | D5 → baseline keyed pelo conjunto de achados; só achado novo alerta |
