@@ -8,14 +8,16 @@ so the profile is only checked to *reference* it — we never load that director
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import yaml
 from typer.testing import CliRunner
 
-from gaara import manifest
+from gaara import manifest, profiles, registry
 from gaara.cli import app
 from gaara.models import OFFICIAL_TAGS, ProfileModel
+from gaara.paths import opencode_config_dir
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = REPO_ROOT / "packages"
@@ -145,3 +147,61 @@ def test_install_never_copies_the_shipped_profile(paths, monkeypatch) -> None:
     refreshed = runner.invoke(app, ["profile", "refresh", "starter", "--yes"])
     assert refreshed.exit_code == 0, refreshed.stdout
     assert (profiles_dir / "starter.yaml").is_file()
+
+
+def _host_files() -> set[Path]:
+    root = opencode_config_dir()
+    return {path.relative_to(root) for path in root.rglob("*") if path.is_file()}
+
+
+def test_init_starter_provisions_bundle(paths, monkeypatch) -> None:
+    """Clean HOME → one command gives the active ``starter`` profile + 20 builtins hosted."""
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    runner = CliRunner()
+
+    result = runner.invoke(app, ["init", "--starter"])
+    assert result.exit_code == 0, result.stdout
+    assert profiles.get_active(paths) == "starter"
+
+    records = registry.list_components(paths)
+    assert len(records) == 20
+    assert sum(1 for c in records if c.kind == "agent") == 10
+    assert sum(1 for c in records if c.kind == "skill") == 10
+
+    assert (paths.config / "profiles" / "starter.yaml").is_file()
+
+    installed = runner.invoke(app, ["install", "--host", "opencode"])
+    assert installed.exit_code == 0, installed.stdout
+    files = _host_files()
+    assert any(path.parts and path.parts[0] == "agents" for path in files)
+    assert any(path.parts and path.parts[0] == "skills" for path in files)
+
+    checked = runner.invoke(app, ["doctor"])
+    assert checked.exit_code == 0, checked.stdout
+    assert "problemas: 0" in re.sub(r"\s+", " ", checked.stdout)
+
+
+def test_init_starter_is_idempotent(paths, monkeypatch) -> None:
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    runner = CliRunner()
+
+    first = runner.invoke(app, ["init", "--starter"])
+    assert first.exit_code == 0, first.stdout
+    digests = {c.id: c.digest for c in registry.list_components(paths)}
+    files = _host_files()
+
+    second = runner.invoke(app, ["init", "--starter"])
+    assert second.exit_code == 0, second.stdout
+    assert {c.id: c.digest for c in registry.list_components(paths)} == digests
+    assert _host_files() == files
+
+
+def test_init_without_starter_creates_only_default(paths) -> None:
+    runner = CliRunner()
+    result = runner.invoke(app, ["init"])
+    assert result.exit_code == 0, result.stdout
+    assert profiles.get_active(paths) == "default"
+    assert sorted(p.name for p in (paths.config / "profiles").glob("*.yaml")) == ["default.yaml"]
+    default = profiles.load_global(paths, "default")
+    assert default.agents == {} and default.skills == {}
+    assert registry.list_components(paths) == []

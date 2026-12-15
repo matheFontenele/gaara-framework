@@ -1451,7 +1451,13 @@ def _doctor_context(paths: Paths, profile: str, project_root: Path | None) -> No
 
 
 @app.command("init")
-def init() -> None:
+def init(
+    starter: bool = typer.Option(
+        False,
+        "--starter",
+        help="Activate the shipped starter profile, enable its builtins and materialize them.",
+    ),
+) -> None:
     """Create the directory layout and the ``default`` profile (idempotent)."""
     paths = _paths()
     if profiles.DEFAULT_PROFILE_NAME not in _profile_names(paths):
@@ -1464,6 +1470,47 @@ def init() -> None:
     console.print(f"data: {paths.data}")
     console.print(f"state: {paths.state}")
     console.print(f"active profile: {profiles.get_active(paths)}")
+
+    if starter:
+        _provision_starter(paths)
+
+
+def _provision_starter(paths: Paths) -> None:
+    """Activate the shipped ``starter`` profile, enable its builtins, materialize them.
+
+    Idempotent: re-running re-copies the profile and re-decides each component, but an
+    already-registered digest is never re-snapshotted and the host apply reports noop.
+    Trust (D2): only ``builtin/*`` components are auto-approved; the audit summary from
+    ``_enable`` stays visible.
+    """
+    shipped = _shipped_profile("starter")
+    if shipped is None:
+        console.print("[red]starter pack not available[/red]")
+        raise typer.Exit(EXIT_VALIDATION)
+
+    text = shipped.read_text(encoding="utf-8")
+    starter = profiles.parse_profile(text, scope="global", path=shipped)
+    with file_lock(paths.locks_dir / "profile.lock"):
+        atomic_write_text(profiles.global_profile_path(paths, "starter"), text)
+    profiles.set_active(paths, "starter")
+
+    toggles = [(component_id, "agent") for component_id, on in starter.agents.items() if on]
+    toggles += [(component_id, "skill") for component_id, on in starter.skills.items() if on]
+    for component_id, noun in toggles:
+        _enable(
+            paths,
+            component_id,
+            yes=component_id.startswith("builtin/"),
+            strict=False,
+            project_root=None,
+            noun=noun,
+            profile="starter",
+        )
+
+    installed = _apply_to_host(paths, None, "starter")
+    console.print(
+        f"[green]starter:[/green] {len(toggles)} components enabled, {installed} files installed"
+    )
 
 
 # Builtin skill ids renamed by the pack rename (docs/planning/2026-12-11-skills-g-prefix.md).
@@ -2074,8 +2121,12 @@ def profile_refresh(
     console.print(f"[green]refreshed[/green] {name}")
 
 
-def _apply_to_host(paths: Paths, project_root: Path | None, name: str) -> None:
-    """Materialize the effective profile into the host (shared by ``install`` and --apply)."""
+def _apply_to_host(paths: Paths, project_root: Path | None, name: str) -> int:
+    """Materialize the effective profile into the host (shared by ``install`` and --apply).
+
+    Returns the number of components written this run (creates/updates); ``noop`` ops
+    are not counted, so a second identical run reports 0.
+    """
     desired = _desired_state(paths, name, project_root)
     # Serialize the whole host mutation; ``doctor``/a second ``install`` must not observe
     # a half-written inventory (F-P5-4).
@@ -2090,6 +2141,8 @@ def _apply_to_host(paths: Paths, project_root: Path | None, name: str) -> None:
             lock = lockfile.build(paths, profile=name, desired=desired)
             path = lockfile.write(project_root, lock)
             console.print(f"lockfile: {path}")
+
+        return sum(1 for op in applied.ops if op.action not in ("noop", "conflict"))
 
 
 @app.command("install")
