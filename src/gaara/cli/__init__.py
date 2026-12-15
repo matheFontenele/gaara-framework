@@ -255,6 +255,27 @@ def _print_findings(findings: list[security.Finding]) -> None:
         console.print(f"[dim]… {len(ordered) - 20} more findings[/dim]")
 
 
+def _print_findings_with_baseline(
+    findings: list[security.Finding],
+    parts: tuple[list[security.Finding], list[security.Finding]] | None,
+    verbose: bool,
+) -> None:
+    """Quiet the table when a baseline suppresses everything (D5).
+
+    With an active baseline and no NEW findings the known set is noise: print only
+    the ``baseline:`` line, unless ``--verbose`` restores the full table. New findings
+    always print (never hidden); no baseline → unchanged.
+    """
+    if parts is not None:
+        _known, new_findings = parts
+        if new_findings:
+            _print_findings(findings if verbose else new_findings)
+            return
+        if not verbose:
+            return
+    _print_findings(findings)
+
+
 def _print_issues(issues: list[discovery.Issue]) -> None:
     for issue in issues:
         console.print(f"[yellow]{issue.code}[/yellow] {issue.path}: {issue.message}")
@@ -551,7 +572,9 @@ def _print_permissions(meta: manifest.ComponentMeta | None) -> None:
     console.print(f"permissions: {permissions}")
 
 
-def _snapshot_and_audit(paths: Paths, component: Component, *, strict: bool = False) -> str:
+def _snapshot_and_audit(
+    paths: Paths, component: Component, *, strict: bool = False, verbose: bool = False
+) -> str:
     """Snapshot, scan and persist the audit result. Exits on rejection/block.
 
     Phase 3 flow: feed agent rules from the manifest, scan the snapshot with
@@ -589,9 +612,9 @@ def _snapshot_and_audit(paths: Paths, component: Component, *, strict: bool = Fa
     # Versioned baseline (D5): suppress known findings, keyed on the finding set (not
     # the content digest, so it is exec-bit-insensitive). An absent entry suppresses
     # nothing; ``strict`` escalates NEW findings only.
-    known = baseline.known_for(baseline.load(), component.id)
-    if known is not None:
-        known_findings, new_findings = baseline.split(result.findings, known)
+    parts = _baseline_split(component.id, result.findings)
+    if parts is not None:
+        known_findings, new_findings = parts
         console.print(f"baseline: {len(known_findings)} known, {len(new_findings)} new")
         if new_findings:
             status = security.reassess(
@@ -611,7 +634,7 @@ def _snapshot_and_audit(paths: Paths, component: Component, *, strict: bool = Fa
         f"scanner {result.files_scanned} files, "
         + ", ".join(f"{name}={count}" for name, count in result.counts.items() if count)
     )
-    _print_findings(result.findings)
+    _print_findings_with_baseline(result.findings, parts, verbose)
     if kind is Kind.agent:
         _print_permissions(meta)
 
@@ -646,6 +669,7 @@ def _enable(
     project_root: Path | None,
     noun: str,
     profile: str,
+    verbose: bool = False,
 ) -> None:
     component = registry.resolve(paths, component_id, project_root)
     if component is None:
@@ -677,7 +701,7 @@ def _enable(
         raise typer.Exit(EXIT_SECURITY)
 
     if not component.digest:
-        _snapshot_and_audit(paths, component, strict=strict)
+        _snapshot_and_audit(paths, component, strict=strict, verbose=verbose)
     else:
         # Already snapshotted: re-decide the stored findings under the effective
         # policy so a later trusted strict project/profile cannot be bypassed by the
@@ -919,6 +943,9 @@ def skill_enable(
     strict: bool = typer.Option(False, "--strict", help="Apply strict thresholds."),
     project: str | None = typer.Option(None, help="Project root for .gaara/ skills."),
     profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+    verbose: bool = typer.Option(
+        False, "--verbose", "-v", help="Show all findings even when the baseline suppresses them."
+    ),
 ) -> None:
     """Snapshot, audit and enable one skill (single flow)."""
     paths = _paths()
@@ -934,6 +961,7 @@ def skill_enable(
         project_root=project_root,
         noun="skill",
         profile=name,
+        verbose=verbose,
     )
 
 
@@ -1053,6 +1081,9 @@ def agent_enable(
     project: str | None = typer.Option(None, help="Project root for .gaara/ agents."),
     profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
     apply: bool = typer.Option(False, "--apply", help="Also materialize to the host."),
+    verbose: bool = typer.Option(
+        False, "--verbose", "-v", help="Show all findings even when the baseline suppresses them."
+    ),
 ) -> None:
     """Audit and enable one agent."""
     paths = _paths()
@@ -1068,6 +1099,7 @@ def agent_enable(
         project_root=project_root,
         noun="agent",
         profile=name,
+        verbose=verbose,
     )
     if apply:
         _apply_to_host(paths, project_root, name)
@@ -1257,6 +1289,9 @@ def audit(
     strict: bool = typer.Option(False, "--strict", help="Apply strict decision thresholds."),
     project: str | None = typer.Option(None, help="Project root for .gaara/ components."),
     profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+    verbose: bool = typer.Option(
+        False, "--verbose", "-v", help="Show all findings even when the baseline suppresses them."
+    ),
 ) -> None:
     """Scan a component snapshot and report findings + decision (diagnostic; exit 0)."""
     paths = _paths()
@@ -1318,7 +1353,7 @@ def audit(
     console.print(f"component: {component.id} ({kind.value})")
     if parts is not None:
         console.print(f"baseline: {len(known_findings)} known, {len(new_findings)} new")
-    _print_findings(result.findings)
+    _print_findings_with_baseline(result.findings, parts, verbose)
     if kind is Kind.agent:
         _print_permissions(meta)
     counts = ", ".join(f"{name}={count}" for name, count in result.counts.items() if count)
