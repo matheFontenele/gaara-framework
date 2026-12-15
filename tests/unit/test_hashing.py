@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -54,6 +55,7 @@ def test_creation_order_does_not_matter(tmp_path: Path) -> None:
     assert digest_directory(left) == digest_directory(right)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX exec bit")
 def test_executable_bit_changes_digest(tmp_path: Path) -> None:
     write(tmp_path / "run.sh", b"echo hi\n", executable=False)
     plain = digest_directory(tmp_path)
@@ -83,6 +85,7 @@ def test_symlink_is_rejected(tmp_path: Path) -> None:
         digest_directory(tmp_path)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX exec bit")
 def test_frozen_vector() -> None:
     """The canonical vector must stay byte-stable across refactors."""
     vector_path = Path(__file__).resolve().parents[1] / "fixtures" / "hash" / "gaara-tree-v1.json"

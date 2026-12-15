@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -400,7 +401,8 @@ def test_exec_bit_and_bytes_preserved(paths: Paths, tmp_path: Path) -> None:
 
     target = opencode.opencode_config_dir() / "skills" / "minha" / "scripts" / "run.sh"
     assert target.read_bytes() == script.read_bytes()
-    assert target.stat().st_mode & 0o100
+    if sys.platform != "win32":  # POSIX exec bit; Windows has no such bit
+        assert target.stat().st_mode & 0o100
 
 
 # --- security-review follow-ups (F-P5-7/8/9) --------------------------------

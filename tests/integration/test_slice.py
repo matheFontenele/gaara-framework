@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -92,6 +93,7 @@ def test_blocked_skill_is_never_enabled(paths: Paths) -> None:
     assert "nothing to install" in install.stdout
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX exec bit")
 def test_executable_bit_survives_snapshot_and_install(paths: Paths) -> None:
     source = drop_in(paths, "com-script", "# Com Script\n")
     script = source / "scripts" / "run.sh"

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 
 import yaml
@@ -255,4 +256,5 @@ def test_skill_artifact_preserved_byte_for_byte(paths: Paths) -> None:
     assert (target_dir / "SKILL.md").read_bytes() == (source / "SKILL.md").read_bytes()
     target_script: Path = target_dir / "scripts" / "run.sh"
     assert target_script.read_bytes() == script.read_bytes()
-    assert target_script.stat().st_mode & 0o100
+    if sys.platform != "win32":  # POSIX exec bit; Windows has no such bit
+        assert target_script.stat().st_mode & 0o100
