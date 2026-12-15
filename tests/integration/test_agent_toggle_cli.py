@@ -66,3 +66,45 @@ def test_toggle_is_idempotent(paths: Paths) -> None:
     assert runner.invoke(app, ["agent", "enable", AGENT_ID, "--yes"]).exit_code == 0
     assert runner.invoke(app, ["agent", "disable", AGENT_ID]).exit_code == 0
     assert runner.invoke(app, ["agent", "disable", AGENT_ID]).exit_code == 0
+
+
+def _delegating_agent(paths: Paths, slug: str, delegates: list[str]) -> None:
+    write_agent(
+        paths.agents_dir / slug,
+        agent_yaml=(
+            "schema_version: 1\n"
+            f"name: {slug}\n"
+            "description: Agente de teste\n"
+            "prompt: PROMPT.md\n"
+            "routing:\n"
+            f"  delegates_to: [{', '.join(delegates)}]\n"
+        ),
+    )
+
+
+def _enable(paths: Paths, component_id: str) -> None:
+    result = runner.invoke(app, ["agent", "enable", component_id, "--yes"])
+    assert result.exit_code == 0, result.stdout
+
+
+def test_disable_warns_about_enabled_delegators(paths: Paths) -> None:
+    _delegating_agent(paths, "orquestrador", [AGENT_ID])
+    _agent(paths)
+    _enable(paths, "local/orquestrador")
+    _enable(paths, AGENT_ID)
+
+    result = runner.invoke(app, ["agent", "disable", AGENT_ID])
+    assert result.exit_code == 0, result.stdout
+    assert f"warning: agents delegate {AGENT_ID}: local/orquestrador" in result.stdout
+
+
+def test_disable_skips_warning_when_delegator_disabled(paths: Paths) -> None:
+    _delegating_agent(paths, "orquestrador", [AGENT_ID])
+    _agent(paths)
+    _enable(paths, "local/orquestrador")
+    _enable(paths, AGENT_ID)
+    assert runner.invoke(app, ["agent", "disable", "local/orquestrador"]).exit_code == 0
+
+    result = runner.invoke(app, ["agent", "disable", AGENT_ID])
+    assert result.exit_code == 0, result.stdout
+    assert "agents delegate" not in result.stdout

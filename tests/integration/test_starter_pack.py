@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 from typer.testing import CliRunner
 
-from gaara import manifest, profiles, registry
+from gaara import builtin, manifest, profiles, registry
 from gaara.cli import app
 from gaara.models import OFFICIAL_TAGS, ProfileModel
 from gaara.paths import opencode_config_dir
@@ -212,3 +212,27 @@ def test_init_without_starter_creates_only_default(paths) -> None:
     default = profiles.load_global(paths, "default")
     assert default.agents == {} and default.skills == {}
     assert registry.list_components(paths) == []
+
+
+def test_init_starter_without_pack_hints_repo_pack(paths, monkeypatch) -> None:
+    """No override and no bundled pack (dev tree) → hint points at the repo pack."""
+    monkeypatch.delenv("GAARA_PACKAGES_HOME", raising=False)
+    monkeypatch.setattr(builtin, "_BUNDLED_ROOT", Path("/nonexistent/gaara-pack"))
+
+    result = CliRunner().invoke(app, ["init", "--starter"])
+    assert result.exit_code == 2, result.stdout  # EXIT_VALIDATION
+    assert "GAARA_PACKAGES_HOME=<repo>/packages" in result.stdout
+    assert "starter pack root not found" in result.stdout
+
+
+def test_init_starter_reports_bad_packages_home(paths, monkeypatch, tmp_path) -> None:
+    """A GAARA_PACKAGES_HOME that is not a directory is shown as the cause."""
+    bogus = tmp_path / "not-a-dir"
+    bogus.write_text("x", encoding="utf-8")
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(bogus))
+
+    result = CliRunner().invoke(app, ["init", "--starter"])
+    assert result.exit_code == 2, result.stdout  # EXIT_VALIDATION
+    assert "GAARA_PACKAGES_HOME is not a directory" in result.stdout
+    assert "not-a-dir" in result.stdout
+    assert "GAARA_PACKAGES_HOME=<repo>/packages" in result.stdout

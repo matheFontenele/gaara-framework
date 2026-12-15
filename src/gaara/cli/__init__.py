@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -1471,6 +1472,22 @@ def _disable(paths: Paths, component_id: str, project_root: Path | None, noun: s
     console.print(f"[green]disabled[/green] {component.id}")
 
 
+def _warn_delegators(paths: Paths, component_id: str, project_root: Path | None) -> None:
+    """Warn which *enabled* agents delegate ``component_id`` (they lose the delegate)."""
+    enabled = _enabled_ids(paths, project_root)
+    delegators = [
+        other.id
+        for other in resolver.known_components(paths, project_root).values()
+        if other.kind == Kind.agent.value
+        and component_id in other.delegates_to
+        and other.id in enabled
+    ]
+    if delegators:
+        console.print(
+            f"[yellow]warning:[/yellow] agents delegate {component_id}: {', '.join(delegators)}"
+        )
+
+
 def _remove(
     paths: Paths,
     component_id: str,
@@ -1595,6 +1612,22 @@ def init(
     console.print(f"active profile: {profiles.get_active(paths)}")
 
 
+def _print_starter_pack_error() -> None:
+    """Explain why ``starter`` is missing and how to point at the repo pack."""
+    hint = "GAARA_PACKAGES_HOME=<repo>/packages"
+    value = os.environ.get("GAARA_PACKAGES_HOME")
+    root = builtin.package_root()
+    if value and not Path(value).expanduser().is_dir():
+        console.print(f"[red]GAARA_PACKAGES_HOME is not a directory:[/red] {value}")
+        console.print(f"[dim]point it at the repo pack:[/dim] {hint}")
+    elif root is None:
+        console.print("[red]starter pack root not found:[/red] no bundled pack, no override")
+        console.print(f"[dim]export {hint}[/dim]")
+    else:
+        console.print(f"[red]pack has no profiles/starter.yaml:[/red] {root}")
+        console.print(f"[dim]the repo pack ships it: {hint}[/dim]")
+
+
 def _provision_starter(paths: Paths) -> None:
     """Activate the shipped ``starter`` profile, enable its builtins, materialize them.
 
@@ -1606,7 +1639,7 @@ def _provision_starter(paths: Paths) -> None:
     """
     shipped = _shipped_profile("starter")
     if shipped is None:
-        console.print("[red]starter pack not available[/red]")
+        _print_starter_pack_error()
         raise typer.Exit(EXIT_VALIDATION)
 
     text = shipped.read_text(encoding="utf-8")
@@ -1957,6 +1990,7 @@ def agent_disable(
     project_root = _project_root(project)
     resolved = _resolve_component_id(paths, component_id, Kind.agent.value, project_root)
     _disable(paths, resolved, project_root, "agent")
+    _warn_delegators(paths, resolved, project_root)
     if apply:
         with file_lock(paths.locks_dir / "host.lock"):
             ops = opencode.uninstall(paths, [resolved])
