@@ -35,6 +35,25 @@ A wheel install gives you the `gaara` CLI plus the builtin starter pack (resolve
 one, set `GAARA_PACKAGES_HOME` to a directory with the same layout; the env var
 overrides the bundled pack.
 
+## Quickstart
+
+One command provisions a working bundle — the dirs, the shipped `starter` profile,
+its 20 builtin components, and their materialization into the host:
+
+```bash
+pip install <wheel>      # or: pip install -e ".[dev]"
+gaara init --starter
+gaara doctor             # expects `problemas: 0`
+```
+
+`gaara init` without the flag only creates the config/data/state dirs and an empty
+`default` profile — no components. `init --starter` is idempotent: a rerun keeps the
+same profile and re-applies nothing.
+
+Declared agent permissions (`read`, `write`→`edit`, `shell`, `subagent`, `network`) are
+emitted as host `permissions` and **enforced on OpenCode V2**; the V1 line ignores them,
+so the same rules are prompt-only there — see [Host version](#host-version-opencode-v2-vs-v1).
+
 ## Host version (OpenCode V2 vs V1)
 
 GAARA targets **OpenCode V2** (`@opencode/cli`, tested on v2.2.0), which honours the
@@ -55,6 +74,9 @@ The builtin pack ships **10 agents**, each with one default skill named `g-<agen
 **subagents**. Only `researcher` may reach the network; every other agent is
 network-denied. Skills are enabled per profile and assigned per agent, so a user can add
 or remove skills with `gaara agent skills add|remove` or the `/gaara_manager` panel.
+`gaara init --starter` (see [Quickstart](#quickstart)) provisions the whole pack in one
+command — it activates the shipped `starter` profile, enables the 20 builtins and
+materializes them; only `builtin/*` components are auto-approved.
 
 | Agent | Default skill | Mode | Tags |
 |---|---|---|---|

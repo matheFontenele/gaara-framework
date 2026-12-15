@@ -9,6 +9,20 @@ until they are cut into a release.
 
 ### Added
 
+- `gaara init --starter`: provisions the shipped starter bundle in one command
+  (activate the `starter` profile, enable its 20 builtins, materialize the host);
+  idempotent and only auto-approves `builtin/*`. Plain `gaara init` still creates
+  dirs + an empty `default` profile only.
+- OpenCode host-line detection (`install`/`doctor`): probes `opencode --version`
+  (`GAARA_OPENCODE_BIN`) as V2 (`@opencode/cli`) or V1 (`opencode-ai`), warns on a
+  non-V2 host and fails closed with `--require-v2` (exit 2). V1 ignores `permissions`.
+- Enforcement of declared agent permissions on OpenCode V2: the adapter translates
+  `shell`/`edit`/`subagent`/`read` (+`network`) from `agent.yaml` into host
+  `permissions` rules (prompt-only on V1; `mcp` is a no-op).
+- Versioned builtin audit baseline (`packages/builtin-security-baseline.json`): keyed
+  by snapshot digest, suppresses known findings so `audit`/`enable` only alert on new
+  ones (`audited_with_findings` without approval when all known; stale digest disables
+  suppression). Regenerate with `tools/gen_builtin_baseline.py`.
 - macOS and Windows support: portable advisory lock (fcntl/msvcrt) and native paths
   (XDG on POSIX, APPDATA/LOCALAPPDATA on Windows); CI runs on Linux, macOS and Windows.
 

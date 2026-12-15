@@ -160,7 +160,7 @@ tools: [read, grep, edit]     # nomes de ferramenta declarados
 capabilities:                 # capacidades abstratas (mapeadas pelo adaptador)
   - read
   - write
-permissions:                  # declarativo; NÃO é sandbox
+permissions:                  # declarativo → vira regra do host no v2 (§14); o GAARA não é sandbox
   shell: ask
   network: deny
 required_skills: []
@@ -176,7 +176,9 @@ community:
 Regras: `prompt` deve existir e residir dentro do componente; `capabilities` ⊆
 `{read, write, shell, network, mcp, subagent}`; `permissions` só pode conter
 `allow|ask|deny`; `routing.delegates_to` precisa apontar para agentes do mesmo perfil
-(validado no resolver, não no manifesto).
+(validado no resolver, não no manifesto). As `permissions` declaradas **não** são sandbox
+do GAARA: o adaptador as traduz em regras efetivas do host no v2 (§14); no v1 o host as
+ignora. `mcp` não tem ação equivalente no host (no-op).
 
 ### 6.2 `skill.yaml` (opcional)
 
@@ -465,8 +467,16 @@ para que `---`/newline no texto não feche o frontmatter (§10, F-P5-1).
 
 - O corpo do prompt **não** é reescrito (hash do snapshot continua válido para auditoria;
   o hash do artefato gerado é diferente e fica no inventário).
-- Ferramentas: mapear `tools`→ ações de permissão do host (`read`→`read`, `edit`→`edit`,
-  `shell`→`shell`, …). Mapeamento não suportado ⇒ registrar em `unsupported` e avisar.
+- Permissões declaradas: o adaptador traduz cada ação de `agent.yaml.permissions` em
+  regras do host, mantendo o efeito declarado — `read`→`read`, `write`→`edit`,
+  `shell`→`shell`, `subagent`→`subagent`, `network`→`webfetch`+`websearch`. `mcp` não tem
+  ação equivalente no host ⇒ **no-op** documentado (nenhuma regra emitida; vale o default
+  do host). Ação não declarada também não emite regra. Ordem de emissão fixa
+  (`read, edit, shell, subagent, webfetch, websearch`; o bloco `skill` vai por último).
+- Enforcement é do **host**, não do GAARA: o v2 honra `permissions` (§17); o v1
+  (`opencode-ai`, major `< 2`) as ignora, então as mesmas regras viram apenas prompt.
+  O campo legado `tools:` é descartado pelo host v2.2.0 (a rede trafega por
+  `permissions:`).
 - Nenhuma permissão `deny` para `read`/`edit` é inventada pelo adaptador: o usuário
   decide o perfil; o adaptador só nega skills não atribuídas.
 
@@ -477,3 +487,52 @@ para que `---`/newline no texto não feche o frontmatter (§10, F-P5-1).
 3. Sombreamento de skill de projeto sobre global (§2.2).
 4. `host` por perfil vs. um host ativo global.
 5. Versão do schema do lockfile se o adapter precisar registrar mais campos.
+
+## 16. Provisionamento `init --starter`
+
+`gaara init --starter` provisiona o pacote inicial em um comando (idempotente):
+
+1. cria o layout de diretórios e o perfil `default` (§8) — o mesmo que `init` sem flag;
+2. copia o perfil embutido `starter` para `<config>/profiles/starter.yaml` (backup +
+   escrita atômica sob lock) e o torna o perfil **ativo**;
+3. habilita cada componente do perfil `starter` (10 agentes + 10 skills `g-*`); o trust
+   só auto-aprova `builtin/*` (`yes = component_id.startswith("builtin/")`), então um
+   `local/*` presente no perfil pediria aprovação;
+4. materializa o perfil efetivo no host (`install`) e reporta
+   `starter: N components in profile, M files installed`.
+
+Idempotente: reexecutar mantém um perfil idêntico (diferenças são salvas em backup e
+substituídas), não re-snapshot um digest já registrado e a aplicação no host vira `noop`.
+`gaara init` sem a flag cria apenas diretórios + `default` vazio (nenhum componente).
+
+## 17. Sonda da linha do host (v1 × v2)
+
+`install` e `doctor` probam o binário do host (`GAARA_OPENCODE_BIN`, default `opencode`)
+executando `opencode --version` (`src/gaara/hostprobe.py`):
+
+- major `≥ 2` ⇒ linha **v2** (`@opencode/cli`); major `< 2` ⇒ **v1** (`opencode-ai`);
+- versão ausente, timeout ou erro ⇒ `unknown`. A sonda **nunca** levanta erro.
+- A linha decide se `permissions` são honradas (§14): v2 honra, v1 ignora.
+
+Host não-v2 (v1 ou `unknown`) ⇒ aviso amarelo `host: …`. `--require-v2` em
+`install`/`doctor` converte o aviso em falha fechada (exit 2). Em `doctor` a sonda é
+apenas informativa — nunca conta em `problemas`.
+
+## 18. Baseline de auditoria (só achados novos)
+
+`packages/builtin-security-baseline.json` fixa, por componente builtin, o **digest** do
+snapshot a partir do qual foi gerado e o conjunto normalizado de achados daquele
+snapshot. `audit` e `enable` suprimem os achados **conhecidos** apenas quando o digest
+casa exatamente; digest divergente (pack/regras mudaram sem regenerar) ⇒ **stale** ⇒
+sem supressão (tudo volta a ser novo).
+
+Só os achados **novos** decidem: todos conhecidos ⇒ `audited_with_findings` (ativável,
+sem aprovação); qualquer novo ⇒ `approval_required`; scan vazio ⇒ `audited_no_findings`.
+`audit` imprime `baseline: K known, N new`. `builtin/g-security` = 553 conhecidos / 0
+novos ⇒ instalado por `init --starter` sem aprovação. Regenerar (determinístico):
+
+```bash
+GAARA_PACKAGES_HOME=packages .venv/bin/python tools/gen_builtin_baseline.py
+```
+
+Um teste (`tests/integration/test_audit_baseline.py`) falha quando o baseline fica stale.

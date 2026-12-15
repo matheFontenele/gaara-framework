@@ -42,6 +42,19 @@ export GAARA_PACKAGES_HOME="$PWD/packages"
 
 ## Quickstart
 
+Recommended: one command provisions the shipped starter bundle (dirs + the `starter`
+profile + its 20 builtins, materialized into the host):
+
+```bash
+pip install -e ".[dev]"      # or the wheel
+gaara init --starter         # dirs + starter profile + 20 builtins + install
+gaara doctor                 # expect `problemas: 0`
+```
+
+`init --starter` is idempotent. `gaara init` without the flag creates only the dirs and
+an empty `default` profile. The manual flow below is the alternative when you want to
+compose the bundle yourself.
+
 ```bash
 # 0. Discover drop-in components from the configured dirs (and builtins if enabled)
 gaara init                 # create dirs, print where things live
@@ -79,7 +92,7 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 
 | Command | Purpose |
 |---|---|
-| `gaara init` | create the config/data/state dirs and report paths |
+| `gaara init [--starter]` | create the config/data/state dirs; `--starter` also provisions the starter bundle (profile + 20 builtins + install) |
 | `gaara list` | list discovered agents and skills |
 | `gaara validate [--strict]` | validate manifests and profile references; `--strict` turns warnings fatal |
 | `gaara audit [--all] [--json] [--strict]` | scan components; `--all` re-audits everything |
@@ -116,6 +129,30 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   faltando > modificado > não-gerenciado > ok`); only divergent components show by default.
   `--all` includes clean components; `--verbose`/`--files` lists the per-file rows instead,
   for drill-down. `problems: N` and exit code 0 are still emitted.
+- `gaara init --starter` — provisions the shipped starter bundle in one command: it
+  activates the `starter` profile, enables its 10 agents + 10 skills, and materializes
+  them. Idempotent; only `builtin/*` components are auto-approved (a `local/*` component
+  would prompt). `gaara init` alone creates only the dirs + the empty `default` profile.
+- `gaara audit <id>` — scans the snapshot and prints the findings plus a `decision`. When
+  a versioned baseline covers the component it also prints `baseline: K known, N new` and
+  only the **new** findings drive the decision (see "Audit baseline" below).
+- **Agent permissions / enforcement (V2).** The adapter translates each declared
+  `agent.yaml` permission into host `permissions` rules — `read`→`read`, `write`→`edit`,
+  `shell`→`shell`, `subagent`→`subagent`, `network`→`webfetch`+`websearch` (same effect);
+  `mcp` has no host action, so it emits nothing (no-op). OpenCode **V2** enforces these;
+  the **V1** line ignores `permissions`, so the same rules are prompt-only there. The
+  host line is probed by `install`/`doctor` (`GAARA_OPENCODE_BIN`, or `--require-v2` to
+  fail closed). GAARA is not a sandbox — the host does the enforcement.
+- **Audit baseline (only new findings).** `packages/builtin-security-baseline.json` pins,
+  per builtin component, the snapshot digest it was generated from and its normalized
+  findings. `audit`/`enable` suppress **known** findings only on an exact digest match and
+  alert only on **new** ones; a stale digest (pack changed without regenerating) disables
+  suppression entirely. So `builtin/g-security` (`553 known, 0 new`) installs without an
+  approval prompt. Regenerate deterministically:
+
+  ```bash
+  GAARA_PACKAGES_HOME=packages .venv/bin/python tools/gen_builtin_baseline.py
+  ```
 
 ### `skill`
 

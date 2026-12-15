@@ -34,6 +34,14 @@ Legenda: cada linha lista o(s) teste(s) dono(s) no formato `caminho::teste`.
 | 24 | Cobertura dos principais fluxos | CI: gate `pytest --cov=gaara` (`fail_under = 87`, medido ≈ 89%); suíte completa `pytest` |
 | 25 | Licença/atribuições/histórico/segredos revisados | `docs/GAARA_MIGRATION.md` §2 (varredura de histórico via `tools/scan_secrets_history.py`), `docs/THIRD_PARTY_NOTICES.md` |
 
+## Critérios adicionados (onboarding, enforcement e baseline)
+
+| # | Critério | Teste(s) dono(s) |
+|---|---|---|
+| 26 | `gaara init --starter` deixa o bundle instalado a partir de HOME limpo (20 componentes + host materializado) e `doctor` reporta 0 problemas | `tests/integration/test_starter_pack.py::test_init_starter_provisions_bundle`, `tests/integration/test_starter_pack.py::test_init_starter_is_idempotent`, `tests/integration/test_starter_pack.py::test_init_without_starter_creates_only_default` |
+| 27 | Artefatos de agente emitem as regras `permissions` declaradas (mapeamento `read`/`write`/`shell`/`subagent`/`network`; `mcp` no-op) | `tests/integration/test_opencode_contract.py::test_agent_artifact_emits_declared_permissions_in_pinned_order`, `tests/integration/test_opencode_contract.py::test_agent_artifact_denies_network_via_permissions`, `tests/integration/test_opencode_contract.py::test_agent_artifact_skips_undeclared_and_writes_as_edit`, `tests/integration/test_opencode_contract.py::test_agent_artifact_shell_deny_emits_shell_rule`, `tests/integration/test_opencode_contract.py::test_agent_artifact_subagent_allow_emits_subagent_rule` |
+| 28 | `audit builtin/g-security` reporta só achados conhecidos e não exige aprovação; um achado novo exige (`approval_required`) | `tests/integration/test_audit_baseline.py::test_audit_reports_known_and_stays_activatable`, `tests/integration/test_audit_baseline.py::test_new_finding_forces_approval`, `tests/integration/test_audit_baseline.py::test_baseline_is_not_stale` |
+
 ## Golden LLM (sob demanda, fora do CI)
 
 Os cenários em `tests/golden/scenarios/` validam estrutura no CI. A execução com modelo
