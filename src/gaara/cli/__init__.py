@@ -22,6 +22,7 @@ from gaara import (
     context_report,
     discovery,
     hostplugin,
+    hostprobe,
     lockfile,
     manifest,
     profiles,
@@ -2149,17 +2150,37 @@ def _apply_to_host(paths: Paths, project_root: Path | None, name: str) -> int:
         return sum(1 for op in applied.ops if op.action not in ("noop", "conflict"))
 
 
+def _host_warning(info: hostprobe.HostProbe) -> str:
+    """Yellow one-liner warning for a non-v2 (or unknown) host; empty when v2."""
+    if not info.path:
+        return "[yellow]host: unknown (opencode not found — set GAARA_OPENCODE_BIN)[/yellow]"
+    label = info.version or info.line
+    return (
+        f"[yellow]host: opencode {label} ({info.line}) — v1 ignores permissions; "
+        "upgrade to @opencode/cli (v2)[/yellow]"
+    )
+
+
 @app.command("install")
 def install(
     host: str = typer.Option("opencode", help="Target host (only 'opencode' in the MVP)."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show the plan without writing."),
     project: str | None = typer.Option(None, help="Project root; writes gaara.lock there."),
     profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
+    require_v2: bool = typer.Option(
+        False, "--require-v2", help="Abort if the host is not the v2 line (@opencode/cli)."
+    ),
 ) -> None:
     """Materialize enabled, approved skills and agents into the host."""
     if host != "opencode":
         console.print(f"[red]unsupported host:[/red] {host}")
         raise typer.Exit(EXIT_USAGE)
+
+    info = hostprobe.probe()
+    if not info.supported:
+        console.print(_host_warning(info))
+        if require_v2:
+            raise typer.Exit(EXIT_VALIDATION)
 
     paths = _paths()
     project_root = _project_root(project)
@@ -2211,6 +2232,9 @@ def doctor(
     verbose: bool = typer.Option(
         False, "--verbose", "--files", help="List per-file drift instead of per-component."
     ),
+    require_v2: bool = typer.Option(
+        False, "--require-v2", help="Exit non-zero if the host is not the v2 line (@opencode/cli)."
+    ),
 ) -> None:
     """Validate store integrity, managed files and the host directory."""
     paths = _paths()
@@ -2219,6 +2243,12 @@ def doctor(
     problems = 0
     deduction = 0
     divergences: list[str] = []
+
+    # Best-effort host probe: informational only (never counted as a "problema").
+    info = hostprobe.probe()
+    if require_v2 and not info.supported:
+        console.print(_host_warning(info))
+        raise typer.Exit(EXIT_VALIDATION)
 
     if context:
         _doctor_context(paths, name, project_root)
@@ -2359,6 +2389,11 @@ def doctor(
     console.print(f"config do opencode: {opencode_config_dir()}")
     if not opencode_config_dir().is_dir():
         console.print("[yellow]diretório de config do host não encontrado[/yellow]")
+
+    if info.supported:
+        console.print(f"host: opencode {info.version} ({info.line})")
+    else:
+        console.print(_host_warning(info))
 
     console.print(f"problemas: {problems}")
     raise typer.Exit(0)

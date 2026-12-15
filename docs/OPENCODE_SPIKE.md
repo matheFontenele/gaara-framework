@@ -40,6 +40,12 @@ Consequências para o adaptador:
 - Existe um banco (`opencode.db`) e um diretório `repos/`. O GAARA **não deve**
   escrever neles; são estado interno do host.
 
+> **Nota V1×V2 (2026-12-15):** `opencode --version` → `v2.2.0` identifica a linha **V2**
+> (`@opencode/cli`). A linha **V1** (`opencode-ai`, major `< 2`) **ignora `permissions`
+> silenciosamente** → bash/edição/rede ficam liberados apesar do perfil. `install`/`doctor`
+> sondam o binário (`GAARA_OPENCODE_BIN`, default `opencode`) e avisam; `--require-v2` falha
+> fechado (exit 2). Sonda best-effort: sem binário = `unknown`, nunca exceção.
+
 ## 2. Descoberta e precedência de configuração
 
 `opencode debug config` lista as fontes ativas, em ordem. No diretório de teste

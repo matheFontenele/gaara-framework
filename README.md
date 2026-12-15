@@ -35,6 +35,19 @@ A wheel install gives you the `gaara` CLI plus the builtin starter pack (resolve
 one, set `GAARA_PACKAGES_HOME` to a directory with the same layout; the env var
 overrides the bundled pack.
 
+## Host version (OpenCode V2 vs V1)
+
+GAARA targets **OpenCode V2** (`@opencode/cli`, tested on v2.2.0), which honours the
+per-agent `permissions` GAARA emits (`shell`/`edit`/`subagent`/`read`). The older
+**V1** line (`opencode-ai`, major `< 2`) **silently ignores `permissions`**, so an agent
+ends up with bash, file-edit and network access enabled regardless of what the profile
+declares. Install the v2 line.
+
+`gaara install` and `gaara doctor` probe the host binary (`GAARA_OPENCODE_BIN`, default
+`opencode`) and warn when it is not v2. Pass `--require-v2` to fail closed (exit 2)
+instead of warning. The probe is best-effort: a missing binary reports `unknown`, never
+an error.
+
 ## Starter pack
 
 The builtin pack ships **10 agents**, each with one default skill named `g-<agent>`.

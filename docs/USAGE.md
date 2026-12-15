@@ -10,6 +10,9 @@ Quickstart and command reference for the Linux, macOS and Windows MVP. Contracts
 - Linux, macOS or Windows (macOS/Windows experimental; Linux is the primary platform).
 - Python 3.12+.
 - OpenCode `v2.2.0` as the host adapter target (see [`OPENCODE_SPIKE.md`](OPENCODE_SPIKE.md)).
+  This is the **V2** line (`@opencode/cli`). The **V1** line (`opencode-ai`, major `< 2`)
+  silently ignores `permissions`, so GAARA's declared `shell`/`edit`/`subagent`/`read`
+  are not enforced — install V2.
 
 ## Install (development)
 
@@ -28,6 +31,7 @@ All state is local and XDG-based; override the base directories with env vars:
 | `GAARA_DATA_HOME` | `$XDG_DATA_HOME/gaara` | content-addressed store, registry |
 | `GAARA_STATE_HOME` | `$XDG_STATE_HOME/gaara` | locks, host inventory state |
 | `GAARA_OPENCODE_CONFIG_HOME` | `~/.config/opencode` | host config dir (adapter writes here) |
+| `GAARA_OPENCODE_BIN` | `opencode` | host binary probed for its version line (v1/v2) |
 | `GAARA_PACKAGES_HOME` | unset | overrides the `builtin/*` pack root (defaults to the bundled pack) |
 
 With `GAARA_PACKAGES_HOME` **unset**, `builtin/*` resolves from the **bundled starter pack** (`gaara/_packages`, shipped in the wheel). Set it only to **override** the pack root with a custom/dev pack:
@@ -80,9 +84,14 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 | `gaara validate [--strict]` | validate manifests and profile references; `--strict` turns warnings fatal |
 | `gaara audit [--all] [--json] [--strict]` | scan components; `--all` re-audits everything |
 | `gaara migrate [--yes] [--profile NAME]` | import legacy store `enabled` into the active profile (dry-run default) |
-| `gaara install [--host opencode] [--dry-run] [--project DIR] [--profile NAME]` | materialize into the host |
+| `gaara install [--host opencode] [--dry-run] [--project DIR] [--profile NAME] [--require-v2]` | materialize into the host |
 | `gaara uninstall [--host opencode] [--project DIR]` | remove managed host artifacts |
-| `gaara doctor [--context] [--all] [--verbose] [--host opencode] [--project DIR] [--profile NAME]` | health score, aggregated drift, divergence, context estimate |
+| `gaara doctor [--context] [--all] [--verbose] [--host opencode] [--project DIR] [--profile NAME] [--require-v2]` | health score, aggregated drift, divergence, context estimate |
+
+`install` and `doctor` probe the host binary (`GAARA_OPENCODE_BIN`, default `opencode`) and
+print a `host:` line. On a non-V2 host (V1 `opencode-ai`, or `unknown`) they print a yellow
+warning; `--require-v2` turns that into a hard failure (exit 2). The host probe is
+informational and never counts toward `doctor`'s `problemas`.
 
 The **active profile** is the single source of truth for `enabled`; the store keeps only
 facts (snapshot, hash, audit, approval, provenance). `agent|skill enable|disable` persist

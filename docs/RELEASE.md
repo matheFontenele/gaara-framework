@@ -48,6 +48,14 @@ export GAARA_PACKAGES_HOME="<pack-dir>"
 There is no repo-relative guessing: builtins always come from the bundled pack or the
 explicit override dir.
 
+## Host version (V2 vs V1)
+
+GAARA targets **OpenCode V2** (`@opencode/cli`, tested on v2.2.0). The **V1** line
+(`opencode-ai`, major `< 2`) silently ignores the `permissions` GAARA emits, so a
+"read-only" agent still gets bash, file-edit and network access — install V2. `install`
+and `doctor` probe the host (`GAARA_OPENCODE_BIN`, default `opencode`) and warn when it is
+not V2; `--require-v2` fails closed (exit 2) instead.
+
 ## Limitations
 
 - **macOS and Windows are experimental.** Linux is the primary supported platform; macOS
