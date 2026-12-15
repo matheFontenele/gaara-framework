@@ -125,8 +125,8 @@ def test_criterion_15_dry_run_writes_nothing(paths: Paths) -> None:
     assert applied.exit_code == 0, applied.stdout
     after = _tree(host)
     assert after != before  # a real install does write
-    assert any(key.startswith("skills/") for key in after)
-    assert any(key.startswith("agents/") for key in after)
+    assert any(key.replace("\\", "/").startswith("skills/") for key in after)
+    assert any(key.replace("\\", "/").startswith("agents/") for key in after)
 
 
 # --- criterion 16: OpenCode version pinned with a contract test -------------

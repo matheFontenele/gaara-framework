@@ -61,7 +61,8 @@ def test_init_then_list_shows_agents_and_skills(paths: Paths) -> None:
     init = runner.invoke(app, ["init"])
     assert init.exit_code == 0, init.stdout
     assert "active profile" in init.stdout
-    assert str(paths.config) in init.stdout
+    # rich wraps long tmp paths at width 80; strip all whitespace to compare.
+    assert str(paths.config) in "".join(init.stdout.split())
 
     _agent(paths)
     _skill(paths)
