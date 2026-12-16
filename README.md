@@ -87,9 +87,15 @@ an error.
 
 `gaara usage` reads the local OpenCode SQLite DB (read-only, best-effort) and reports
 real token consumption + cost per group: `gaara usage` (default `--by agent`),
-`gaara usage --by model`, `gaara usage --by day`, and `gaara usage --json` for
-machine-readable output. By default only GAARA-managed agents (`gaara-*`) are shown;
-`gaara usage --all` includes every agent in the DB. `--db PATH` overrides the DB (`GAARA_OPENCODE_DB` env var,
+`gaara usage --by model|day|session`, and `gaara usage --json` for machine-readable
+output. Columns: `group | msgs | input | output | cache | total | cost$`, where
+`output` is generated tokens (`output` + `reasoning`) and `cache` is `read + write`;
+`--limit N` caps the table rows to the top N by total (`… N mais (use --limit)` when
+truncated); `--json` returns all groups regardless of `--limit`. `--by session` is one
+row per OpenCode session (`YYYY-MM-DD · <primary-agent> · <session title>`) and is the
+cumulative sum of all assistant messages in that session (includes subagent turns).
+By default only GAARA-managed agents (`gaara-*`) are shown; `gaara usage --all` includes
+every agent in the DB. `--db PATH` overrides the DB (`GAARA_OPENCODE_DB` env var,
 else `~/.local/share/opencode/opencode.db` on POSIX, `%LOCALAPPDATA%/opencode/opencode.db`
 on Windows); a missing DB prints a friendly message and exits 0. Cost comes from
 OpenCode's per-message cost field, so free/uncosted models show `$0`.
