@@ -1,0 +1,148 @@
+"""Read-only token/cost usage from the local OpenCode SQLite DB.
+
+``aggregate`` opens ``opencode.db`` read-only and sums assistant messages per
+group. Invalid JSON or rows without ``tokens`` are skipped; nothing is written.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+BY_CHOICES = ("agent", "model", "day")
+
+
+class UsageError(Exception):
+    """Usage read failed. ``code`` is a stable machine-readable reason."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass(frozen=True, slots=True)
+class Aggregate:
+    key: str
+    msgs: int = 0
+    input: int = 0
+    output: int = 0
+    reasoning: int = 0
+    cache_read: int = 0
+    cache_write: int = 0
+    cost: float = 0.0
+
+    @property
+    def new_tokens(self) -> int:
+        return self.input + self.output + self.reasoning
+
+    @property
+    def total_tokens(self) -> int:
+        return self.new_tokens + self.cache_read + self.cache_write
+
+
+def opencode_db_path() -> Path:
+    """Default ``opencode.db`` path (XDG on POSIX, LOCALAPPDATA on Windows)."""
+    if value := os.environ.get("GAARA_OPENCODE_DB"):
+        return Path(value).expanduser()
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    return base / "opencode" / "opencode.db"
+
+
+def _int(value: object) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def _float(value: object) -> float:
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+
+
+def _day(created: object) -> str:
+    if not isinstance(created, (int, float)) or isinstance(created, bool):
+        return "unknown"
+    return datetime.fromtimestamp(created / 1000).strftime("%Y-%m-%d")
+
+
+def _group_key(data: dict, by: str) -> str:
+    if by == "agent":
+        return str(data.get("agent") or "unknown")
+    if by == "model":
+        model = data.get("model")
+        if not isinstance(model, dict):
+            return "unknown"
+        model_id = model.get("id")
+        provider = model.get("providerID")
+        if model_id and provider:
+            return f"{provider}/{model_id}"
+        return str(model_id or "unknown")
+    created = (
+        (data.get("time") or {}).get("created") if isinstance(data.get("time"), dict) else None
+    )
+    return _day(created)
+
+
+def aggregate(db_path: Path, by: str = "agent") -> list[Aggregate]:
+    """Sum assistant messages in ``db_path`` grouped by ``by``, biggest first."""
+    if by not in BY_CHOICES:
+        raise UsageError(
+            "bad_group_by", f"unsupported --by {by!r} (use one of {', '.join(BY_CHOICES)})"
+        )
+    if not db_path.is_file():
+        raise UsageError("no_db", f"no OpenCode usage data at {db_path}")
+
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        try:
+            rows = conn.execute(
+                "SELECT data FROM session_message WHERE type = 'assistant'"
+            ).fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error as error:
+        code = "unreadable" if "unable to open" in str(error).lower() else "unsupported_schema"
+        raise UsageError(code, f"cannot read {db_path}: {error}") from error
+
+    groups: dict[str, dict] = {}
+    for (raw,) in rows:
+        try:
+            data = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        tokens = data.get("tokens")
+        if not isinstance(tokens, dict):
+            continue
+        cache = tokens.get("cache")
+        if not isinstance(cache, dict):
+            cache = {}
+
+        acc = groups.setdefault(
+            _group_key(data, by),
+            {
+                "msgs": 0,
+                "input": 0,
+                "output": 0,
+                "reasoning": 0,
+                "cache_read": 0,
+                "cache_write": 0,
+                "cost": 0.0,
+            },
+        )
+        acc["msgs"] += 1
+        acc["input"] += _int(tokens.get("input"))
+        acc["output"] += _int(tokens.get("output"))
+        acc["reasoning"] += _int(tokens.get("reasoning"))
+        acc["cache_read"] += _int(cache.get("read"))
+        acc["cache_write"] += _int(cache.get("write"))
+        acc["cost"] += _float(data.get("cost"))
+
+    result = [Aggregate(key=key, **values) for key, values in groups.items()]
+    result.sort(key=lambda item: (-item.total_tokens, item.key))
+    return result

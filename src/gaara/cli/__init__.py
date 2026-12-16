@@ -31,6 +31,7 @@ from gaara import (
     resolver,
     security,
     trust,
+    usage,
 )
 from gaara.adapters import opencode
 from gaara.adapters.base import DesiredAgent, DesiredSkill, DesiredState
@@ -2550,6 +2551,108 @@ def doctor(
 
     console.print(f"problemas: {problems}")
     raise typer.Exit(0)
+
+
+def _humanize_tokens(value: int) -> str:
+    for threshold, suffix in ((1_000_000_000, "B"), (1_000_000, "M"), (1_000, "k")):
+        if abs(value) >= threshold:
+            return f"{value / threshold:.1f}".rstrip("0").rstrip(".") + suffix
+    return str(value)
+
+
+def _usage_dict(group: usage.Aggregate, *, with_key: bool = True) -> dict:
+    payload = {
+        "msgs": group.msgs,
+        "input": group.input,
+        "output": group.output,
+        "reasoning": group.reasoning,
+        "cache_read": group.cache_read,
+        "cache_write": group.cache_write,
+        "new": group.new_tokens,
+        "total": group.total_tokens,
+        "cost": group.cost,
+    }
+    return {"key": group.key, **payload} if with_key else payload
+
+
+def _usage_total(groups: list[usage.Aggregate]) -> usage.Aggregate:
+    return usage.Aggregate(
+        key="TOTAL",
+        msgs=sum(group.msgs for group in groups),
+        input=sum(group.input for group in groups),
+        output=sum(group.output for group in groups),
+        reasoning=sum(group.reasoning for group in groups),
+        cache_read=sum(group.cache_read for group in groups),
+        cache_write=sum(group.cache_write for group in groups),
+        cost=sum(group.cost for group in groups),
+    )
+
+
+@app.command("usage")
+def usage_cmd(
+    host: str = typer.Option("opencode", help="Source host (only 'opencode' in the MVP)."),
+    by: str = typer.Option("agent", "--by", help="Group by agent, model or day."),
+    json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
+    db: str | None = typer.Option(
+        None, "--db", help="Path to opencode.db (default: host data dir)."
+    ),
+) -> None:
+    """Report token usage and cost from the local OpenCode DB (read-only)."""
+    if host != "opencode":
+        console.print(f"[red]unsupported host:[/red] {host}")
+        raise typer.Exit(EXIT_USAGE)
+
+    db_path = Path(db).expanduser() if db else usage.opencode_db_path()
+    try:
+        groups = usage.aggregate(db_path, by)
+    except usage.UsageError as error:
+        if error.code in {"no_db", "unreadable"}:
+            console.print(f"[dim]no OpenCode usage data at {db_path}[/dim]")
+            raise typer.Exit(0) from error
+        console.print(f"[red]{error.code}[/red]: {error}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+
+    total = _usage_total(groups)
+    if json_output:
+        print(
+            json.dumps(
+                {
+                    "by": by,
+                    "db": str(db_path),
+                    "groups": [_usage_dict(group) for group in groups],
+                    "total": _usage_dict(total, with_key=False),
+                },
+                indent=2,
+            )
+        )
+        return
+
+    if not groups:
+        console.print(f"[dim]no assistant usage in {db_path}[/dim]")
+        return
+
+    table = Table(title=f"Usage — {by}")
+    table.add_column("group", no_wrap=True)
+    for column in ("msgs", "new", "cache_read", "total", "cost$"):
+        table.add_column(column, justify="right")
+    for group in groups:
+        table.add_row(
+            group.key,
+            str(group.msgs),
+            _humanize_tokens(group.new_tokens),
+            _humanize_tokens(group.cache_read),
+            _humanize_tokens(group.total_tokens),
+            f"{group.cost:.4f}",
+        )
+    table.add_row(
+        "TOTAL",
+        str(total.msgs),
+        _humanize_tokens(total.new_tokens),
+        _humanize_tokens(total.cache_read),
+        _humanize_tokens(total.total_tokens),
+        f"{total.cost:.4f}",
+    )
+    console.print(table)
 
 
 def main() -> None:
