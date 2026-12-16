@@ -207,7 +207,7 @@ export default Plugin.define({
             value: model.value,
             description: model.id,
           })),
-          { title: "reset (agent.yaml default)", value: "__reset__" },
+          { title: "reset (host/profile default)", value: "__reset__" },
         ],
       });
       if (!choice) return;

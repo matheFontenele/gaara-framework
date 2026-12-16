@@ -351,6 +351,38 @@ def _backup_profile(paths: Paths, name: str) -> Path | None:
     return backup
 
 
+def _profiles_equivalent(left: profiles.Profile, right: profiles.Profile) -> bool:
+    """Content equality ignoring serialization/scope/path.
+
+    Compares name, description, host, toggles, assignments, policy and models, so a
+    profile that only differs in YAML formatting (e.g. an omitted ``policy:`` block
+    that ``save_global`` always emits) is not a divergence.
+    """
+    return (
+        left.name == right.name
+        and left.description == right.description
+        and left.host == right.host
+        and left.agents == right.agents
+        and left.skills == right.skills
+        and left.assignments == right.assignments
+        and left.policy == right.policy
+        and left.models == right.models
+    )
+
+
+def _profile_content_matches(target: Path, shipped: Path) -> bool:
+    """True when both files parse and are semantically identical; False on any error."""
+    try:
+        return _profiles_equivalent(
+            profiles.parse_profile(target.read_text(encoding="utf-8"), scope="global", path=target),
+            profiles.parse_profile(
+                shipped.read_text(encoding="utf-8"), scope="global", path=shipped
+            ),
+        )
+    except (profiles.ProfileError, OSError):
+        return False
+
+
 def _write_profile_toggle(
     paths: Paths, profile_name: str, component: Component, value: bool
 ) -> bool:
@@ -2259,7 +2291,7 @@ def profile_refresh(
 
     target = profiles.global_profile_path(paths, name)
     shipped_text = shipped.read_text(encoding="utf-8")
-    if target.is_file() and target.read_text(encoding="utf-8") == shipped_text:
+    if target.is_file() and _profile_content_matches(target, shipped):
         console.print(f"[green]already up to date[/green] {name}")
         return
 
@@ -2443,12 +2475,11 @@ def doctor(
         if shipped is None:
             continue
         target = profiles.global_profile_path(paths, profile_name)
-        if not target.is_file() or target.read_text(encoding="utf-8") != shipped.read_text(
-            encoding="utf-8"
-        ):
+        if not target.is_file() or not _profile_content_matches(target, shipped):
             divergences.append(
-                f"{profile_name}: global profile differs from the shipped pack "
-                f"— `gaara profile refresh {profile_name}` backs up and replaces"
+                f"{profile_name}: global profile content differs from the shipped pack "
+                f"— `gaara profile refresh {profile_name}` replaces it and DISCARDS local "
+                "customizations (a backup is kept)"
             )
             deduction += _DOCTOR_WEIGHTS["profile_divergent"]
 

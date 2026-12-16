@@ -128,7 +128,7 @@ def test_migrate_is_idempotent(paths: Paths) -> None:
 
 def test_profile_refresh_dry_run_lists_change(paths: Paths, monkeypatch) -> None:
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
-    stale = SHIPPED_STARTER.read_text(encoding="utf-8") + "# local edit\n"
+    stale = "schema_version: 1\nprofile:\n  name: starter\n  host: opencode\n"
     target = _write_profile(paths, "starter", stale)
 
     result = runner.invoke(app, ["profile", "refresh", "starter"])
