@@ -2566,12 +2566,15 @@ def _usage_dict(group: usage.Aggregate, *, with_key: bool = True) -> dict:
         "input": group.input,
         "output": group.output,
         "reasoning": group.reasoning,
+        "cache": group.cache_total,
         "cache_read": group.cache_read,
         "cache_write": group.cache_write,
         "new": group.new_tokens,
         "total": group.total_tokens,
         "cost": group.cost,
     }
+    if group.id is not None:
+        payload["id"] = group.id
     return {"key": group.key, **payload} if with_key else payload
 
 
@@ -2591,8 +2594,9 @@ def _usage_total(groups: list[usage.Aggregate]) -> usage.Aggregate:
 @app.command("usage")
 def usage_cmd(
     host: str = typer.Option("opencode", help="Source host (only 'opencode' in the MVP)."),
-    by: str = typer.Option("agent", "--by", help="Group by agent, model or day."),
+    by: str = typer.Option("agent", "--by", help="Group by agent, model, day or session."),
     json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
+    limit: int = typer.Option(20, "--limit", help="Max rows in the table (JSON shows all)."),
     db: str | None = typer.Option(
         None, "--db", help="Path to opencode.db (default: host data dir)."
     ),
@@ -2637,26 +2641,32 @@ def usage_cmd(
 
     table = Table(title=f"Usage — {by}")
     table.add_column("group", no_wrap=True)
-    for column in ("msgs", "new", "cache_read", "total", "cost$"):
+    for column in ("msgs", "input", "output", "reason", "cache", "total", "cost$"):
         table.add_column(column, justify="right")
-    for group in groups:
+    for group in groups[:limit]:
         table.add_row(
             group.key,
             str(group.msgs),
-            _humanize_tokens(group.new_tokens),
-            _humanize_tokens(group.cache_read),
+            _humanize_tokens(group.input),
+            _humanize_tokens(group.output),
+            _humanize_tokens(group.reasoning),
+            _humanize_tokens(group.cache_total),
             _humanize_tokens(group.total_tokens),
             f"{group.cost:.4f}",
         )
     table.add_row(
         "TOTAL",
         str(total.msgs),
-        _humanize_tokens(total.new_tokens),
-        _humanize_tokens(total.cache_read),
+        _humanize_tokens(total.input),
+        _humanize_tokens(total.output),
+        _humanize_tokens(total.reasoning),
+        _humanize_tokens(total.cache_total),
         _humanize_tokens(total.total_tokens),
         f"{total.cost:.4f}",
     )
     console.print(table)
+    if len(groups) > limit:
+        console.print(f"[dim]… {len(groups) - limit} mais (use --limit)[/dim]")
     if not all_agents:
         console.print("[dim]apenas agentes gerenciados pelo GAARA; use --all para todos.[/dim]")
 

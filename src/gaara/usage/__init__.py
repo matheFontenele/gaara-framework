@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-BY_CHOICES = ("agent", "model", "day")
+BY_CHOICES = ("agent", "model", "day", "session")
 MANAGED_AGENT_PREFIX = "gaara-"
 
 
@@ -34,6 +34,7 @@ class UsageError(Exception):
 @dataclass(frozen=True, slots=True)
 class Aggregate:
     key: str
+    id: str | None = None
     msgs: int = 0
     input: int = 0
     output: int = 0
@@ -45,6 +46,10 @@ class Aggregate:
     @property
     def new_tokens(self) -> int:
         return self.input + self.output + self.reasoning
+
+    @property
+    def cache_total(self) -> int:
+        return self.cache_read + self.cache_write
 
     @property
     def total_tokens(self) -> int:
@@ -94,6 +99,27 @@ def _group_key(data: dict, by: str) -> str:
     return _day(created)
 
 
+def _session_labels(conn: sqlite3.Connection) -> dict[str, str]:
+    """Best-effort ``session_v2`` labels: ``<date> · <agent> · <title>``."""
+    try:
+        rows = conn.execute("SELECT id, title, agent, time_created FROM session_v2").fetchall()
+    except sqlite3.Error:
+        return {}
+    labels: dict[str, str] = {}
+    for session_id, title, agent, created in rows:
+        parts: list[str] = []
+        day = _day(created)
+        if day != "unknown":
+            parts.append(day)
+        if agent:
+            parts.append(str(agent))
+        if title:
+            parts.append(str(title)[:48])
+        if parts:
+            labels[str(session_id)] = " · ".join(parts)
+    return labels
+
+
 def aggregate(db_path: Path, by: str = "agent", *, only_managed: bool = False) -> list[Aggregate]:
     """Sum assistant messages in ``db_path`` grouped by ``by``, biggest first."""
     if by not in BY_CHOICES:
@@ -103,12 +129,15 @@ def aggregate(db_path: Path, by: str = "agent", *, only_managed: bool = False) -
     if not db_path.is_file():
         raise UsageError("no_db", f"no OpenCode usage data at {db_path}")
 
+    labels: dict[str, str] = {}
     try:
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
             rows = conn.execute(
-                "SELECT data FROM session_message WHERE type = 'assistant'"
+                "SELECT session_id, data FROM session_message WHERE type = 'assistant'"
             ).fetchall()
+            if by == "session":
+                labels = _session_labels(conn)
         finally:
             conn.close()
     except sqlite3.Error as error:
@@ -116,7 +145,7 @@ def aggregate(db_path: Path, by: str = "agent", *, only_managed: bool = False) -
         raise UsageError(code, f"cannot read {db_path}: {error}") from error
 
     groups: dict[str, dict] = {}
-    for (raw,) in rows:
+    for session_id, raw in rows:
         try:
             data = json.loads(raw)
         except (TypeError, ValueError):
@@ -132,8 +161,9 @@ def aggregate(db_path: Path, by: str = "agent", *, only_managed: bool = False) -
         if not isinstance(cache, dict):
             cache = {}
 
+        group_key = str(session_id) if by == "session" else _group_key(data, by)
         acc = groups.setdefault(
-            _group_key(data, by),
+            group_key,
             {
                 "msgs": 0,
                 "input": 0,
@@ -152,6 +182,11 @@ def aggregate(db_path: Path, by: str = "agent", *, only_managed: bool = False) -
         acc["cache_write"] += _int(cache.get("write"))
         acc["cost"] += _float(data.get("cost"))
 
-    result = [Aggregate(key=key, **values) for key, values in groups.items()]
+    result = [
+        Aggregate(key=labels.get(key, key[:12]), id=key, **values)
+        if by == "session"
+        else Aggregate(key=key, **values)
+        for key, values in groups.items()
+    ]
     result.sort(key=lambda item: (-item.total_tokens, item.key))
     return result

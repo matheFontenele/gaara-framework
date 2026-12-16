@@ -21,16 +21,27 @@ DAY1 = int(datetime(2026, 1, 1, 12, 0).timestamp() * 1000)
 DAY2 = int(datetime(2026, 1, 2, 12, 0).timestamp() * 1000)
 
 
-def _make_db(path: Path, rows: list[tuple[str, object]]) -> Path:
+def _make_db(path: Path, rows: list[tuple[str, str, str]]) -> Path:
     conn = sqlite3.connect(path)
-    conn.execute("CREATE TABLE session_message (id TEXT, type TEXT, data TEXT)")
+    conn.execute("CREATE TABLE session_message (session_id TEXT, type TEXT, data TEXT)")
     conn.executemany("INSERT INTO session_message VALUES (?, ?, ?)", rows)
     conn.commit()
     conn.close()
     return path
 
 
-def _assistant(agent: str, model_id: str, created: int, tokens: dict, cost: float) -> tuple:
+def _sessions(path: Path, rows: list[tuple[str, str, str, int]]) -> Path:
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE session_v2 (id TEXT, title TEXT, agent TEXT, time_created INTEGER)")
+    conn.executemany("INSERT INTO session_v2 VALUES (?, ?, ?, ?)", rows)
+    conn.commit()
+    conn.close()
+    return path
+
+
+def _assistant(
+    session: str, agent: str, model_id: str, created: int, tokens: dict, cost: float
+) -> tuple:
     data = {
         "agent": agent,
         "model": {"id": model_id, "providerID": "acme"},
@@ -38,20 +49,21 @@ def _assistant(agent: str, model_id: str, created: int, tokens: dict, cost: floa
         "cost": cost,
         "time": {"created": created},
     }
-    return ("m", "assistant", json.dumps(data))
+    return (session, "assistant", json.dumps(data))
 
 
 def _seed(path: Path) -> Path:
     rows = [
         _assistant(
+            "ses-a",
             "gaara-orchestrator",
             "one",
             DAY1,
             {"input": 1000, "output": 2000, "cache": {"read": 500, "write": 100}},
             0.5,
         ),
-        _assistant("build", "one", DAY1, {"input": 500, "output": 500}, 0.25),
-        _assistant("gaara-tester", "two", DAY2, {"input": 100, "output": 100}, 0.1),
+        _assistant("ses-b", "build", "one", DAY1, {"input": 500, "output": 500}, 0.25),
+        _assistant("ses-c", "gaara-tester", "two", DAY2, {"input": 100, "output": 100}, 0.1),
         ("m", "assistant", "{ not json"),  # bad JSON → skipped
         ("m", "user", json.dumps({"tokens": {"input": 99}})),  # non-assistant → skipped
         ("m", "assistant", json.dumps({"agent": "build"})),  # no tokens → skipped
@@ -99,6 +111,82 @@ def test_by_day_buckets_local(tmp_path: Path) -> None:
     payload = json.loads(result.stdout)
     assert [g["key"] for g in payload["groups"]] == ["2026-01-01", "2026-01-02"]
     assert payload["groups"][0]["msgs"] == 1
+
+
+def test_by_session_groups_by_id_with_labels(tmp_path: Path) -> None:
+    db = _make_db(
+        tmp_path / "opencode.db",
+        [
+            _assistant(
+                "ses-1",
+                "gaara-x",
+                "one",
+                DAY1,
+                {"input": 1000, "output": 2000, "cache": {"read": 500, "write": 100}},
+                0.5,
+            ),
+            _assistant("ses-1", "gaara-x", "one", DAY1, {"input": 500, "output": 2000}, 0.25),
+            _assistant("ses-2", "gaara-y", "two", DAY2, {"input": 10, "output": 10}, 0.1),
+            _assistant("ses-3", "gaara-y", "two", DAY2, {"input": 1, "output": 1}, 0.01),
+        ],
+    )
+    _sessions(
+        db,
+        [
+            ("ses-1", "Fix the bug", "gaara-x", DAY1),
+            ("ses-2", "Ship the feature", "gaara-y", DAY2),
+        ],
+    )
+    result = runner.invoke(app, ["usage", "--by", "session", "--all", "--json", "--db", str(db)])
+    assert result.exit_code == 0, result.stdout
+    groups = json.loads(result.stdout)["groups"]
+
+    # grouped by session id, not merged, sorted by total desc
+    assert [g["id"] for g in groups] == ["ses-1", "ses-2", "ses-3"]
+    assert groups[0]["msgs"] == 2
+    assert groups[0]["total"] > groups[1]["total"] > groups[2]["total"]
+    # labels carry date, agent and title
+    assert "2026-01-01" in groups[0]["key"]
+    assert "gaara-x" in groups[0]["key"]
+    assert "Fix the bug" in groups[0]["key"]
+    # no session_v2 meta → fallback to session_id prefix
+    assert groups[2]["key"] == "ses-3"
+
+
+def test_table_shows_split_token_columns(tmp_path: Path) -> None:
+    db = _seed(tmp_path / "opencode.db")
+    result = runner.invoke(app, ["usage", "--by", "agent", "--db", str(db)])
+    assert result.exit_code == 0, result.stdout
+    output = result.stdout
+    for column in ("input", "output", "reason", "cache", "total", "cost$"):
+        assert column in output
+    # gaara-orchestrator: input 1000, output 2000, cache 500+100=600, total 3600
+    assert "1k" in output and "2k" in output and "600" in output and "3.6k" in output
+
+
+def test_limit_truncates_table_but_not_json(tmp_path: Path) -> None:
+    rows = []
+    sessions = []
+    for i in range(5):
+        session = f"ses-{i}"
+        rows.append(_assistant(session, "gaara-x", "one", DAY1, {"input": (i + 1) * 100}, 0.1))
+        sessions.append((session, f"title-{i}", "gaara-x", DAY1))
+    db = _make_db(tmp_path / "opencode.db", rows)
+    _sessions(db, sessions)
+
+    table = runner.invoke(app, ["usage", "--by", "session", "--limit", "2", "--db", str(db)])
+    assert table.exit_code == 0, table.stdout
+    assert "mais" in table.stdout
+    assert "title-4" in table.stdout  # top by total
+    assert "title-0" not in table.stdout  # truncated
+    assert (
+        len(
+            json.loads(
+                runner.invoke(app, ["usage", "--by", "session", "--json", "--db", str(db)]).stdout
+            )["groups"]
+        )
+        == 5
+    )
 
 
 def test_default_excludes_non_managed(tmp_path: Path) -> None:
