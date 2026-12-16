@@ -194,6 +194,10 @@ Post-MVP work adds:
   warnings (e.g. `delegates_to_disabled`) to errors, and `gaara doctor` reports
   profile/store/host divergence with a health score (`saúde: N/100`) and the host drift
   aggregated per component (`--all` shows every component, `--verbose` expands per file).
+  The shipped-profile comparison is by content, not serialization: toggling a component and
+  returning to the original state keeps the score at 100/100 and only a real content
+  difference is flagged, with the divergence message warning that `gaara profile refresh
+  <name>` replaces the profile and DISCARDS local customizations (a backup is kept).
 - **OpenCode panel plugin** (`gaara plugin install`): lists agents and their skills in the
   sidebar and manages them from the command palette. It registers `ctrl+g` and the slash
   commands `/gaara_list`, `/gaara_manager`, `/gaara_agents`, `/gaara_profile`,
