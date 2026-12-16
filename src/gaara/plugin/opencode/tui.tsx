@@ -376,6 +376,26 @@ export default Plugin.define({
       showText(`${title}${ok ? "" : " — erro"}`, out);
     };
 
+    const usagePicker = async () => {
+      const by = await context.ui.dialog.select({
+        title: "Gaara — consumo (agrupar por)",
+        options: [
+          { title: "agent", value: "agent", description: "por agente (default)" },
+          { title: "model", value: "model", description: "por modelo" },
+          { title: "day", value: "day", description: "por dia" },
+          { title: "session", value: "session", description: "por sessão" },
+          {
+            title: "agent + todos (--all)",
+            value: "__all__",
+            description: "inclui agentes não-GAARA",
+          },
+        ],
+      });
+      if (!by) return;
+      const args = by === "__all__" ? ["usage", "--by", "agent", "--all"] : ["usage", "--by", by];
+      runAndShow("Gaara — usage", args);
+    };
+
     const runAndToast = async (title, args) => {
       const { ok, out } = runGaara(args);
       context.ui.toast.show({
@@ -449,7 +469,7 @@ export default Plugin.define({
             group: "Gaara",
             slash: { name: "gaara_usage" },
             palette: true,
-            run: () => runAndShow("Gaara — usage", ["usage", "--by", "agent"]),
+            run: usagePicker,
           },
           {
             id: "gaara.install",

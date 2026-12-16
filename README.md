@@ -210,7 +210,7 @@ Inside OpenCode, type `/` and pick a GAARA command (or press `ctrl+g`):
 /gaara_agents     # list every GAARA agent (on/off) and enable/disable it (applies to the host)
 /gaara_profile    # show the active profile (compact: per-agent on/off, model, skill count; --full for detail)
 /gaara_doctor     # health score + host drift (store integrity, per-component divergence)
-/gaara_usage      # real token/cost per agent (from the local OpenCode DB, read-only)
+/gaara_usage      # real token/cost from the local OpenCode DB (read-only); opens a picker to group by agent/model/day/session (or all agents)
 /gaara_install    # materialize enabled components into OpenCode (asks to confirm)
 /gaara_uninstall  # remove GAARA-managed artifacts from OpenCode (asks to confirm)
 ```

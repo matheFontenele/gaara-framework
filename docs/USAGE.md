@@ -280,8 +280,9 @@ gaara plugin install --dry-run           # plan only
 - Slash commands (type `/`): `gaara_list` (dialog: agents + their skills), `gaara_manager`
   (pick an agent, then manage its **skills or model** — provider → model, or reset),
   `gaara_agents` (list every GAARA agent, on/off, and enable/disable it — applies to the
-  host), `gaara_profile`, `gaara_doctor`, `gaara_usage` (real token/cost per agent, from the
-  local OpenCode DB, read-only), `gaara_install`, `gaara_uninstall` (the last two
+  host), `gaara_profile`, `gaara_doctor`, `gaara_usage` (real token/cost from the
+  local OpenCode DB, read-only; opens a picker to group by agent|model|day|session, plus all
+  agents), `gaara_install`, `gaara_uninstall` (the last two
   confirm first). Read commands render in a dialog; actions report via toast.
 - This works by shelling out to this GAARA (`runner.json`, written by `plugin install`).
   Without it the panel stays read-only.
