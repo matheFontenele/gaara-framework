@@ -158,10 +158,42 @@ def test_table_shows_split_token_columns(tmp_path: Path) -> None:
     result = runner.invoke(app, ["usage", "--by", "agent", "--db", str(db)])
     assert result.exit_code == 0, result.stdout
     output = result.stdout
-    for column in ("input", "output", "reason", "cache", "total", "cost$"):
+    for column in ("input", "output", "cache", "total", "cost$"):
         assert column in output
+    assert "reason" not in output  # folded into output
     # gaara-orchestrator: input 1000, output 2000, cache 500+100=600, total 3600
     assert "1k" in output and "2k" in output and "600" in output and "3.6k" in output
+
+
+def test_table_keeps_numbers_readable_at_narrow_width(tmp_path: Path, monkeypatch) -> None:
+    # A group label much wider than the terminal must truncate, never the numbers.
+    long_agent = "gaara-" + "x" * 60
+    db = _make_db(
+        tmp_path / "opencode.db",
+        [
+            _assistant(
+                "ses-a",
+                long_agent,
+                "one",
+                DAY1,
+                {
+                    "input": 1_234_567,
+                    "output": 2_000_000,
+                    "reasoning": 100_000,
+                    "cache": {"read": 500, "write": 100},
+                },
+                0.5,
+            ),
+        ],
+    )
+    monkeypatch.setenv("COLUMNS", "64")
+    result = runner.invoke(app, ["usage", "--by", "agent", "--db", str(db)])
+    assert result.exit_code == 0, result.stdout
+    output = result.stdout
+    # numeric cells stay full at 64 cols: input, output(reasoning folded), cache, total, cost
+    for value in ("1.2M", "2.1M", "600", "3.3M", "0.5000"):
+        assert value in output
+    assert "…" in output  # only the group label is ellipsized
 
 
 def test_limit_truncates_table_but_not_json(tmp_path: Path) -> None:
@@ -177,8 +209,9 @@ def test_limit_truncates_table_but_not_json(tmp_path: Path) -> None:
     table = runner.invoke(app, ["usage", "--by", "session", "--limit", "2", "--db", str(db)])
     assert table.exit_code == 0, table.stdout
     assert "mais" in table.stdout
-    assert "title-4" in table.stdout  # top by total
-    assert "title-0" not in table.stdout  # truncated
+    # top 2 by total: title-4 (input 500) and title-3 (400); the rest are cut
+    assert "500" in table.stdout and "400" in table.stdout
+    assert "300" not in table.stdout  # title-2 row truncated
     assert (
         len(
             json.loads(
