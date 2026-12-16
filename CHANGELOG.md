@@ -7,6 +7,11 @@ until they are cut into a release.
 
 ## [Unreleased]
 
+### Added
+
+- `gaara usage --all`: by default `gaara usage` now lists only GAARA-managed agents
+  (`gaara-*`); `--all` includes every agent in the OpenCode DB. JSON adds `only_managed`.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

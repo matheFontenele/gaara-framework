@@ -111,7 +111,7 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 | `gaara install [--host opencode] [--dry-run] [--project DIR] [--profile NAME] [--require-v2]` | materialize into the host |
 | `gaara uninstall [--host opencode] [--project DIR]` | remove managed host artifacts |
 | `gaara doctor [--context] [--all] [--verbose] [--host opencode] [--project DIR] [--profile NAME] [--require-v2]` | health score, aggregated drift, divergence, context estimate |
-| `gaara usage [--by agent|model|day] [--json] [--db PATH] [--host opencode]` | token usage + cost from the local OpenCode DB (read-only; `--db` default: `GAARA_OPENCODE_DB` or `~/.local/share/opencode/opencode.db`; missing DB → message, exit 0) |
+| `gaara usage [--by agent|model|day] [--all] [--json] [--db PATH] [--host opencode]` | token usage + cost from the local OpenCode DB (read-only; default: only GAARA-managed agents, `--all` includes every agent in the DB; `--db` default: `GAARA_OPENCODE_DB` or `~/.local/share/opencode/opencode.db`; missing DB → message, exit 0) |
 
 `install` and `doctor` probe the host binary (`GAARA_OPENCODE_BIN`, default `opencode`) and
 print a `host:` line. On a non-V2 host (V1 `opencode-ai`, or `unknown`) they print a yellow
@@ -141,10 +141,11 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   faltando > modificado > não-gerenciado > ok`); only divergent components show by default.
   `--all` includes clean components; `--verbose`/`--files` lists the per-file rows instead,
   for drill-down. `problems: N` and exit code 0 are still emitted.
-- `gaara usage [--by agent|model|day] [--json] [--db PATH]` — reads the local OpenCode
+- `gaara usage [--by agent|model|day] [--all] [--json] [--db PATH]` — reads the local OpenCode
   SQLite DB read-only (best-effort) and reports msgs, new tokens (input+output+reasoning),
   cache reads, totals and cost per group; default `--by agent`, also `--by model` and
-  `--by day`, `--json` for machine output. `--db PATH` overrides the DB (`GAARA_OPENCODE_DB`
+  `--by day`, `--json` for machine output. By default only GAARA-managed agents (`gaara-*`)
+  are counted; `--all` includes every agent in the DB. `--db PATH` overrides the DB (`GAARA_OPENCODE_DB`
   env var, else `~/.local/share/opencode/opencode.db` on POSIX, `%LOCALAPPDATA%/opencode/opencode.db`
   on Windows); a missing/unreadable DB prints a friendly message and exits 0. Cost comes
   from OpenCode's per-message cost field (`$0` for free/uncosted models). Measure before

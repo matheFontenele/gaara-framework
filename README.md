@@ -88,7 +88,8 @@ an error.
 `gaara usage` reads the local OpenCode SQLite DB (read-only, best-effort) and reports
 real token consumption + cost per group: `gaara usage` (default `--by agent`),
 `gaara usage --by model`, `gaara usage --by day`, and `gaara usage --json` for
-machine-readable output. `--db PATH` overrides the DB (`GAARA_OPENCODE_DB` env var,
+machine-readable output. By default only GAARA-managed agents (`gaara-*`) are shown;
+`gaara usage --all` includes every agent in the DB. `--db PATH` overrides the DB (`GAARA_OPENCODE_DB` env var,
 else `~/.local/share/opencode/opencode.db` on POSIX, `%LOCALAPPDATA%/opencode/opencode.db`
 on Windows); a missing DB prints a friendly message and exits 0. Cost comes from
 OpenCode's per-message cost field, so free/uncosted models show `$0`.

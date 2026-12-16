@@ -2596,6 +2596,9 @@ def usage_cmd(
     db: str | None = typer.Option(
         None, "--db", help="Path to opencode.db (default: host data dir)."
     ),
+    all_agents: bool = typer.Option(
+        False, "--all", help="Inclui todos os agentes do DB, não só os gerenciados pelo GAARA."
+    ),
 ) -> None:
     """Report token usage and cost from the local OpenCode DB (read-only)."""
     if host != "opencode":
@@ -2604,7 +2607,7 @@ def usage_cmd(
 
     db_path = Path(db).expanduser() if db else usage.opencode_db_path()
     try:
-        groups = usage.aggregate(db_path, by)
+        groups = usage.aggregate(db_path, by, only_managed=not all_agents)
     except usage.UsageError as error:
         if error.code in {"no_db", "unreadable"}:
             console.print(f"[dim]no OpenCode usage data at {db_path}[/dim]")
@@ -2618,6 +2621,7 @@ def usage_cmd(
             json.dumps(
                 {
                     "by": by,
+                    "only_managed": not all_agents,
                     "db": str(db_path),
                     "groups": [_usage_dict(group) for group in groups],
                     "total": _usage_dict(total, with_key=False),
@@ -2653,6 +2657,8 @@ def usage_cmd(
         f"{total.cost:.4f}",
     )
     console.print(table)
+    if not all_agents:
+        console.print("[dim]apenas agentes gerenciados pelo GAARA; use --all para todos.[/dim]")
 
 
 def main() -> None:

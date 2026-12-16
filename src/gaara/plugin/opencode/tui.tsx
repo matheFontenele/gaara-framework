@@ -445,7 +445,7 @@ export default Plugin.define({
           },
           {
             id: "gaara.usage",
-            title: "Gaara: consumo de tokens (usage)",
+            title: "Gaara: consumo de tokens — agentes GAARA",
             group: "Gaara",
             slash: { name: "gaara_usage" },
             palette: true,

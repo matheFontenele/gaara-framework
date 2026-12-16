@@ -2,6 +2,7 @@
 
 ``aggregate`` opens ``opencode.db`` read-only and sums assistant messages per
 group. Invalid JSON or rows without ``tokens`` are skipped; nothing is written.
+The optional ``only_managed`` filter keeps just GAARA-installed host agents.
 """
 
 from __future__ import annotations
@@ -14,6 +15,12 @@ from datetime import datetime
 from pathlib import Path
 
 BY_CHOICES = ("agent", "model", "day")
+MANAGED_AGENT_PREFIX = "gaara-"
+
+
+def is_managed_agent(name: object) -> bool:
+    """True for GAARA-installed host agents (``gaara-`` / ``gaara-local-`` prefix)."""
+    return isinstance(name, str) and name.startswith(MANAGED_AGENT_PREFIX)
 
 
 class UsageError(Exception):
@@ -87,7 +94,7 @@ def _group_key(data: dict, by: str) -> str:
     return _day(created)
 
 
-def aggregate(db_path: Path, by: str = "agent") -> list[Aggregate]:
+def aggregate(db_path: Path, by: str = "agent", *, only_managed: bool = False) -> list[Aggregate]:
     """Sum assistant messages in ``db_path`` grouped by ``by``, biggest first."""
     if by not in BY_CHOICES:
         raise UsageError(
@@ -115,6 +122,8 @@ def aggregate(db_path: Path, by: str = "agent") -> list[Aggregate]:
         except (TypeError, ValueError):
             continue
         if not isinstance(data, dict):
+            continue
+        if only_managed and not is_managed_agent(data.get("agent")):
             continue
         tokens = data.get("tokens")
         if not isinstance(tokens, dict):

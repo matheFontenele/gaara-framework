@@ -44,14 +44,14 @@ def _assistant(agent: str, model_id: str, created: int, tokens: dict, cost: floa
 def _seed(path: Path) -> Path:
     rows = [
         _assistant(
-            "build",
+            "gaara-orchestrator",
             "one",
             DAY1,
-            {"input": 1000, "output": 2000, "reasoning": 0, "cache": {"read": 500, "write": 100}},
+            {"input": 1000, "output": 2000, "cache": {"read": 500, "write": 100}},
             0.5,
         ),
         _assistant("build", "one", DAY1, {"input": 500, "output": 500}, 0.25),
-        _assistant("plan", "two", DAY2, {"input": 100, "output": 100}, 0.1),
+        _assistant("gaara-tester", "two", DAY2, {"input": 100, "output": 100}, 0.1),
         ("m", "assistant", "{ not json"),  # bad JSON → skipped
         ("m", "user", json.dumps({"tokens": {"input": 99}})),  # non-assistant → skipped
         ("m", "assistant", json.dumps({"agent": "build"})),  # no tokens → skipped
@@ -67,20 +67,20 @@ def test_by_agent_aggregates_sums_and_sorting(tmp_path: Path) -> None:
 
     assert payload["by"] == "agent"
     assert payload["db"] == str(db)
-    assert [g["key"] for g in payload["groups"]] == ["build", "plan"]  # total desc
+    assert [g["key"] for g in payload["groups"]] == ["gaara-orchestrator", "gaara-tester"]
 
-    build = payload["groups"][0]
-    assert build["msgs"] == 2
-    assert build["input"] == 1500 and build["output"] == 2500
-    assert build["cache_read"] == 500 and build["cache_write"] == 100
-    assert build["new"] == 4000 and build["total"] == 4600
-    assert build["cost"] == 0.75
+    orchestrator = payload["groups"][0]
+    assert orchestrator["msgs"] == 1
+    assert orchestrator["input"] == 1000 and orchestrator["output"] == 2000
+    assert orchestrator["cache_read"] == 500 and orchestrator["cache_write"] == 100
+    assert orchestrator["new"] == 3000 and orchestrator["total"] == 3600
+    assert orchestrator["cost"] == 0.5
 
     total = payload["total"]
-    assert total["msgs"] == 3
-    assert total["input"] == 1600 and total["output"] == 2600
-    assert total["new"] == 4200 and total["total"] == 4800
-    assert total["cost"] == 0.85
+    assert total["msgs"] == 2
+    assert total["input"] == 1100 and total["output"] == 2100
+    assert total["new"] == 3200 and total["total"] == 3800
+    assert total["cost"] == 0.6
 
 
 def test_by_model_buckets(tmp_path: Path) -> None:
@@ -89,7 +89,7 @@ def test_by_model_buckets(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.stdout
     payload = json.loads(result.stdout)
     assert [g["key"] for g in payload["groups"]] == ["acme/one", "acme/two"]
-    assert payload["groups"][0]["total"] == 4600
+    assert payload["groups"][0]["total"] == 3600
 
 
 def test_by_day_buckets_local(tmp_path: Path) -> None:
@@ -98,7 +98,32 @@ def test_by_day_buckets_local(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.stdout
     payload = json.loads(result.stdout)
     assert [g["key"] for g in payload["groups"]] == ["2026-01-01", "2026-01-02"]
-    assert payload["groups"][0]["msgs"] == 2
+    assert payload["groups"][0]["msgs"] == 1
+
+
+def test_default_excludes_non_managed(tmp_path: Path) -> None:
+    db = _seed(tmp_path / "opencode.db")
+    result = runner.invoke(app, ["usage", "--by", "agent", "--json", "--db", str(db)])
+    assert result.exit_code == 0, result.stdout
+    payload = json.loads(result.stdout)
+    keys = [g["key"] for g in payload["groups"]]
+    assert keys == ["gaara-orchestrator", "gaara-tester"]
+    assert "build" not in keys
+    assert payload["total"]["msgs"] == 2
+
+
+def test_all_includes_every_agent(tmp_path: Path) -> None:
+    db = _seed(tmp_path / "opencode.db")
+    result = runner.invoke(app, ["usage", "--all", "--by", "agent", "--json", "--db", str(db)])
+    assert result.exit_code == 0, result.stdout
+    payload = json.loads(result.stdout)
+    assert [g["key"] for g in payload["groups"]] == ["gaara-orchestrator", "build", "gaara-tester"]
+    assert payload["only_managed"] is False
+
+    default = json.loads(
+        runner.invoke(app, ["usage", "--by", "agent", "--json", "--db", str(db)]).stdout
+    )
+    assert default["only_managed"] is True
 
 
 def test_missing_db_is_friendly_and_zero(tmp_path: Path) -> None:
