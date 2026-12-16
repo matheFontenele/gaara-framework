@@ -145,9 +145,9 @@ def test_by_session_groups_by_id_with_labels(tmp_path: Path) -> None:
     assert [g["id"] for g in groups] == ["ses-1", "ses-2", "ses-3"]
     assert groups[0]["msgs"] == 2
     assert groups[0]["total"] > groups[1]["total"] > groups[2]["total"]
-    # labels carry date, agent and title
+    # label leads with the (prefix-stripped) agent, then date and title
+    assert groups[0]["key"].startswith("x · 2026-01-01")
     assert "2026-01-01" in groups[0]["key"]
-    assert "gaara-x" in groups[0]["key"]
     assert "Fix the bug" in groups[0]["key"]
     # no session_v2 meta → fallback to session_id prefix
     assert groups[2]["key"] == "ses-3"

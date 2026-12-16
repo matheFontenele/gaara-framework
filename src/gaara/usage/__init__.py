@@ -100,7 +100,7 @@ def _group_key(data: dict, by: str) -> str:
 
 
 def _session_labels(conn: sqlite3.Connection) -> dict[str, str]:
-    """Best-effort ``session_v2`` labels: ``<date> · <agent> · <title>``."""
+    """Best-effort ``session_v2`` labels: ``<agent> · <date> · <title>``."""
     try:
         rows = conn.execute("SELECT id, title, agent, time_created FROM session_v2").fetchall()
     except sqlite3.Error:
@@ -108,11 +108,14 @@ def _session_labels(conn: sqlite3.Connection) -> dict[str, str]:
     labels: dict[str, str] = {}
     for session_id, title, agent, created in rows:
         parts: list[str] = []
+        if agent:
+            name = str(agent)
+            if is_managed_agent(name):
+                name = name.removeprefix("gaara-local-").removeprefix("gaara-")
+            parts.append(name)
         day = _day(created)
         if day != "unknown":
             parts.append(day)
-        if agent:
-            parts.append(str(agent))
         if title:
             parts.append(str(title)[:48])
         if parts:
