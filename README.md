@@ -83,6 +83,26 @@ npm install -g @opencode/cli # OpenCode V2 (provides `opencode`)
 instead of warning. The probe is best-effort: a missing binary reports `unknown`, never
 an error.
 
+## Token economy
+
+`gaara usage` reads the local OpenCode SQLite DB (read-only, best-effort) and reports
+real token consumption + cost per group: `gaara usage` (default `--by agent`),
+`gaara usage --by model`, `gaara usage --by day`, and `gaara usage --json` for
+machine-readable output. `--db PATH` overrides the DB (`GAARA_OPENCODE_DB` env var,
+else `~/.local/share/opencode/opencode.db` on POSIX, `%LOCALAPPDATA%/opencode/opencode.db`
+on Windows); a missing DB prints a friendly message and exits 0. Cost comes from
+OpenCode's per-message cost field, so free/uncosted models show `$0`.
+
+- Where tokens go: one large, long-lived session agent dominates cost via cache
+  re-reads every turn. Keep sessions short, `compact` long ones, and don't feed raw
+  logs or large files into the orchestrator — delegate to subagents that return terse
+  summaries (subagents start with fresh context).
+- Route cheap: put low-stakes, high-frequency agents (explorer, docs-writer, designer)
+  on cheaper or free models (`gaara agent model set <agent> <provider/model> --apply`);
+  keep strong models only where they decide.
+- `gaara doctor --context` estimates each agent's static context size (prompt + assigned
+  skill entrypoint). Measure with `gaara usage` before optimizing.
+
 ## Audit baseline
 
 The builtin pack ships a versioned audit baseline (`packages/builtin-security-baseline.json`).
