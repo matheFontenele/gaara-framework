@@ -189,7 +189,7 @@ Post-MVP work adds:
 - **OpenCode panel plugin** (`gaara plugin install`): lists agents and their skills in the
   sidebar and manages them from the command palette. It registers `ctrl+g` and the slash
   commands `/gaara_list`, `/gaara_manager`, `/gaara_agents`, `/gaara_profile`,
-  `/gaara_doctor`, `/gaara_install`, `/gaara_uninstall`. See [`docs/USAGE.md`](docs/USAGE.md).
+  `/gaara_doctor`, `/gaara_usage`, `/gaara_install`, `/gaara_uninstall`. See [`docs/USAGE.md`](docs/USAGE.md).
   The Skills picker lists the skills registered in GAARA (assigned + addable), so
   `gaara skill add <path>` makes a skill available to add or remove per agent in the panel.
 
@@ -203,6 +203,7 @@ Inside OpenCode, type `/` and pick a GAARA command (or press `ctrl+g`):
 /gaara_agents     # list every GAARA agent (on/off) and enable/disable it (applies to the host)
 /gaara_profile    # show the active profile (compact: per-agent on/off, model, skill count; --full for detail)
 /gaara_doctor     # health score + host drift (store integrity, per-component divergence)
+/gaara_usage      # real token/cost per agent (from the local OpenCode DB, read-only)
 /gaara_install    # materialize enabled components into OpenCode (asks to confirm)
 /gaara_uninstall  # remove GAARA-managed artifacts from OpenCode (asks to confirm)
 ```

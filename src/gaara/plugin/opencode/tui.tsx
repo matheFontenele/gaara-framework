@@ -444,6 +444,14 @@ export default Plugin.define({
             run: () => runAndShow("Gaara — doctor", ["doctor", "--host", "opencode"]),
           },
           {
+            id: "gaara.usage",
+            title: "Gaara: consumo de tokens (usage)",
+            group: "Gaara",
+            slash: { name: "gaara_usage" },
+            palette: true,
+            run: () => runAndShow("Gaara — usage", ["usage", "--by", "agent"]),
+          },
+          {
             id: "gaara.install",
             title: "Gaara: instalar no host",
             group: "Gaara",
