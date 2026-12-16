@@ -146,7 +146,8 @@ export default Plugin.define({
         gaaraIdFromHost(agentId),
         skill,
       ];
-      if (verb === "add") args.push("--apply", "--yes");
+      args.push("--apply");
+      if (verb === "add") args.push("--yes");
       const result = spawnSync(runner[0], args, { encoding: "utf8" });
       const ok = result.status === 0;
       const detail = (ok ? result.stdout : result.stderr || result.stdout || "").trim();

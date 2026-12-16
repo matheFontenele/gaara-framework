@@ -136,7 +136,9 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   where the band is `saudável` (90–100), `atenção` (70–89) or `crítico` (<70) and `M` counts
   distinct actionable problems. Then it reports profile↔store↔host divergence (enabled but
   not snapshotted, enabled but not materialized, materialized but not enabled) and
-  stale/modified shipped profiles. The "Drift do host" table aggregates one row per component
+  stale/modified shipped profiles. Materialization drift compares the content the profile
+  renders against the host (assignments and model overrides included), so a profile-only
+  change is flagged and points to `gaara install`. The "Drift do host" table aggregates one row per component
   (`componente | tipo | estado | arquivos | detalhe`) with the worst file state (`órfão >
   faltando > modificado > não-gerenciado > ok`); only divergent components show by default.
   `--all` includes clean components; `--verbose`/`--files` lists the per-file rows instead,
@@ -217,7 +219,7 @@ routes to it from the `SKILL.md`.
 |---|---|
 | `agent skills list AGENT` | assigned skills (enabled/installed) + tag candidates + gaps |
 | `agent skills add AGENT SKILL... [--apply]` | assign skill(s); `--apply` also enables + installs |
-| `agent skills remove AGENT SKILL...` | unassign skill(s) |
+| `agent skills remove AGENT SKILL... [--apply]` | unassign skill(s); `--apply` also removes from the host |
 
 `AGENT`/`SKILL` accept an exact id (`builtin/orchestrator`) or a unique short name
 (`orchestrator`, `writing-plans`). An ambiguous short name is an error that lists the

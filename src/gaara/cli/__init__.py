@@ -2094,7 +2094,7 @@ def _agent_model_change(
     if model is None:
         existed = profile.models.pop(agent_id, None) is not None
         console.print(
-            f"[green]reset[/green] {agent_id} → padrão do agent.yaml"
+            f"[green]reset[/green] {agent_id} → padrão do perfil/host"
             + ("" if existed else " [dim](não havia override)[/dim]")
         )
     else:
@@ -2125,30 +2125,30 @@ def _agent_skills_change(
     for skill_id in skill_ids:
         _assign(paths, skill_id, agent_id, profile_name, project_root, assign=assign)
 
-    if not assign:
-        return
     if not apply:
-        console.print(
-            "[dim]next:[/dim] `gaara install` to materialize, or re-run with --apply "
-            "(enable + install in one step)"
-        )
+        nxt = "materialize" if assign else "remove from the host"
+        console.print(f"[dim]next:[/dim] `gaara install` to {nxt}, or re-run with --apply")
         return
 
-    for skill_id in skill_ids:
-        effective = _resolve_effective(paths, profile_name, project_root)
-        if effective.skills.get(skill_id, False):
-            continue
-        _enable(
-            paths,
-            skill_id,
-            yes=yes,
-            strict=strict or effective.policy.strict,
-            project_root=project_root,
-            noun="skill",
-            profile=profile_name,
-        )
+    if assign:
+        for skill_id in skill_ids:
+            effective = _resolve_effective(paths, profile_name, project_root)
+            if effective.skills.get(skill_id, False):
+                continue
+            _enable(
+                paths,
+                skill_id,
+                yes=yes,
+                strict=strict or effective.policy.strict,
+                project_root=project_root,
+                noun="skill",
+                profile=profile_name,
+            )
     _apply_to_host(paths, project_root, profile_name)
-    console.print("[green]applied[/green] assigned, enabled and installed")
+    console.print(
+        "[green]applied[/green] "
+        + ("assigned, enabled and installed" if assign else "unassigned and installed")
+    )
 
 
 @skills_app.command("list")
@@ -2202,6 +2202,7 @@ def agent_skills_add(
 def agent_skills_remove(
     agent: str = typer.Argument(..., help="Agent id or short name, e.g. orchestrator."),
     skills: list[str] = typer.Argument(..., help="Skill id(s) or short name(s)."),
+    apply: bool = typer.Option(False, "--apply", help="Also remove from the host now."),
     profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
 ) -> None:
@@ -2215,7 +2216,7 @@ def agent_skills_remove(
         _active_name(paths, profile),
         project_root,
         assign=False,
-        apply=False,
+        apply=apply,
         yes=False,
         strict=False,
     )
@@ -2243,7 +2244,7 @@ def agent_model_reset(
     profile: str | None = typer.Option(None, "--profile", help="Profile (default: active)."),
     project: str | None = typer.Option(None, help="Project root to include if trusted."),
 ) -> None:
-    """Clear an agent's model override, reverting to its agent.yaml model."""
+    """Clear an agent's model override, reverting to the profile/host default."""
     paths = _paths()
     _agent_model_change(
         paths, agent, None, _active_name(paths, profile), _project_root(project), apply=apply
@@ -2499,22 +2500,45 @@ def doctor(
         problems += len(off)
         deduction += sum(_DOCTOR_WEIGHTS[_DRIFT_WEIGHT_KEY[item["state"]]] for item in off)
 
-        # B6: declared (profile) vs materialized (host), both directions.
-        present = {row.component_id for row in drift if row.state != "orphan"}
-        for ids in enabled.values():
-            for component_id in sorted(ids):
-                record = registry.load(paths, component_id)
-                if record is not None and record.digest and component_id not in present:
+        # Materialization: compare the content the profile renders against the host, both
+        # directions (extra grant/materialized artifact AND missing grant). Catches
+        # profile-only writes (assignments/models) that never reached the host. Skip
+        # components the inventory drift already flagged to avoid double-counting.
+        inspect_off = {row.component_id for row in drift if row.state != "ok"}
+        host_plan = None
+        plan_error = ""
+        try:
+            desired = _desired_state(paths, name, project_root)
+            host_plan = opencode.plan(paths, desired)
+        except (opencode.AdapterError, SnapshotError) as error:
+            plan_error = str(error)
+        if host_plan is None:
+            deduction += _DOCTOR_WEIGHTS["host_missing"]
+            divergences.append(f"host materialization unknown ({plan_error}) — run `gaara install`")
+        else:
+            seen: set[str] = set()
+            for op in host_plan.ops:
+                if op.action == "noop" or op.component_id in inspect_off or op.component_id in seen:
+                    continue
+                seen.add(op.component_id)
+                if op.action in ("create", "update"):
                     deduction += _DOCTOR_WEIGHTS["enabled_not_hosted"]
                     divergences.append(
-                        f"{component_id}: enabled but not materialized in host "
-                        "— run `gaara install`"
+                        f"{op.component_id}: expected content from the profile is not "
+                        "materialized in the host — run `gaara install`"
                     )
-        for component_id in sorted(present - (enabled["agent"] | enabled["skill"])):
-            deduction += _DOCTOR_WEIGHTS["hosted_not_enabled"]
-            divergences.append(
-                f"{component_id}: present in host but not enabled in profile — disable or remove it"
-            )
+                elif op.action == "remove":
+                    deduction += _DOCTOR_WEIGHTS["hosted_not_enabled"]
+                    divergences.append(
+                        f"{op.component_id}: still materialized in the host but no longer "
+                        "in the profile — run `gaara install`"
+                    )
+                else:  # conflict
+                    deduction += _DOCTOR_WEIGHTS["host_modified"]
+                    divergences.append(
+                        f"{op.component_id}: host file conflicts with the profile "
+                        f"({op.reason or 'modified'}) — resolve it, then run `gaara install`"
+                    )
 
     if divergences:
         problems += len(divergences)

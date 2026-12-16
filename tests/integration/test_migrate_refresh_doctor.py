@@ -348,7 +348,11 @@ def test_doctor_hosted_not_enabled_counts_and_drops_health(paths: Paths) -> None
 
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0, result.stdout
-    assert f"local/{slug}: present in host but not enabled in profile" in result.stdout
+    assert (
+        f"local/{slug}: still materialized in the host but no longer in the profile"
+        in result.stdout
+    )
+    assert "`gaara install`" in result.stdout
     assert "problemas: 1" in result.stdout
 
     match = re.search(r"saúde: (\d+)/100", result.stdout)
