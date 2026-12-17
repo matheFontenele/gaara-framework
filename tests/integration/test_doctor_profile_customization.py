@@ -1,10 +1,10 @@
 """Doctor tells an intentional profile customization apart from a stale shipped pack (#2).
 
 After ``init --starter`` the shipped pack's digest is recorded in GAARA state. Adding an
-external skill is normal use: the profile diverges semantically but the pack is unchanged,
-so ``doctor`` stays at 100/100 with an informational line. When the shipped pack itself
-moves on (digest changed) or a shipped default is removed, the divergence is still flagged
-with the refresh suggestion.
+external skill or removing a shipped skill/assignment is normal use: the profile diverges
+semantically but the pack is unchanged, so ``doctor`` stays at 100/100 with an
+informational line. When the shipped pack itself moves on (digest changed) or a shipped
+agent default is removed, the divergence is still flagged with the refresh suggestion.
 """
 
 from __future__ import annotations
@@ -55,6 +55,18 @@ def test_added_skill_is_informational_not_a_problem(starter, tmp_path) -> None:
     assert "saúde: 100/100" in out, out
     assert DIVERGENCE not in out, out
     assert "starter: perfil customizado (sem problema)" in out, out
+
+
+def test_removing_builtin_skill_from_agent_is_customization(starter) -> None:
+    removed = runner.invoke(
+        app, ["agent", "skills", "remove", "builtin/explorer", "builtin/g-explorer", "--apply"]
+    )
+    assert removed.exit_code == 0, removed.stdout
+
+    out = _doctor()
+    assert "saúde: 100/100" in out, out
+    assert DIVERGENCE not in out, out
+    assert "profile refresh" not in out, out
 
 
 def test_changed_shipped_pack_still_flags_update(starter, tmp_path, monkeypatch) -> None:

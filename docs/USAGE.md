@@ -204,7 +204,7 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
 | `skill enable ID` | audit + request approval (strict types the id) |
 | `skill refresh ID` | re-snapshot and re-audit; may invalidate approval |
 | `skill disable ID` | stop hosting it (keeps the source) |
-| `skill remove ID [--force]` | remove a component (refuses if still referenced) |
+| `skill remove ID [--force]` | remove a component (refuses if still referenced); purges profile entries and reconciles the host |
 | `skill assign SKILL AGENT` | assign to an agent in the active profile |
 | `skill unassign SKILL AGENT` | remove the assignment |
 
@@ -219,7 +219,12 @@ routes to it from the `SKILL.md`.
 |---|---|
 | `agent skills list AGENT` | assigned skills (enabled/installed) + tag candidates + gaps |
 | `agent skills add AGENT SKILL... [--apply]` | assign skill(s); `--apply` also enables + installs |
-| `agent skills remove AGENT SKILL... [--apply]` | unassign skill(s); `--apply` also removes from the host |
+| `agent skills remove AGENT SKILL... [--apply]` | unassign skill(s); `--apply` also removes from the host and disables the skill when no agent still uses it |
+
+`agent skills remove --apply` removes the host grant and, when the skill is no longer
+assigned to any agent, disables it and removes its folder from the host; `skill remove`
+purges the profile entries and reconciles the host (refuses while assigned unless
+`--force`).
 
 `AGENT`/`SKILL` accept an exact id (`builtin/orchestrator`) or a unique short name
 (`orchestrator`, `writing-plans`). An ambiguous short name is an error that lists the

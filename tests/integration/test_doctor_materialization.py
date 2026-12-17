@@ -106,7 +106,9 @@ def test_readd_skill_without_install_flags_materialization(paths: Paths) -> None
     )
     assert "saúde: 100/100" in _doctor()
 
-    # Re-add WITHOUT --apply: the profile renders the grant again but the host lags.
+    # Re-enable the skill (does not install) and re-add the grant WITHOUT --apply:
+    # the profile renders the grant again but the host lags.
+    assert runner.invoke(app, ["skill", "enable", SKILL_ID, "--yes"]).exit_code == 0
     assert runner.invoke(app, ["agent", "skills", "add", AGENT_ID, SKILL_ID]).exit_code == 0
     out = _doctor()
     assert "expected content from the profile is not materialized in the host" in out, out

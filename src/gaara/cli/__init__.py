@@ -422,10 +422,10 @@ def _recorded_shipped_digest(paths: Paths, name: str) -> str | None:
 
 
 def _profile_is_superset(local: profiles.Profile, shipped: profiles.Profile) -> bool:
-    """True when ``local`` keeps every shipped setting and only adds on top of it.
+    """True when ``local`` keeps shipped agents/models/policy and only customizes the rest.
 
-    A customization that adds components/assignments/models is normal use; removing or
-    altering a shipped default is still a divergence worth flagging.
+    Adding or removing skills/assignments is normal use; removing a shipped agent
+    default or altering profile settings/models is still a divergence worth flagging.
     """
     if (
         local.name != shipped.name
@@ -436,12 +436,6 @@ def _profile_is_superset(local: profiles.Profile, shipped: profiles.Profile) -> 
         return False
     for agent_id, on in shipped.agents.items():
         if on and not local.agents.get(agent_id, False):
-            return False
-    for skill_id, on in shipped.skills.items():
-        if on and not local.skills.get(skill_id, False):
-            return False
-    for agent_id, skills in shipped.assignments.items():
-        if not set(skills) <= set(local.assignments.get(agent_id, [])):
             return False
     return all(local.models.get(agent_id) == model for agent_id, model in shipped.models.items())
 
@@ -1665,6 +1659,31 @@ def _purge_agent_from_profiles(paths: Paths, agent_id: str) -> None:
             profiles.save_global(paths, profile)
 
 
+def _purge_skill_from_profiles(paths: Paths, skill_id: str) -> bool:
+    """Drop ``skill_id`` from every global profile (``skill remove``)."""
+    changed_any = False
+    for name in _profile_names(paths):
+        try:
+            profile = profiles.load_global(paths, name)
+        except profiles.ProfileError:
+            continue
+        changed = profile.skills.pop(skill_id, None) is not None
+        for agent_id in list(profile.assignments):
+            skills = profile.assignments[agent_id]
+            if skill_id not in skills:
+                continue
+            remaining = [item for item in skills if item != skill_id]
+            if remaining:
+                profile.assignments[agent_id] = remaining
+            else:
+                profile.assignments.pop(agent_id)
+            changed = True
+        if changed:
+            profiles.save_global(paths, profile)
+            changed_any = True
+    return changed_any
+
+
 def _disable(paths: Paths, component_id: str, project_root: Path | None, noun: str) -> None:
     component = registry.resolve(paths, component_id, project_root)
     if component is None:
@@ -1716,7 +1735,12 @@ def _remove(
     registry.remove(paths, component.id)
     console.print(f"[green]removed[/green] {component.id}")
 
-    if force and noun == "agent":
+    if noun == "skill":
+        profile_changed = _purge_skill_from_profiles(paths, component.id)
+        host_changed = _apply_to_host(paths, project_root, _active_name(paths, None))
+        if profile_changed or host_changed:
+            console.print(f"[green]removed from the host[/green] {component.id}")
+    elif force and noun == "agent":
         _purge_agent_from_profiles(paths, component.id)
         _apply_to_host(paths, project_root, _active_name(paths, None))
         console.print(f"[green]removed from the host[/green] {component.id}")
@@ -2329,6 +2353,19 @@ def _agent_skills_change(
                 noun="skill",
                 profile=profile_name,
             )
+    else:
+        effective = _resolve_effective(paths, profile_name, project_root)
+        assigned = {sid for skills in effective.assignments.values() for sid in skills}
+        profile = _load_editable_profile(paths, profile_name)
+        changed = False
+        for skill_id in skill_ids:
+            if skill_id in assigned:
+                continue
+            if profile.skills.pop(skill_id, None) is not None:
+                changed = True
+                console.print(f"[green]desabilitada[/green] {skill_id} (sem atribuição)")
+        if changed:
+            profiles.save_global(paths, profile)
     _apply_to_host(paths, project_root, profile_name)
     console.print(
         "[green]applied[/green] "
@@ -2661,9 +2698,15 @@ def doctor(
             record = registry.load(paths, component_id)
             if record is None or not record.digest:
                 deduction += _DOCTOR_WEIGHTS["enabled_not_snapshotted"]
+                if record is None:
+                    hint = (
+                        "not in the store; re-import with "
+                        f"`gaara {kind} add <path>` or remove the entry from the profile"
+                    )
+                else:
+                    hint = f"run `gaara {kind} enable {component_id}`"
                 divergences.append(
-                    f"{component_id}: enabled in profile but not snapshotted "
-                    f"— run `gaara {kind} enable {component_id}`"
+                    f"{component_id}: enabled in profile but not snapshotted — {hint}"
                 )
 
     # B6: a global profile named like a shipped pack profile but modified → stale.
