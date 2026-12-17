@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 
+import pytest
 from typer.testing import CliRunner
 
 from gaara import hostprobe
@@ -107,11 +109,26 @@ def test_doctor_require_v2_passes_on_v2(paths, monkeypatch) -> None:
     assert "host: opencode 2.2.0 (v2)" in result.stdout
 
 
-def test_install_warns_but_does_not_fail_on_v1(paths, monkeypatch) -> None:
+def test_install_warns_with_allow_v1_on_v1(paths, monkeypatch) -> None:
     _fake("v1", "1.19.6", False, monkeypatch)
-    result = runner.invoke(app, ["install"])
+    result = runner.invoke(app, ["install", "--allow-v1"])
     assert result.exit_code == 0, result.stdout
     assert "v1 ignores permissions" in result.stdout
+
+
+def test_install_v1_aborts_without_allow(paths, monkeypatch) -> None:
+    _fake("v1", "1.19.6", False, monkeypatch)
+    result = runner.invoke(app, ["install"])
+    assert result.exit_code == 2, result.stdout
+    assert "v1 ignores permissions" in result.stdout
+
+
+def test_doctor_v1_counts_as_problem(paths, monkeypatch) -> None:
+    _fake("v1", "1.19.6", False, monkeypatch)
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 0, result.stdout
+    assert "saúde: 100/100" not in result.stdout
+    assert "problemas: 0" not in result.stdout
 
 
 def test_install_require_v2_aborts_on_unknown(paths, monkeypatch) -> None:
@@ -119,3 +136,47 @@ def test_install_require_v2_aborts_on_unknown(paths, monkeypatch) -> None:
     result = runner.invoke(app, ["install", "--require-v2"])
     assert result.exit_code != 0
     assert "opencode not found" in result.stdout
+
+
+# --- real stub binary on PATH (no probe monkeypatch) ------------------------
+
+
+def _stub_opencode(tmp_path, monkeypatch, version: str = "1.19.6"):
+    if os.name == "nt":  # pragma: no cover - the stub is a POSIX shell script
+        pytest.skip("stub opencode binary is POSIX-only")
+    bindir = tmp_path / "fakebin"
+    bindir.mkdir()
+    stub = bindir / "opencode"
+    stub.write_text(f"#!/bin/sh\necho {version}\n", encoding="utf-8")
+    stub.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}")
+    monkeypatch.delenv("GAARA_OPENCODE_BIN", raising=False)
+    return stub
+
+
+def test_init_starter_v1_stub_warns_and_aborts(paths, tmp_path, monkeypatch) -> None:
+    _stub_opencode(tmp_path, monkeypatch)
+    result = runner.invoke(app, ["init", "--starter"])
+    assert result.exit_code == 2, result.stdout
+    assert "v1 ignores permissions" in result.stdout
+
+
+def test_init_v1_stub_allow_v1_proceeds(paths, tmp_path, monkeypatch) -> None:
+    _stub_opencode(tmp_path, monkeypatch)
+    result = runner.invoke(app, ["init", "--allow-v1"])
+    assert result.exit_code == 0, result.stdout
+    assert "v1 ignores permissions" in result.stdout
+
+
+def test_install_v1_stub_aborts_without_allow(paths, tmp_path, monkeypatch) -> None:
+    _stub_opencode(tmp_path, monkeypatch)
+    result = runner.invoke(app, ["install"])
+    assert result.exit_code == 2, result.stdout
+    assert "v1 ignores permissions" in result.stdout
+
+
+def test_doctor_v1_stub_scores_below_100(paths, tmp_path, monkeypatch) -> None:
+    _stub_opencode(tmp_path, monkeypatch)
+    result = runner.invoke(app, ["doctor"])
+    assert result.exit_code == 0, result.stdout
+    assert "saúde: 100/100" not in result.stdout

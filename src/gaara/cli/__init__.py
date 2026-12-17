@@ -172,6 +172,7 @@ _DOCTOR_WEIGHTS = {
     "host_unmanaged": 10,  # managed skill dir holds untracked files
     "host_modified": 10,  # managed file content drifted from the inventory
     "host_missing": 10,  # managed file no longer present
+    "host_v1": 15,  # host is the v1 line: per-agent permissions are not enforced
     "enabled_not_snapshotted": 10,  # enabled in profile but never snapshotted
     "profile_divergent": 5,  # global profile differs from the shipped pack
     "enabled_not_hosted": 5,  # enabled+snapshotted but absent from the host
@@ -1665,9 +1666,17 @@ def init(
         "--starter",
         help="Activate the shipped starter profile, enable its builtins and materialize them.",
     ),
+    allow_v1: bool = typer.Option(
+        False, "--allow-v1", help="Install on the v1 host (per-agent permissions are ignored)."
+    ),
 ) -> None:
     """Create the directory layout and the ``default`` profile (idempotent)."""
     paths = _paths()
+    info = hostprobe.probe()
+    if info.line == "v1":
+        console.print(_host_warning(info))
+        if not allow_v1:
+            raise typer.Exit(EXIT_VALIDATION)
     if profiles.DEFAULT_PROFILE_NAME not in _profile_names(paths):
         try:
             profiles.create(paths, profiles.DEFAULT_PROFILE_NAME)
@@ -2395,6 +2404,9 @@ def install(
     require_v2: bool = typer.Option(
         False, "--require-v2", help="Abort if the host is not the v2 line (@opencode/cli)."
     ),
+    allow_v1: bool = typer.Option(
+        False, "--allow-v1", help="Install on the v1 host (per-agent permissions are ignored)."
+    ),
 ) -> None:
     """Materialize enabled, approved skills and agents into the host."""
     if host != "opencode":
@@ -2404,7 +2416,7 @@ def install(
     info = hostprobe.probe()
     if not info.supported:
         console.print(_host_warning(info))
-        if require_v2:
+        if require_v2 or (info.line == "v1" and not allow_v1):
             raise typer.Exit(EXIT_VALIDATION)
 
     paths = _paths()
@@ -2469,11 +2481,17 @@ def doctor(
     deduction = 0
     divergences: list[str] = []
 
-    # Best-effort host probe: informational only (never counted as a "problema").
+    # Best-effort host probe: a v1 host counts as a problem (permissions ignored).
     info = hostprobe.probe()
     if require_v2 and not info.supported:
         console.print(_host_warning(info))
         raise typer.Exit(EXIT_VALIDATION)
+    if info.line == "v1":
+        deduction += _DOCTOR_WEIGHTS["host_v1"]
+        divergences.append(
+            "host: opencode v1 ignores per-agent permissions — upgrade to the v2 line "
+            "(@opencode/cli); `install`/`init` require --allow-v1 to proceed"
+        )
 
     if context:
         _doctor_context(paths, name, project_root)
