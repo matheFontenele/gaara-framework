@@ -8,6 +8,7 @@ can map them to exit codes and tests can assert on them.
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,7 +28,10 @@ def is_valid_slug(value: str) -> bool:
 
 
 def slugify(value: str) -> str:
-    lowered = value.strip().lower()
+    # Fold accents to ASCII (NFKD + drop combining marks) before the ASCII regex,
+    # so a directory like "com espaço e acento" becomes "com-espaco-e-acento".
+    lowered = unicodedata.normalize("NFKD", value.strip().lower())
+    lowered = "".join(ch for ch in lowered if not unicodedata.combining(ch))
     slug = re.sub(r"[^a-z0-9]+", "-", lowered).strip("-")
     slug = re.sub(r"-{2,}", "-", slug)[:MAX_SLUG].strip("-")
     return slug or "skill"

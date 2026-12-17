@@ -7,7 +7,13 @@ from pathlib import Path
 import pytest
 from conftest import make_symlink
 
-from gaara.manifest import ManifestError, load_agent, load_skill, validate_skill_frontmatter
+from gaara.manifest import (
+    ManifestError,
+    load_agent,
+    load_skill,
+    slugify,
+    validate_skill_frontmatter,
+)
 from gaara.models import Kind
 
 
@@ -159,6 +165,15 @@ def test_skill_id_must_match_directory(tmp_path: Path) -> None:
     with pytest.raises(ManifestError) as caught:
         load_skill(directory)
     assert caught.value.code == "id_mismatch"
+
+
+def test_slugify_strips_diacritics() -> None:
+    assert slugify("com espaço e acento") == "com-espaco-e-acento"
+
+
+def test_slugify_ascii_unchanged() -> None:
+    assert slugify("my-skill") == "my-skill"
+    assert slugify("My Skill") == "my-skill"
 
 
 def test_validate_skill_frontmatter_accepts_well_formed(tmp_path: Path) -> None:
