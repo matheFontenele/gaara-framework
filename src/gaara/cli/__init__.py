@@ -1059,7 +1059,11 @@ def skill_refresh(
         console.print(f"[green]audited[/green] {component.id} ({component.audit_status})")
     elif component.digest != before:
         _write_profile_toggle(paths, name, component, False)
-        console.print("[yellow]content changed[/yellow]: previous approval invalidated")
+        console.print(
+            "[yellow]content changed[/yellow]: previous approval invalidated — "
+            f"skill disabled until re-approved: run `gaara skill enable {component.id}` then "
+            "`gaara install` (the next install removes it from the host in the meantime)"
+        )
     else:
         console.print("[green]snapshot unchanged[/green]")
 

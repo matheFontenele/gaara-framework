@@ -146,6 +146,7 @@ def test_refresh_invalidates_approval_when_content_changes(paths: Paths) -> None
     changed = runner.invoke(app, ["skill", "refresh", "local/mutavel"])
     assert changed.exit_code == 0
     assert "content changed" in changed.stdout
+    assert "gaara skill enable" in changed.stdout  # tells the user how to re-enable
 
     after = registry.load(paths, "local/mutavel")
     assert after is not None
