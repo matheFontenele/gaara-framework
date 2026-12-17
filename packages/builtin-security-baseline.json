@@ -36,19 +36,13 @@
       ]
     },
     "builtin/docs-writer": {
-      "digest": "sha256:35a98670f5722aa1b67c1041e681900187672d91f38b05377d7b152cadff8a72",
+      "digest": "sha256:d81980293e777c9f12ac33d04d0993cce76c3a776a318eae4ce66ecc151126c9",
       "findings": [
         [
           "SEC-AGT-001",
           "agent.yaml",
           "medium",
           "d71d178761601985feeba6deed62a0cd26d8226ff5b1ccdbd2a3ad3fd85b506f"
-        ],
-        [
-          "SEC-AGT-002",
-          "agent.yaml",
-          "medium",
-          "10fd874b68dad080ed706762c8e163dabb20514bddae38fb159c56f714a3b143"
         ],
         [
           "SEC-AGT-002",

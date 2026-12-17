@@ -1,7 +1,7 @@
 {
   "builtin/debugger": "sha256:06062e3f56879682cd4bb663ed9d0edcedf3399630df8d3c21dcf51b7ca6acf6",
   "builtin/designer": "sha256:cc8d5377305bc98fefed4e54dbb3ac4b302026670dd059d36cae10a8250621b5",
-  "builtin/docs-writer": "sha256:35a98670f5722aa1b67c1041e681900187672d91f38b05377d7b152cadff8a72",
+  "builtin/docs-writer": "sha256:d81980293e777c9f12ac33d04d0993cce76c3a776a318eae4ce66ecc151126c9",
   "builtin/explorer": "sha256:3948c0e7523fa1062dd748336b2da897c9d0745d8a8c57ff5dd83c4b8bd1a83e",
   "builtin/g-debugger": "sha256:5117eb3a9bb2dc712f5f7f97fca04f0180b5a31b8aa038a7787629f8c312272d",
   "builtin/g-designer": "sha256:5734d744bbef725b7631763216f3c549b363729265d693e2431081acfc8af6a0",
