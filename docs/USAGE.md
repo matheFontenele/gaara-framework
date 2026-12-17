@@ -226,6 +226,11 @@ routes to it from the `SKILL.md`.
 matches — it never guesses. Assigning, enabling and installing are distinct: `--apply`
 does all three in one command.
 
+External skills usually carry `tags: []`, so they never appear as tag *candidates* in
+`agent skills list`; assign them explicitly with
+`gaara skill add <path> --agent <A> --apply`. Assigning a skill outside the agent's
+`accepted_skill_tags` is allowed — tags are a recommendation only (`SPEC.md` §259).
+
 `agent skills list AGENT --json` prints the same view as a single JSON object
 (`agent`, `assigned`, `candidates`, `available`) for machine consumers — the panel's
 skill dialog reads it.

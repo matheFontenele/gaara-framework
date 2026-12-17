@@ -67,7 +67,7 @@ so the same rules are prompt-only there — see [Host version](#host-version-ope
 
 ## Host version (OpenCode V2 vs V1)
 
-GAARA targets **OpenCode V2**, npm package **`@opencode/cli`** (latest verified `2.5.1`,
+GAARA targets **OpenCode V2**, npm package **`@opencode/cli`** (latest verified `2.x`,
 tested on `2.2.0`), which provides the `opencode` binary GAARA probes by default and
 honours the per-agent `permissions` GAARA emits (`shell`/`edit`/`subagent`/`read`). The
 older **V1** line, npm package **`opencode-ai`** (major `< 2`), **silently ignores

@@ -45,7 +45,10 @@ from gaara.security import baseline
 from gaara.store import SnapshotError, revalidate, snapshot, store_path
 
 app = typer.Typer(
-    help="GAARA Framework — local-first agent & skill manager (MVP, Linux).",
+    help=(
+        "GAARA Framework — local-first agent & skill manager "
+        "(Linux, macOS, Windows; OpenCode-first)."
+    ),
     no_args_is_help=True,
 )
 skill_app = typer.Typer(help="Discover, snapshot, audit and enable skills.", no_args_is_help=True)
