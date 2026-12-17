@@ -120,6 +120,11 @@ count     = número de arquivos incluídos
 - Vetor de teste: gerado pela implementação e congelado em
   `tests/fixtures/hash/gaara-tree-v1.json` (valores `digest_exec` e `digest_plain`;
   teste `tests/unit/test_hashing.py::test_frozen_vector`).
+- O digest faz hash dos **bytes em checkout**: arquivos texto saem em LF via
+  `.gitattributes` (`* text=auto eol=lf`). O `exec_byte` é POSIX-only (no Windows o bit
+  de execução não é significativo e o teste do vetor congelado é pulado em `win32`),
+  então o vetor de `builtin-digests.json` é computado em POSIX e um snapshot Windows
+  pode diferir no `exec_byte`.
 
 ### 4.4 Ignorados documentados
 

@@ -103,9 +103,15 @@ class Paths:
 
 
 def opencode_config_dir() -> Path:
-    """Where the OpenCode host reads its config. Overridable for tests."""
+    """Where the OpenCode host reads its config. Overridable for tests.
+
+    OpenCode reads ``~/.config/opencode`` on every platform, Windows included
+    (``%USERPROFILE%\\.config\\opencode``), and honors ``XDG_CONFIG_HOME`` everywhere.
+    It never reads ``%APPDATA%``/``%LOCALAPPDATA%``; ``GAARA_OPENCODE_CONFIG_HOME``
+    overrides all of it.
+    """
     if value := os.environ.get("GAARA_OPENCODE_CONFIG_HOME"):
-        return Path(value).expanduser()
+        return _Path(value).expanduser()
     if value := os.environ.get("XDG_CONFIG_HOME"):
-        return Path(value).expanduser() / "opencode"
-    return Path.home() / ".config" / "opencode"
+        return _Path(value).expanduser() / "opencode"
+    return _Path.home() / ".config" / "opencode"

@@ -37,7 +37,7 @@ from gaara.adapters.base import (
     Plan,
     PlannedOp,
 )
-from gaara.fsutil import atomic_write_bytes, fsync_dir
+from gaara.fsutil import atomic_write_bytes, fsync_dir, replace_path
 from gaara.hashing import TreeHashError, digest_directory
 from gaara.paths import Paths, opencode_config_dir
 from gaara.store import SnapshotError, revalidate, store_path
@@ -465,7 +465,7 @@ def _write_skill(paths: Paths, inventory: Inventory, skill: DesiredSkill, op: Pl
 
     if target.exists():
         _backup(paths, target, op.host_id)
-    os.replace(temp, target)
+    replace_path(temp, target)
 
     now = utcnow()
     inventory.entries = [e for e in inventory.entries if e.component_id != skill.component_id]

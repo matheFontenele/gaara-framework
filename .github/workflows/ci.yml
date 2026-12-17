@@ -56,3 +56,43 @@ jobs:
           test "$(ls "$SITE/skills" | wc -l)" -ge 10
           test -f "$SITE/profiles/starter.yaml"
           test "$(find "$SITE/skills/g-security/references" -name '*.md' | wc -l)" -gt 0
+
+  package-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build
+      - run: python -m build
+      - name: Assert wheel produced
+        run: |
+          ls dist/
+          ls dist/*.whl
+      - name: Wheel onboarding is idempotent and healthy
+        run: |
+          set -euo pipefail
+          # Windows venv console script is Scripts/gaara.exe (not bin/gaara).
+          VENV="$RUNNER_TEMP/wincheck"
+          python -m venv "$VENV"
+          "$VENV/Scripts/python.exe" -m pip install dist/*.whl
+
+          # PYTHONUTF8 makes the accented `saúde:` output print; isolate all dirs.
+          export PYTHONUTF8=1
+          export GAARA_CONFIG_HOME="$RUNNER_TEMP/gaara/config"
+          export GAARA_DATA_HOME="$RUNNER_TEMP/gaara/data"
+          export GAARA_STATE_HOME="$RUNNER_TEMP/gaara/state"
+          export GAARA_OPENCODE_CONFIG_HOME="$RUNNER_TEMP/gaara/opencode"
+
+          GAARA="$VENV/Scripts/gaara.exe"
+          "$GAARA" init --starter
+          "$GAARA" init --starter
+
+          out=$("$GAARA" doctor)
+          echo "$out"
+          grep -E 'saúde: 100/100' <<< "$out" > /dev/null
+          grep -E 'problemas: 0' <<< "$out" > /dev/null

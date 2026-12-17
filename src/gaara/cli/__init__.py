@@ -2491,6 +2491,7 @@ def doctor(
     drift: list[opencode.Drift] = []
     aggregated: list[dict] = []
     off: list[dict] = []
+    materialization_pending = False
     if host == "opencode":
         legacy = opencode_config_dir() / "skills" / "gaara"
         if legacy.is_symlink():
@@ -2518,6 +2519,7 @@ def doctor(
             plan_error = str(error)
         if host_plan is None:
             deduction += _DOCTOR_WEIGHTS["host_missing"]
+            materialization_pending = True
             divergences.append(f"host materialization unknown ({plan_error}) — run `gaara install`")
         else:
             seen: set[str] = set()
@@ -2525,6 +2527,7 @@ def doctor(
                 if op.action == "noop" or op.component_id in inspect_off or op.component_id in seen:
                     continue
                 seen.add(op.component_id)
+                materialization_pending = True
                 if op.action in ("create", "update"):
                     deduction += _DOCTOR_WEIGHTS["enabled_not_hosted"]
                     divergences.append(
@@ -2576,7 +2579,12 @@ def doctor(
         else:
             selected = aggregated if show_all else off
             if not selected:
-                console.print("drift do host: nada divergente")
+                if materialization_pending:
+                    console.print(
+                        "drift do host: divergência de materialização — ver divergências abaixo"
+                    )
+                else:
+                    console.print("drift do host: nada divergente")
             else:
                 table = Table(title="Drift do host")
                 for column in ("componente", "tipo", "estado", "arquivos", "detalhe"):

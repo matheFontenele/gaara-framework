@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import shutil
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -29,6 +30,28 @@ def fsync_dir(path: Path) -> None:
         os.close(fd)
 
 
+def replace_path(temp: Path, target: Path) -> None:
+    """``os.replace`` with an actionable error when ``target`` is locked.
+
+    On Windows an open handle on ``target`` (an editor, the OpenCode host) makes
+    ``os.replace`` raise ``PermissionError``. Drop the leftover ``temp`` and re-raise
+    with a clear message instead of a bare ``[WinError 5]``.
+    """
+    try:
+        os.replace(temp, target)
+    except PermissionError as error:
+        with contextlib.suppress(OSError):
+            if temp.is_dir():
+                shutil.rmtree(temp, ignore_errors=True)
+            else:
+                temp.unlink()
+        msg = (
+            f"could not replace {target}: permission denied — close the file or the "
+            "OpenCode host/editor using it and retry"
+        )
+        raise PermissionError(msg) from error
+
+
 def atomic_write_bytes(path: Path, data: bytes, *, mode: int = 0o644) -> None:
     """Write ``data`` to ``path`` atomically on the same filesystem."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -41,7 +64,7 @@ def atomic_write_bytes(path: Path, data: bytes, *, mode: int = 0o644) -> None:
     finally:
         os.close(fd)
     os.chmod(tmp, mode)
-    os.replace(tmp, path)
+    replace_path(tmp, path)
     fsync_dir(path.parent)
 
 

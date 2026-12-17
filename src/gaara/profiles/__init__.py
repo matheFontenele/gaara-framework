@@ -198,6 +198,16 @@ def _validate_name(name: str) -> None:
         raise ProfileError("invalid_profile_name", f"invalid profile name: {name!r}")
 
 
+def _name_collides_case_insensitively(paths: Paths, name: str) -> bool:
+    """True if an existing ``profiles_dir/*.yaml`` stem matches ``name`` ignoring case.
+
+    Guards case-insensitive filesystems (NTFS, the macOS default): an externally placed
+    ``Starter.yaml`` and a new ``starter`` are the same file there, which the exact-path
+    check in :func:`create` misses on POSIX.
+    """
+    return any(stem.casefold() == name.casefold() for stem in list_global(paths))
+
+
 def active_profile_path(paths: Paths) -> Path:
     """File holding the name of the active global profile (plain text)."""
     return paths.state / "active_profile"
@@ -228,7 +238,7 @@ def create(
 ) -> Profile:
     """Create a minimal global profile. Raises ``profile_exists`` if one is present."""
     _validate_name(name)
-    if global_profile_path(paths, name).exists():
+    if global_profile_path(paths, name).exists() or _name_collides_case_insensitively(paths, name):
         raise ProfileError("profile_exists", f"profile {name!r} already exists")
     profile = Profile(
         name=name,

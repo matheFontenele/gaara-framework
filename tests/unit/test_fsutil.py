@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,20 @@ def test_atomic_write_round_trip(tmp_path: Path) -> None:
     binary = tmp_path / "b.bin"
     fsutil.atomic_write_bytes(binary, b"\x00\x01")
     assert binary.read_bytes() == b"\x00\x01"
+
+
+def test_atomic_write_permission_error_is_clear(tmp_path: Path, monkeypatch) -> None:
+    target = tmp_path / "a.txt"
+
+    def denied(src, dst):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(os, "replace", denied)
+    with pytest.raises(PermissionError) as caught:
+        fsutil.atomic_write_text(target, "oi")
+    assert str(target) in str(caught.value)
+    assert "close the file" in str(caught.value)
+    assert list(tmp_path.glob(".a.txt.tmp.*")) == []
 
 
 def test_fsync_dir_does_not_raise(tmp_path: Path) -> None:

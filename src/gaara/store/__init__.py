@@ -13,7 +13,7 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path
 
-from gaara.fsutil import fsync_dir
+from gaara.fsutil import fsync_dir, replace_path
 from gaara.hashing import IGNORED_DIRS, digest_directory
 from gaara.paths import Paths
 
@@ -184,7 +184,7 @@ def snapshot(
                 raise SnapshotError("store_corrupt", f"existing snapshot is corrupt: {digest}")
             shutil.rmtree(temp)
         else:
-            os.replace(temp, final)
+            replace_path(temp, final)
             fsync_dir(paths.store_root)
     except Exception:
         shutil.rmtree(temp, ignore_errors=True)

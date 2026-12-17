@@ -194,3 +194,20 @@ def test_create_rejects_invalid_name(paths: Paths) -> None:
     with pytest.raises(ProfileError) as caught:
         profiles.create(paths, "Not_Slug")
     assert caught.value.code == "invalid_profile_name"
+
+
+def test_create_rejects_case_insensitive_collision(paths: Paths) -> None:
+    # An externally placed Starter.yaml (e.g. from another OS) collides with "starter"
+    # on NTFS/macOS even though the exact path does not exist on POSIX.
+    directory = profiles.profiles_dir(paths)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "Starter.yaml").write_text("schema_version: 1\n", encoding="utf-8")
+    with pytest.raises(ProfileError) as caught:
+        profiles.create(paths, "starter")
+    assert caught.value.code == "profile_exists"
+
+
+def test_create_still_rejects_uppercase_name(paths: Paths) -> None:
+    with pytest.raises(ProfileError) as caught:
+        profiles.create(paths, "Starter")
+    assert caught.value.code == "invalid_profile_name"

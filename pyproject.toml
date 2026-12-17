@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "gaara-framework"
 dynamic = ["version"]
-description = "Local-first agent and skill manager (Linux MVP, OpenCode-first)."
+description = "Local-first agent and skill manager (OpenCode-first)."
 readme = "README.md"
 authors = [{ name = "Matheus Fontenele" }]
 license = "MIT"
