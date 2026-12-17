@@ -17,7 +17,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from gaara.fsutil import atomic_write_text
+from gaara.fsutil import atomic_write_bytes, atomic_write_text
 from gaara.paths import Paths
 
 PLUGIN_ID = "gaara-panel"
@@ -59,7 +59,10 @@ def _load_config(path: Path) -> dict:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as error:
-        raise RuntimeError(f"cannot parse {path}: {error}") from error
+        raise RuntimeError(
+            f"cannot parse {path}: {error}. GAARA did not modify it; fix the JSON "
+            "(comments and trailing commas are not allowed) and retry"
+        ) from error
     if not isinstance(data, dict):
         raise RuntimeError(f"{path}: expected a JSON object")
     return data
@@ -85,6 +88,17 @@ def _backup(path: Path) -> None:
 def _write_config(path: Path, data: dict) -> None:
     _backup(path)
     atomic_write_text(path, json.dumps(data, indent=2) + "\n")
+
+
+def _backup_matches(data: dict, backup_path: Path) -> bool:
+    """True when ``data`` equals the backed-up original, so it can be restored verbatim."""
+    if not backup_path.is_file():
+        return False
+    try:
+        original = json.loads(backup_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return original == data
 
 
 def install(paths: Paths, *, config_dir: Path, dry_run: bool = False) -> list[str]:
@@ -122,9 +136,14 @@ def install(paths: Paths, *, config_dir: Path, dry_run: bool = False) -> list[st
 
 
 def uninstall(paths: Paths, *, config_dir: Path, dry_run: bool = False) -> list[str]:
-    """Remove only GAARA's ``file://`` entry and its managed files."""
+    """Remove only GAARA's ``file://`` entry and its managed files.
+
+    Restores the pre-install ``cli.json`` byte-for-byte when the only change is
+    GAARA's own entry, and drops the backup then; any other user edit is preserved.
+    """
     dest = managed_plugin_dir(paths)
     cli_path = config_dir / CONFIG_FILE
+    backup_path = cli_path.with_name(cli_path.name + BACKUP_SUFFIX)
     url = plugin_url(paths)
     data = _load_config(cli_path)
     plugins = _plugins_list(data, cli_path)
@@ -140,8 +159,17 @@ def uninstall(paths: Paths, *, config_dir: Path, dry_run: bool = False) -> list[
         return ops
 
     if registered:
-        data["plugins"] = [plugin for plugin in plugins if plugin != url]
-        _write_config(cli_path, data)
+        remaining = [plugin for plugin in plugins if plugin != url]
+        candidate = {**data, "plugins": remaining}
+        if _backup_matches(candidate, backup_path):
+            atomic_write_bytes(cli_path, backup_path.read_bytes())
+            backup_path.unlink()
+        else:
+            if remaining:
+                data["plugins"] = remaining
+            else:
+                data.pop("plugins", None)
+            atomic_write_text(cli_path, json.dumps(data, indent=2) + "\n")
     if dest.exists():
         shutil.rmtree(dest)
     return ops

@@ -35,7 +35,8 @@ def test_plugin_cli_install_then_uninstall(homes):
     result = runner.invoke(app, ["plugin", "uninstall", "--host", "opencode"])
     assert result.exit_code == 0, result.output
     data = json.loads((homes / "cli.json").read_text())
-    assert url not in data["plugins"]
+    assert "plugins" not in data  # install-created entry leaves no empty list behind
+    assert not (homes / "cli.json.gaara-bak").exists()
     assert not hostplugin.managed_plugin_dir(paths).exists()
 
 
