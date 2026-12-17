@@ -52,22 +52,27 @@ def _dry_run() -> str:
     return result.stdout
 
 
+def _flagged() -> bool:
+    # Rich wraps long Windows tmp paths mid-sentence; ignore all whitespace.
+    return "overwriteslocalmodification" in "".join(_dry_run().split())
+
+
 def test_skill_local_edit_is_flagged(paths: Paths) -> None:
     _setup(paths)
-    assert "overwrites local modification" not in _dry_run()
+    assert not _flagged()
 
     skill_file = _host() / "skills" / opencode.host_id_for(SKILL_ID, "skill") / "SKILL.md"
     skill_file.write_text("# hand-edited\n", encoding="utf-8")
 
-    assert "overwrites local modification" in _dry_run()
+    assert _flagged()
 
 
 def test_agent_local_edit_is_flagged(paths: Paths) -> None:
     _setup(paths)
-    assert "overwrites local modification" not in _dry_run()
+    assert not _flagged()
 
     host_id = opencode.host_id_for(AGENT_ID, "agent")
     agent_file = _host() / "agents" / f"{host_id}.md"
     agent_file.write_text("# hand-edited\n", encoding="utf-8")
 
-    assert "overwrites local modification" in _dry_run()
+    assert _flagged()
