@@ -1495,7 +1495,32 @@ def _references(paths: Paths, component_id: str, kind: str, project_root: Path |
         for other in known.values():
             if other.kind == Kind.agent.value and component_id in other.delegates_to:
                 references.append(f"delegates_to of {other.id}")
+        for name in _profile_names(paths):
+            try:
+                profile = profiles.load_global(paths, name)
+            except profiles.ProfileError:
+                continue
+            if profile.agents.get(component_id, False):
+                references.append(f"enabled in profile {name!r}")
+            if component_id in profile.assignments:
+                references.append(f"assigned in profile {name!r}")
+            if component_id in profile.models:
+                references.append(f"has a model override in profile {name!r}")
     return references
+
+
+def _purge_agent_from_profiles(paths: Paths, agent_id: str) -> None:
+    """Drop ``agent_id`` from every global profile (``agent remove --force``)."""
+    for name in _profile_names(paths):
+        try:
+            profile = profiles.load_global(paths, name)
+        except profiles.ProfileError:
+            continue
+        changed = profile.agents.pop(agent_id, None) is not None
+        changed = profile.assignments.pop(agent_id, None) is not None or changed
+        changed = profile.models.pop(agent_id, None) is not None or changed
+        if changed:
+            profiles.save_global(paths, profile)
 
 
 def _disable(paths: Paths, component_id: str, project_root: Path | None, noun: str) -> None:
@@ -1548,6 +1573,11 @@ def _remove(
 
     registry.remove(paths, component.id)
     console.print(f"[green]removed[/green] {component.id}")
+
+    if force and noun == "agent":
+        _purge_agent_from_profiles(paths, component.id)
+        _apply_to_host(paths, project_root, _active_name(paths, None))
+        console.print(f"[green]removed from the host[/green] {component.id}")
 
 
 def _assign(
