@@ -188,6 +188,22 @@ def test_install_project_writes_lockfile(paths: Paths, tmp_path: Path) -> None:
     assert lock["assignments"][AGENT_ID] == [SKILL_ID]
 
 
+def test_install_project_lockfile_is_reproducible(paths: Paths, tmp_path: Path) -> None:
+    _skill(paths)
+    _agent(paths)
+    _enable_both(paths)
+    project = tmp_path / "reprod"
+    project.mkdir()
+
+    assert runner.invoke(app, ["install", "--project", str(project)]).exit_code == 0
+    first = (project / "gaara.lock").read_bytes()
+    assert runner.invoke(app, ["install", "--project", str(project)]).exit_code == 0
+    second = (project / "gaara.lock").read_bytes()
+
+    assert first == second
+    assert b"generated_at" not in first
+
+
 PACKAGES = Path(__file__).resolve().parents[2] / "packages"
 
 

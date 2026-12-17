@@ -346,7 +346,6 @@ vence — mas é ruído auditável).
 ```json
 {
   "schema_version": 1,
-  "generated_at": "2026-12-08T12:00:00Z",
   "profile": "default",
   "components": [
     { "id": "builtin/explorer", "kind": "agent", "version": null,
@@ -359,8 +358,9 @@ vence — mas é ruído auditável).
 }
 ```
 
-Canônico: chaves ordenadas, indent 2, LF final, UTF-8, sem floats. `doctor` compara
-o lockfile com o estado real e com o store.
+Canônico: chaves ordenadas, indent 2, LF final, UTF-8, sem floats. Sem timestamp: duas
+execuções idênticas geram bytes idênticos. `doctor` compara o lockfile com o estado real
+e com o store.
 
 ## 10. Inventário do host
 

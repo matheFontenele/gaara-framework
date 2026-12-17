@@ -15,7 +15,6 @@ from gaara import profiles, registry, resolver
 from gaara.adapters import opencode
 from gaara.fsutil import atomic_write_text
 from gaara.paths import Paths
-from gaara.timeutil import utcnow
 
 SCHEMA_VERSION = 1
 LOCKFILE_NAME = "gaara.lock"
@@ -77,7 +76,6 @@ def build(paths: Paths, *, profile: str, desired: object) -> dict:
 
     return {
         "schema_version": SCHEMA_VERSION,
-        "generated_at": utcnow(),
         "profile": profile,
         "components": components,
         "assignments": assignments,
