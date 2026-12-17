@@ -92,9 +92,10 @@ output. Columns: `group | msgs | input | output | cache | total | cost$`, where
 `output` is generated tokens (`output` + `reasoning`) and `cache` is `read + write`;
 `--limit N` caps the table rows to the top N by total (`… N mais (use --limit)` when
 truncated); `--json` returns all groups regardless of `--limit`. `--by session` is one
-row per OpenCode session (`<agent> · <YYYY-MM-DD> · <session title>`; the `gaara-`/`gaara-local-`
-prefix is dropped for brevity) and is the
-cumulative sum of all assistant messages in that session (includes subagent turns).
+row per top-level OpenCode session (child/subagent sessions roll into their root and
+their assistant messages are summed into it), labeled
+`<title> · <agent> · <YYYY-MM-DD>` (the `gaara-`/`gaara-local-` prefix is dropped for
+brevity); JSON `groups[].id` is the root session id.
 By default only GAARA-managed agents (`gaara-*`) are shown; `gaara usage --all` includes
 every agent in the DB. `--db PATH` overrides the DB (`GAARA_OPENCODE_DB` env var,
 else `~/.local/share/opencode/opencode.db` on POSIX, `%LOCALAPPDATA%/opencode/opencode.db`

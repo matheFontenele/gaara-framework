@@ -30,10 +30,16 @@ def _make_db(path: Path, rows: list[tuple[str, str, str]]) -> Path:
     return path
 
 
-def _sessions(path: Path, rows: list[tuple[str, str, str, int]]) -> Path:
+def _sessions(path: Path, rows: list[tuple]) -> Path:
     conn = sqlite3.connect(path)
-    conn.execute("CREATE TABLE session_v2 (id TEXT, title TEXT, agent TEXT, time_created INTEGER)")
-    conn.executemany("INSERT INTO session_v2 VALUES (?, ?, ?, ?)", rows)
+    conn.execute(
+        "CREATE TABLE session_v2 "
+        "(id TEXT, title TEXT, agent TEXT, time_created INTEGER, parent_id TEXT)"
+    )
+    conn.executemany(
+        "INSERT INTO session_v2 VALUES (?, ?, ?, ?, ?)",
+        [(*row, None) if len(row) == 4 else row for row in rows],
+    )
     conn.commit()
     conn.close()
     return path
@@ -145,12 +151,58 @@ def test_by_session_groups_by_id_with_labels(tmp_path: Path) -> None:
     assert [g["id"] for g in groups] == ["ses-1", "ses-2", "ses-3"]
     assert groups[0]["msgs"] == 2
     assert groups[0]["total"] > groups[1]["total"] > groups[2]["total"]
-    # label leads with the (prefix-stripped) agent, then date and title
-    assert groups[0]["key"].startswith("x · 2026-01-01")
+    # label leads with the title, then (prefix-stripped) agent and date
+    assert groups[0]["key"].startswith("Fix the bug · x")
     assert "2026-01-01" in groups[0]["key"]
-    assert "Fix the bug" in groups[0]["key"]
     # no session_v2 meta → fallback to session_id prefix
     assert groups[2]["key"] == "ses-3"
+
+
+def test_by_session_rolls_children_into_root(tmp_path: Path) -> None:
+    db = _make_db(
+        tmp_path / "opencode.db",
+        [
+            _assistant("ses-root", "gaara-x", "one", DAY1, {"input": 100, "output": 10}, 0.1),
+            _assistant("ses-root", "gaara-x", "one", DAY1, {"input": 100, "output": 10}, 0.1),
+            _assistant("ses-child", "gaara-y", "two", DAY1, {"input": 50, "output": 5}, 0.05),
+            _assistant("ses-grand", "gaara-y", "two", DAY1, {"input": 25, "output": 5}, 0.05),
+        ],
+    )
+    _sessions(
+        db,
+        [
+            ("ses-root", "Root title", "gaara-x", DAY1),
+            ("ses-child", "Child", "gaara-y", DAY1, "ses-root"),
+            ("ses-grand", "Grandchild", "gaara-y", DAY1, "ses-child"),
+        ],
+    )
+    result = runner.invoke(app, ["usage", "--by", "session", "--json", "--db", str(db)])
+    assert result.exit_code == 0, result.stdout
+    payload = json.loads(result.stdout)
+    groups = payload["groups"]
+    assert len(groups) == 1
+    assert groups[0]["id"] == "ses-root"
+    assert groups[0]["key"].startswith("Root title")
+    assert groups[0]["msgs"] == 4
+    assert groups[0]["total"] == 305
+    assert payload["total"]["total"] == 305
+
+    by_agent = runner.invoke(app, ["usage", "--by", "agent", "--json", "--db", str(db)])
+    assert by_agent.exit_code == 0, by_agent.stdout
+    agent_keys = [g["key"] for g in json.loads(by_agent.stdout)["groups"]]
+    assert agent_keys == ["gaara-x", "gaara-y"]
+
+
+def test_by_session_narrow_table_shows_title(tmp_path: Path, monkeypatch) -> None:
+    db = _make_db(
+        tmp_path / "opencode.db",
+        [_assistant("ses-a", "gaara-x", "one", DAY1, {"input": 1000}, 0.1)],
+    )
+    _sessions(db, [("ses-a", "Fix login bug", "gaara-x", DAY1)])
+    monkeypatch.setenv("COLUMNS", "72")
+    result = runner.invoke(app, ["usage", "--by", "session", "--db", str(db)])
+    assert result.exit_code == 0, result.stdout
+    assert "Fix login bug" in result.stdout
 
 
 def test_table_shows_split_token_columns(tmp_path: Path) -> None:

@@ -1,7 +1,8 @@
 """Read-only token/cost usage from the local OpenCode SQLite DB.
 
 ``aggregate`` opens ``opencode.db`` read-only and sums assistant messages per
-group. Invalid JSON or rows without ``tokens`` are skipped; nothing is written.
+group. For ``--by session`` child sessions roll up into their root session.
+Invalid JSON or rows without ``tokens`` are skipped; nothing is written.
 The optional ``only_managed`` filter keeps just GAARA-installed host agents.
 """
 
@@ -99,28 +100,54 @@ def _group_key(data: dict, by: str) -> str:
     return _day(created)
 
 
-def _session_labels(conn: sqlite3.Connection) -> dict[str, str]:
-    """Best-effort ``session_v2`` labels: ``<agent> · <date> · <title>``."""
+def _session_meta(conn: sqlite3.Connection) -> dict[str, tuple]:
+    """Best-effort ``session_v2`` rows: ``id -> (title, agent, created, parent_id)``."""
     try:
-        rows = conn.execute("SELECT id, title, agent, time_created FROM session_v2").fetchall()
+        rows = conn.execute(
+            "SELECT id, title, agent, time_created, parent_id FROM session_v2"
+        ).fetchall()
     except sqlite3.Error:
-        return {}
-    labels: dict[str, str] = {}
-    for session_id, title, agent, created in rows:
-        parts: list[str] = []
-        if agent:
-            name = str(agent)
-            if is_managed_agent(name):
-                name = name.removeprefix("gaara-local-").removeprefix("gaara-")
-            parts.append(name)
-        day = _day(created)
-        if day != "unknown":
-            parts.append(day)
-        if title:
-            parts.append(str(title)[:48])
-        if parts:
-            labels[str(session_id)] = " · ".join(parts)
-    return labels
+        try:
+            rows = conn.execute("SELECT id, title, agent, time_created FROM session_v2").fetchall()
+        except sqlite3.Error:
+            return {}
+        rows = [(*row, None) for row in rows]
+    return {
+        str(session_id): (title, agent, created, parent)
+        for session_id, title, agent, created, parent in rows
+    }
+
+
+def _session_root(session_id: str, meta: dict[str, tuple]) -> str:
+    """Walk ``parent_id`` up to the top-level session; stop on missing parent or cycle."""
+    seen = {session_id}
+    current = session_id
+    while current in meta:
+        parent = meta[current][3]
+        if parent is None:
+            break
+        parent = str(parent)
+        if parent in seen:
+            break
+        seen.add(parent)
+        current = parent
+    return current
+
+
+def _session_label(title: object, agent: object, created: object) -> str | None:
+    """Session label: ``<title> · <agent> · <YYYY-MM-DD>`` (absent parts omitted)."""
+    parts: list[str] = []
+    if title:
+        parts.append(str(title)[:48])
+    if agent:
+        name = str(agent)
+        if is_managed_agent(name):
+            name = name.removeprefix("gaara-local-").removeprefix("gaara-")
+        parts.append(name)
+    day = _day(created)
+    if day != "unknown":
+        parts.append(day)
+    return " · ".join(parts) if parts else None
 
 
 def aggregate(db_path: Path, by: str = "agent", *, only_managed: bool = False) -> list[Aggregate]:
@@ -133,6 +160,7 @@ def aggregate(db_path: Path, by: str = "agent", *, only_managed: bool = False) -
         raise UsageError("no_db", f"no OpenCode usage data at {db_path}")
 
     labels: dict[str, str] = {}
+    meta: dict[str, tuple] = {}
     try:
         conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
         try:
@@ -140,7 +168,12 @@ def aggregate(db_path: Path, by: str = "agent", *, only_managed: bool = False) -
                 "SELECT session_id, data FROM session_message WHERE type = 'assistant'"
             ).fetchall()
             if by == "session":
-                labels = _session_labels(conn)
+                meta = _session_meta(conn)
+                labels = {
+                    session_id: label
+                    for session_id, (title, agent, created, _parent) in meta.items()
+                    if (label := _session_label(title, agent, created))
+                }
         finally:
             conn.close()
     except sqlite3.Error as error:
@@ -164,7 +197,9 @@ def aggregate(db_path: Path, by: str = "agent", *, only_managed: bool = False) -
         if not isinstance(cache, dict):
             cache = {}
 
-        group_key = str(session_id) if by == "session" else _group_key(data, by)
+        group_key = (
+            _session_root(str(session_id), meta) if by == "session" else _group_key(data, by)
+        )
         acc = groups.setdefault(
             group_key,
             {

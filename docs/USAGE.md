@@ -148,10 +148,10 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   group. The table is `group | msgs | input | output | cache | total | cost$`, where `output`
   = output + reasoning (tokens generated) and `cache` = cache read + write; `total` =
   input + output + cache. Default `--by agent`, also `--by model`, `--by day` and
-  `--by session`. `--by session` is one row per OpenCode session, labeled
-  `<agent> · <YYYY-MM-DD> · <session title>` (the `gaara-`/`gaara-local-` prefix is dropped for
-  brevity), and is the cumulative sum of all assistant
-  messages in that session (includes subagent turns); JSON `groups[].id` is the session id.
+  `--by session`. `--by session` is one row per top-level OpenCode session
+  (child/subagent sessions roll into their root and their assistant messages are summed
+  into it), labeled `<title> · <agent> · <YYYY-MM-DD>` (the `gaara-`/`gaara-local-` prefix
+  is dropped for brevity); JSON `groups[].id` is the root session id.
   `--limit N` (default 20) caps the table rows to the top N by total (a `… N mais (use --limit)`
   note appears when truncated); the TOTAL row always sums all groups. `--json` returns all
   groups regardless of `--limit`, with the full token split (`input`, `output`, `reasoning`,
