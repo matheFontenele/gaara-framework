@@ -736,10 +736,14 @@ def _enable(
             _print_diagnostics(wanted)
 
     if component.digest and component.audit_status in {"blocked", "modified_since_audit"}:
-        console.print(
-            f"[red]{component.id}[/red] is {component.audit_status}; "
-            f"run `gaara {noun} refresh` first."
-        )
+        if noun == "skill":
+            hint = f"run `gaara skill refresh {component.id}` first."
+        else:
+            hint = (
+                "fix the agent content (PROMPT.md/agent.yaml) and re-import with "
+                "`gaara agent add <path>`."
+            )
+        console.print(f"[red]{component.id}[/red] is {component.audit_status}; {hint}")
         raise typer.Exit(EXIT_SECURITY)
 
     if not component.digest:
