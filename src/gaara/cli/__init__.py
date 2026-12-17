@@ -7,6 +7,7 @@ Exit codes follow docs/ARCHITECTURE.md §6.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import shutil
@@ -375,6 +376,77 @@ def _profile_content_matches(target: Path, shipped: Path) -> bool:
     """True when both files parse and are semantically identical; False on any error."""
     try:
         return _profiles_equivalent(
+            profiles.parse_profile(target.read_text(encoding="utf-8"), scope="global", path=target),
+            profiles.parse_profile(
+                shipped.read_text(encoding="utf-8"), scope="global", path=shipped
+            ),
+        )
+    except (profiles.ProfileError, OSError):
+        return False
+
+
+def _shipped_profiles_record(paths: Paths) -> Path:
+    """File mapping shipped profile name → sha256 of the pack content last installed."""
+    return paths.state / "shipped-profiles.json"
+
+
+def _shipped_digest(shipped: Path) -> str:
+    return "sha256:" + hashlib.sha256(shipped.read_bytes()).hexdigest()
+
+
+def _record_shipped_profile(paths: Paths, name: str, shipped: Path) -> None:
+    """Remember which shipped profile content ``init --starter``/``profile refresh`` used.
+
+    Lets ``doctor`` tell an intentional user customization (pack unchanged since then)
+    apart from a stale profile the shipped pack has moved past.
+    """
+    record = _shipped_profiles_record(paths)
+    try:
+        data = json.loads(record.read_text(encoding="utf-8")) if record.is_file() else {}
+    except (OSError, json.JSONDecodeError):
+        data = {}
+    data[name] = _shipped_digest(shipped)
+    atomic_write_text(record, json.dumps(data, indent=2, sort_keys=True) + "\n")
+
+
+def _recorded_shipped_digest(paths: Paths, name: str) -> str | None:
+    try:
+        data = json.loads(_shipped_profiles_record(paths).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    value = data.get(name)
+    return value if isinstance(value, str) else None
+
+
+def _profile_is_superset(local: profiles.Profile, shipped: profiles.Profile) -> bool:
+    """True when ``local`` keeps every shipped setting and only adds on top of it.
+
+    A customization that adds components/assignments/models is normal use; removing or
+    altering a shipped default is still a divergence worth flagging.
+    """
+    if (
+        local.name != shipped.name
+        or local.host != shipped.host
+        or local.description != shipped.description
+        or local.policy != shipped.policy
+    ):
+        return False
+    for agent_id, on in shipped.agents.items():
+        if on and not local.agents.get(agent_id, False):
+            return False
+    for skill_id, on in shipped.skills.items():
+        if on and not local.skills.get(skill_id, False):
+            return False
+    for agent_id, skills in shipped.assignments.items():
+        if not set(skills) <= set(local.assignments.get(agent_id, [])):
+            return False
+    return all(local.models.get(agent_id) == model for agent_id, model in shipped.models.items())
+
+
+def _profile_customizes_shipped(target: Path, shipped: Path) -> bool:
+    """True when ``target`` only adds to ``shipped`` (semantic superset); False on error."""
+    try:
+        return _profile_is_superset(
             profiles.parse_profile(target.read_text(encoding="utf-8"), scope="global", path=target),
             profiles.parse_profile(
                 shipped.read_text(encoding="utf-8"), scope="global", path=shipped
@@ -1786,6 +1858,7 @@ def _provision_starter(paths: Paths) -> None:
         _backup_profile(paths, "starter")
         with file_lock(paths.locks_dir / "profile.lock"):
             atomic_write_text(target, text)
+    _record_shipped_profile(paths, "starter", shipped)
     profiles.set_active(paths, "starter")
 
     toggles = [(component_id, "agent") for component_id, on in starter.agents.items() if on]
@@ -2397,6 +2470,7 @@ def profile_refresh(
     target = profiles.global_profile_path(paths, name)
     shipped_text = shipped.read_text(encoding="utf-8")
     if target.is_file() and _profile_content_matches(target, shipped):
+        _record_shipped_profile(paths, name, shipped)
         console.print(f"[green]already up to date[/green] {name}")
         return
 
@@ -2412,6 +2486,7 @@ def profile_refresh(
     backup = _backup_profile(paths, name)
     with file_lock(paths.locks_dir / "profile.lock"):
         atomic_write_text(target, shipped_text)
+    _record_shipped_profile(paths, name, shipped)
     if backup is not None:
         console.print(f"backup: {backup}")
     console.print(f"[green]refreshed[/green] {name}")
@@ -2584,18 +2659,32 @@ def doctor(
                 )
 
     # B6: a global profile named like a shipped pack profile but modified → stale.
+    # Intentional customization (adds on top of the shipped pack which itself is
+    # unchanged since init/refresh) is informational, not a problem. A shipped pack that
+    # moved on (digest changed) or a removal/change of a shipped default still diverges.
     for profile_name in _profile_names(paths):
         shipped = _shipped_profile(profile_name)
         if shipped is None:
             continue
         target = profiles.global_profile_path(paths, profile_name)
-        if not target.is_file() or not _profile_content_matches(target, shipped):
-            divergences.append(
-                f"{profile_name}: global profile content differs from the shipped pack "
-                f"— `gaara profile refresh {profile_name}` replaces it and DISCARDS local "
-                "customizations (a backup is kept)"
+        if target.is_file() and _profile_content_matches(target, shipped):
+            continue
+        recorded = _recorded_shipped_digest(paths, profile_name)
+        if (
+            recorded is not None
+            and recorded == _shipped_digest(shipped)
+            and _profile_customizes_shipped(target, shipped)
+        ):
+            console.print(
+                f"[dim]{profile_name}: perfil customizado (sem problema)[/dim]", soft_wrap=True
             )
-            deduction += _DOCTOR_WEIGHTS["profile_divergent"]
+            continue
+        divergences.append(
+            f"{profile_name}: global profile content differs from the shipped pack "
+            f"— `gaara profile refresh {profile_name}` replaces it and DISCARDS local "
+            "customizations (a backup is kept)"
+        )
+        deduction += _DOCTOR_WEIGHTS["profile_divergent"]
 
     drift: list[opencode.Drift] = []
     aggregated: list[dict] = []
