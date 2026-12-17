@@ -877,14 +877,14 @@ def _enable(
     console.print(f"[green]enabled[/green] {component.id}")
 
 
-def _surface_frontmatter_problems(skill_dir: Path, *, apply: bool) -> None:
+def _surface_frontmatter_problems(skill_dir: Path, *, apply: bool, check_name: bool = True) -> None:
     """Warn (or abort on ``--apply``) when a skill's ``SKILL.md`` frontmatter is bad.
 
     The host authorizes by the DIRECTORY slug, so a mismatched/missing frontmatter
     is a silent footgun: without ``--apply`` we only warn and continue (exit 0);
     with ``--apply`` we refuse to import/enable (EXIT_USAGE).
     """
-    problems = manifest.validate_skill_frontmatter(skill_dir)
+    problems = manifest.validate_skill_frontmatter(skill_dir, check_name=check_name)
     if not problems:
         return
     listing = "\n".join(f"  - {problem}" for problem in problems)
@@ -1095,7 +1095,11 @@ def skill_enable(
     component_id = _resolve_component_id(paths, component_id, Kind.skill.value, project_root)
     known = registry.resolve(paths, component_id, project_root)
     if known is not None and known.source_path:
-        _surface_frontmatter_problems(Path(known.source_path), apply=False)
+        _surface_frontmatter_problems(
+            Path(known.source_path),
+            apply=False,
+            check_name=not component_id.startswith("builtin/"),
+        )
     name = _active_name(paths, profile)
     effective_strict = strict or _resolve_effective(paths, name, project_root).policy.strict
     _enable(

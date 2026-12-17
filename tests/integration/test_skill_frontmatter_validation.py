@@ -85,3 +85,11 @@ def test_skill_enable_warns_but_does_not_block(paths: Paths, tmp_path: Path) -> 
     enabled = runner.invoke(app, ["skill", "enable", "local/sem-frontmatter", "--yes"])
     assert enabled.exit_code == 0, enabled.stdout
     assert "frontmatter do SKILL.md" in enabled.stdout
+
+
+def test_skill_enable_builtin_display_name_no_warning(paths: Paths, monkeypatch) -> None:
+    packages = Path(__file__).resolve().parents[2] / "packages"
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(packages))
+    enabled = runner.invoke(app, ["skill", "enable", "builtin/g-security", "--yes"])
+    assert enabled.exit_code == 0, enabled.stdout
+    assert "frontmatter do SKILL.md" not in enabled.stdout

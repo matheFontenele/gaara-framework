@@ -56,12 +56,14 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     return data, body
 
 
-def validate_skill_frontmatter(skill_dir: Path) -> list[str]:
+def validate_skill_frontmatter(skill_dir: Path, *, check_name: bool = True) -> list[str]:
     """Human-readable problems with a skill's ``SKILL.md`` frontmatter, or ``[]``.
 
     The host is handed the file verbatim and authorizes the skill by its DIRECTORY
     slug (the id ``resource`` comes from the path), so GAARA requires a valid YAML
     frontmatter carrying ``name`` (equal to the directory slug) and ``description``.
+    ``check_name=False`` skips the slug comparison for shipped builtins, whose
+    display ``name`` is not the authorizing id (docs/OPENCODE_SPIKE.md §3.1).
     Reads only — the source directory is never modified. An absent ``SKILL.md`` is
     left to ``load_skill`` (``skill_entrypoint_missing``).
     """
@@ -87,7 +89,7 @@ def validate_skill_frontmatter(skill_dir: Path) -> list[str]:
     name = data.get("name")
     if not isinstance(name, str) or not name.strip():
         problems.append("frontmatter sem `name`")
-    elif name.strip() != slug:
+    elif check_name and name.strip() != slug:
         problems.append(
             f"`name` {name.strip()!r} != slug do diretório {slug!r} "
             "(o host autoriza pelo nome do diretório)"
