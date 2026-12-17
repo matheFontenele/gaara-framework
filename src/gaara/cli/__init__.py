@@ -621,7 +621,8 @@ def _print_plan(plan: object, *, prefix: str = "") -> None:
         console.print("[dim]nothing to install[/dim]")
         return
     for op in ops:
-        console.print(f"{prefix}{op.action}: {op.path}")
+        suffix = f" ({op.reason})" if op.reason else ""
+        console.print(f"{prefix}{op.action}: {op.path}{suffix}")
 
 
 def _stored_findings(component: Component) -> list[security.Finding]:

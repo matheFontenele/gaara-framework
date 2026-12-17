@@ -338,12 +338,24 @@ def _plan_skill(paths: Paths, inventory: Inventory, skill: DesiredSkill) -> Plan
         action, reason = "conflict", "unmanaged target"
     else:
         try:
-            matches = digest_directory(target) == skill.digest
+            current = digest_directory(target)
         except TreeHashError as error:
             raise AdapterError("unmanaged_target", str(error)) from error
         except OSError as error:
             raise AdapterError("target_unreadable", str(error)) from error
-        action, reason = ("noop", "") if matches else ("update", "")
+        if current == skill.digest:
+            action, reason = "noop", ""
+        else:
+            # Update is silent today; flag a local host edit so `install` never erases it
+            # without warning. Recorded source digest == what we wrote at the last install.
+            entries = inventory.for_component(skill.component_id)
+            recorded = entries[0].source_digest if entries else None
+            action = "update"
+            reason = (
+                "overwrites local modification"
+                if recorded is not None and current != recorded
+                else ""
+            )
     return PlannedOp(
         action=action,
         kind="skill",
@@ -368,7 +380,15 @@ def _plan_agent(paths: Paths, inventory: Inventory, agent: DesiredAgent) -> Plan
     elif target.is_file() and _file_sha256(target) == desired_sha:
         action, reason = "noop", ""
     else:
-        action, reason = "update", ""
+        # Flag a local host edit instead of silently overwriting it on install.
+        entries = inventory.for_component(agent.component_id)
+        recorded = entries[0].content_sha256 if entries else None
+        action = "update"
+        reason = (
+            "overwrites local modification"
+            if target.is_file() and recorded is not None and _file_sha256(target) != recorded
+            else ""
+        )
     return PlannedOp(
         action=action,
         kind="agent",
