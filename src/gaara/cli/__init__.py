@@ -1152,6 +1152,26 @@ def agent_enable(
         _apply_to_host(paths, project_root, name)
 
 
+def _project_config_problem(target: Path) -> str | None:
+    """Reject a ``.gaara`` that is a symlink or resolves outside the project root."""
+    gaara_dir = target / ".gaara"
+    if gaara_dir.is_symlink():
+        return (
+            f"project .gaara is a symlink ({gaara_dir} -> {gaara_dir.resolve()}); "
+            "it must be a real directory inside the project"
+        )
+    try:
+        gaara_dir.resolve().relative_to(target.resolve())
+    except ValueError:
+        return (
+            f"project .gaara resolves outside the project root ({gaara_dir.resolve()}); "
+            "refusing to trust it"
+        )
+    except OSError:  # pragma: no cover - unresolved/looped path
+        return f"cannot resolve project .gaara ({gaara_dir}); refusing to trust it"
+    return None
+
+
 @project_app.command("trust")
 def project_trust(
     path: str = typer.Argument(".", help="Project root to trust."),
@@ -1163,6 +1183,11 @@ def project_trust(
     if not target.is_dir():
         console.print(f"[red]not a directory:[/red] {target}")
         raise typer.Exit(EXIT_USAGE)
+
+    problem = _project_config_problem(target)
+    if problem:
+        console.print(f"[red]{problem}[/red]")
+        raise typer.Exit(EXIT_VALIDATION)
 
     current = trust.status(paths, target)
     if current["trusted"]:
@@ -1200,7 +1225,12 @@ def project_untrust(path: str = typer.Argument(".", help="Project root to untrus
 @project_app.command("status")
 def project_status(path: str = typer.Argument(".", help="Project root to inspect.")) -> None:
     """Show trust state and identity for a project."""
-    state = trust.status(_paths(), path)
+    target = Path(path).expanduser().resolve()
+    problem = _project_config_problem(target)
+    if problem:
+        console.print(f"[red]{problem}[/red]")
+        raise typer.Exit(EXIT_VALIDATION)
+    state = trust.status(_paths(), target)
     console.print(f"path: {state['path']}")
     console.print(f"identity: {state['identity']}")
     console.print(f"has .gaara/: {'yes' if state['has_project_dir'] else 'no'}")

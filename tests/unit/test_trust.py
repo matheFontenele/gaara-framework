@@ -5,8 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from conftest import make_symlink
+from typer.testing import CliRunner
 
 from gaara import discovery, trust
+from gaara.cli import app
 from gaara.paths import Paths
 
 
@@ -97,3 +99,21 @@ def test_untrust_revokes_access(paths: Paths, tmp_path: Path) -> None:
 
     result = discovery.discover(paths, project)
     assert any(issue.code == "project_untrusted" for issue in result.issues)
+
+
+def test_cli_trust_and_status_reject_gaara_symlink(paths: Paths, tmp_path: Path) -> None:
+    project = tmp_path / "proj"
+    project.mkdir()
+    external = tmp_path / "elsewhere"
+    (external / "skills").mkdir(parents=True)
+    make_symlink(project / ".gaara", external, target_is_directory=True)
+
+    runner = CliRunner()
+    trusted = runner.invoke(app, ["project", "trust", str(project), "--yes"])
+    assert trusted.exit_code != 0, trusted.stdout
+    assert "symlink" in trusted.stdout.lower()
+    assert trust.load(paths) == []  # no trust entry written
+
+    status = runner.invoke(app, ["project", "status", str(project)])
+    assert status.exit_code != 0, status.stdout
+    assert "symlink" in status.stdout.lower()
