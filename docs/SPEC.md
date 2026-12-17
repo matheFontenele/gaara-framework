@@ -543,7 +543,7 @@ igual em todo SO.
 
 Só os achados **novos** decidem: todos conhecidos ⇒ `audited_with_findings` (ativável,
 sem aprovação); qualquer novo ⇒ `approval_required`; scan vazio ⇒ `audited_no_findings`.
-`audit` imprime `baseline: K known, N new`. `builtin/g-security` = 553 conhecidos / 0
+`audit` imprime `baseline: K known, N new`. `builtin/g-security` = 202 conhecidos / 0
 novos ⇒ instalado por `init --starter` sem aprovação. Regenerar (determinístico):
 
 ```bash

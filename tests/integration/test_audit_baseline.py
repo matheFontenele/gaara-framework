@@ -71,7 +71,7 @@ def test_audit_reports_known_and_stays_activatable(paths, monkeypatch) -> None:
     assert audited.exit_code == 0, audited.stdout
     payload = json.loads(audited.stdout)
 
-    assert payload["baseline"] == {"known": 553, "new": 0}
+    assert payload["baseline"] == {"known": 202, "new": 0}
     assert payload["decision"] == "audited_with_findings"
     assert payload["counts"]["high"] == 112
 
@@ -102,5 +102,5 @@ def test_new_finding_forces_approval(paths, monkeypatch) -> None:
     assert audited.exit_code == 0, audited.stdout
     payload = json.loads(audited.stdout)
 
-    assert payload["baseline"] == {"known": 552, "new": 1}
+    assert payload["baseline"] == {"known": 201, "new": 1}
     assert payload["decision"] == "approval_required"

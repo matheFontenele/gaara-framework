@@ -51,13 +51,29 @@ _UNI_PATTERN = re.compile(
     "[" + "".join(f"\\U{lo:08x}-\\U{hi:08x}" for lo, hi in _INVISIBLE_RANGES) + "]"
 )
 
-# Secret heuristic reused both for detection (SEC-SEC-001) and for line-global
-# redaction: any line that matches it has every finding's evidence redacted.
-_SECRET_PATTERN = re.compile(
+# Broad heuristic used ONLY for line-global redaction: any line matching it has every
+# finding's evidence redacted. Kept intentionally loose (err on the side of redacting).
+_REDACT_PATTERN = re.compile(
     r"\.ssh/|id_rsa|id_ed25519|AWS_SECRET_ACCESS_KEY|AWS_ACCESS_KEY_ID"
     r"|/\.env\b|\bPRIVATE KEY\b"
     r"|\b(password|passwd|pwd|credential)\b"
     r"|[\w.-]*(key|token|secret|pass)\w*\s*[:=]"
+    r"|authorization\s*[:=]"
+    r"|bearer\s+\S+",
+    re.IGNORECASE,
+)
+
+# Detection heuristic for SEC-SEC-001. Narrower than the redaction pattern so ordinary
+# code/docs do not raise findings: an assignment only counts when the right-hand side is
+# a LITERAL secret (a quoted string of >=8 chars, or a known opaque token), never a
+# function call or a bare identifier. Path/key markers still match on their own.
+_SECRET_PATTERN = re.compile(
+    r"\.ssh/|id_rsa|id_ed25519|AWS_SECRET_ACCESS_KEY|AWS_ACCESS_KEY_ID"
+    r"|/\.env\b|\bPRIVATE KEY\b"
+    r"|[\w.-]*(key|token|secret|pass)\w*\s*[:=]\s*(?:"
+    r"[\"'][^\"']{8,}[\"']"
+    r"|(?:sk|ghp|gho|github_pat|glpat|xox[baprs]|akia|aiza|ya29)[-_A-Za-z0-9]{8,}"
+    r")"
     r"|authorization\s*[:=]"
     r"|bearer\s+\S+",
     re.IGNORECASE,
@@ -246,14 +262,14 @@ def _evidence(text: str, limit: int = 160) -> str:
 
 
 def _redact_evidence(line: str, evidence: str) -> str:
-    if _SECRET_PATTERN.search(line):
+    if _REDACT_PATTERN.search(line):
         return f"<redacted len={len(evidence)}>"
     return evidence
 
 
 def _rule_evidence(rule: Rule, line: str) -> str:
     evidence = _evidence(line)
-    if rule.redact or _SECRET_PATTERN.search(line):
+    if rule.redact or _REDACT_PATTERN.search(line):
         return f"<redacted len={len(evidence)}>"
     return evidence
 

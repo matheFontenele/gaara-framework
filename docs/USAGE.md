@@ -188,7 +188,7 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   the finding set, not the content digest — and alert only on **new** ones; a new finding
   (pack changed without regenerating) is treated as new. Keying on findings is
   exec-bit-insensitive, so the baseline applies unchanged on every OS. So
-  `builtin/g-security` (`553 known, 0 new`) installs without an approval prompt.
+  `builtin/g-security` (`202 known, 0 new`) installs without an approval prompt.
   Regenerate deterministically:
 
   ```bash

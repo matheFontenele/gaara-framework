@@ -31,7 +31,7 @@ def test_audit_quiet_when_baseline_suppresses_all(paths, monkeypatch) -> None:
 
     audited = runner.invoke(app, ["audit", "builtin/g-security"])
     assert audited.exit_code == 0, audited.stdout
-    assert "baseline: 553 known, 0 new" in audited.stdout
+    assert "baseline: 202 known, 0 new" in audited.stdout
     assert "Findings" not in audited.stdout
     assert "SEC-FS-001" not in audited.stdout
 
@@ -42,7 +42,7 @@ def test_audit_verbose_shows_all_findings(paths, monkeypatch) -> None:
 
     audited = runner.invoke(app, ["audit", "builtin/g-security", "--verbose"])
     assert audited.exit_code == 0, audited.stdout
-    assert "baseline: 553 known, 0 new" in audited.stdout
+    assert "baseline: 202 known, 0 new" in audited.stdout
     assert "Findings" in audited.stdout
     assert "SEC-FS-001" in audited.stdout
 
@@ -52,7 +52,7 @@ def test_init_starter_enable_path_is_quiet(paths, monkeypatch) -> None:
 
     result = runner.invoke(app, ["init", "--starter"])
     assert result.exit_code == 0, result.stdout
-    assert "baseline: 553 known, 0 new" in result.stdout
+    assert "baseline: 202 known, 0 new" in result.stdout
     # Every starter component is baselined; none leaves a NEW finding → no table.
     assert "Findings" not in result.stdout
     assert "SEC-FS-001" not in result.stdout
@@ -80,6 +80,6 @@ def test_new_finding_still_printed(paths, monkeypatch) -> None:
     audited = runner.invoke(app, ["audit", "builtin/g-security"])
     assert audited.exit_code == 0, audited.stdout
 
-    assert "baseline: 552 known, 1 new" in audited.stdout
+    assert "baseline: 201 known, 1 new" in audited.stdout
     assert "Findings" in audited.stdout
     assert unique_high[0] in audited.stdout
