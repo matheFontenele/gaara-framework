@@ -52,6 +52,48 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     return data, body
 
 
+def validate_skill_frontmatter(skill_dir: Path) -> list[str]:
+    """Human-readable problems with a skill's ``SKILL.md`` frontmatter, or ``[]``.
+
+    The host is handed the file verbatim and authorizes the skill by its DIRECTORY
+    slug (the id ``resource`` comes from the path), so GAARA requires a valid YAML
+    frontmatter carrying ``name`` (equal to the directory slug) and ``description``.
+    Reads only — the source directory is never modified. An absent ``SKILL.md`` is
+    left to ``load_skill`` (``skill_entrypoint_missing``).
+    """
+    skill_file = skill_dir / "SKILL.md"
+    if skill_file.is_symlink() or not skill_file.is_file():
+        return []
+
+    text = skill_file.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff")
+    if not text.startswith("---"):
+        return ["SKILL.md sem frontmatter (bloco --- … --- ausente)"]
+    end = text.find("\n---", 3)
+    if end == -1:
+        return ["SKILL.md com frontmatter aberto e não fechado (--- … ---)"]
+    try:
+        data = yaml.safe_load(text[3:end].strip("\n"))
+    except yaml.YAMLError as error:
+        return [f"frontmatter YAML inválido: {' '.join(str(error).split())}"]
+    if not isinstance(data, dict):
+        return ["frontmatter deve ser um mapeamento YAML"]
+
+    problems: list[str] = []
+    slug = slugify(skill_dir.name)
+    name = data.get("name")
+    if not isinstance(name, str) or not name.strip():
+        problems.append("frontmatter sem `name`")
+    elif name.strip() != slug:
+        problems.append(
+            f"`name` {name.strip()!r} != slug do diretório {slug!r} "
+            "(o host autoriza pelo nome do diretório)"
+        )
+    description = data.get("description")
+    if not isinstance(description, str) or not description.strip():
+        problems.append("frontmatter sem `description`")
+    return problems
+
+
 def infer_skill_meta(skill_dir: Path) -> dict[str, str | None]:
     """Infer name/description without ever modifying the source directory."""
     skill_file = skill_dir / "SKILL.md"

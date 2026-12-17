@@ -80,7 +80,10 @@ def test_skill_add_apply_installs(paths: Paths, tmp_path: Path) -> None:
     assert runner.invoke(app, ["agent", "enable", AGENT_ID, "--yes"]).exit_code == 0
     directory = tmp_path / SKILL_SLUG
     directory.mkdir()
-    (directory / "SKILL.md").write_text("# Skill\n", encoding="utf-8")
+    (directory / "SKILL.md").write_text(
+        f"---\nname: {SKILL_SLUG}\ndescription: skill de teste\n---\n\n# Skill\n",
+        encoding="utf-8",
+    )
 
     added = runner.invoke(
         app, ["skill", "add", str(directory), "--agent", AGENT_SLUG, "--apply", "--yes"]

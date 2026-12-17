@@ -223,6 +223,13 @@ O host expõe `action: skill` com `resource` = ID da skill, por agente, com efei
 mecanismo nativo de escopo — não é necessário reescrever prompts nem usar
 `prompt_referenced`.
 
+> **Regra de frontmatter (GAARA).** O host deriva o ID da skill do **caminho** (§3.1)
+> e o `resource` gerado por agente é esse ID — o **nome do diretório** instalado. O
+> `name` do frontmatter é só rótulo de exibição; mesmo assim o GAARA exige que ele
+> **seja igual ao slug do diretório** (e que o YAML seja válido e traga `description`),
+> para o rótulo não divergir do ID autorizado. `skill add`/`skill enable` avisam quando
+> não casa; `skill add --apply` aborta (`EXIT_USAGE`) e recusa importar/habilitar.
+
 Sequência carregada por skill (documentação oficial):
 
 1. seleciona a definição atual do ID;

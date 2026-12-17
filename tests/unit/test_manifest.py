@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from conftest import make_symlink
 
-from gaara.manifest import ManifestError, load_agent, load_skill
+from gaara.manifest import ManifestError, load_agent, load_skill, validate_skill_frontmatter
 from gaara.models import Kind
 
 
@@ -159,3 +159,45 @@ def test_skill_id_must_match_directory(tmp_path: Path) -> None:
     with pytest.raises(ManifestError) as caught:
         load_skill(directory)
     assert caught.value.code == "id_mismatch"
+
+
+def test_validate_skill_frontmatter_accepts_well_formed(tmp_path: Path) -> None:
+    directory = tmp_path / "minha-skill"
+    _write(
+        directory,
+        "SKILL.md",
+        "---\nname: minha-skill\ndescription: Faz coisas\n---\n\n# Minha\n",
+    )
+    assert validate_skill_frontmatter(directory) == []
+
+
+def test_validate_skill_frontmatter_flags_invalid_yaml(tmp_path: Path) -> None:
+    directory = tmp_path / "quebrado"
+    _write(directory, "SKILL.md", "---\nname: [quebrado\n---\n\n# X\n")
+    problems = validate_skill_frontmatter(directory)
+    assert any("YAML" in problem for problem in problems)
+
+
+def test_validate_skill_frontmatter_flags_missing_frontmatter(tmp_path: Path) -> None:
+    directory = tmp_path / "sem-fm"
+    _write(directory, "SKILL.md", "# Título\n")
+    problems = validate_skill_frontmatter(directory)
+    assert any("sem frontmatter" in problem for problem in problems)
+
+
+def test_validate_skill_frontmatter_flags_name_dir_mismatch(tmp_path: Path) -> None:
+    directory = tmp_path / "nome-diferente"
+    _write(
+        directory,
+        "SKILL.md",
+        "---\nname: outro-nome\ndescription: ok\n---\n\n# X\n",
+    )
+    problems = validate_skill_frontmatter(directory)
+    assert any("slug do diretório" in problem for problem in problems)
+
+
+def test_validate_skill_frontmatter_flags_missing_name_and_description(tmp_path: Path) -> None:
+    directory = tmp_path / "só-nome"
+    _write(directory, "SKILL.md", "---\nname: só-nome\n---\n\n# X\n")
+    problems = validate_skill_frontmatter(directory)
+    assert any("description" in problem for problem in problems)
