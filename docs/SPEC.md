@@ -182,6 +182,13 @@ Regras: `prompt` deve existir e residir dentro do componente; `capabilities` ⊆
 do GAARA: o adaptador as traduz em regras efetivas do host no v2 (§14); no v1 o host as
 ignora. `mcp` não tem ação equivalente no host (no-op).
 
+A ação de host `edit` (o `write` do host) é **derivada** quando o manifesto não declara
+`permissions.write`: com a capability `write` → `edit: allow`; sem ela → `edit: deny` — assim
+um agente sem `write` nunca herda o `edit: allow` implícito do host. Uma `permissions.write`
+declarada (deny/ask/allow) **vence** a derivação. Limite honesto: `edit: deny` + `shell: ask`
+**não** é read-only absoluto — um comando de shell aprovado pode escrever via redirecionamento;
+read-only duro exige `shell: deny` (como o researcher).
+
 ### 6.2 `skill.yaml` (opcional)
 
 ```yaml

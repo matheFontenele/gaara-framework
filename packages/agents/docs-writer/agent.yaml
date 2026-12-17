@@ -5,7 +5,7 @@ description: Writes and maintains documentation — READMEs, guides, API referen
 mode: subagent
 tags: [documentation]
 accepted_skill_tags: [documentation]
-capabilities: [read, shell]
+capabilities: [read, write, shell]
 permissions:
   shell: ask
   network: deny

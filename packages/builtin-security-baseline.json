@@ -2,7 +2,7 @@
   "schema_version": 1,
   "components": {
     "builtin/debugger": {
-      "digest": "sha256:41fda121f523ff2b4c08accecdb3980e801dc6e0e1b31358bb26ad43d92e36d3",
+      "digest": "sha256:06062e3f56879682cd4bb663ed9d0edcedf3399630df8d3c21dcf51b7ca6acf6",
       "findings": [
         [
           "SEC-AGT-001",
@@ -19,7 +19,7 @@
       ]
     },
     "builtin/designer": {
-      "digest": "sha256:ed03e210ad1d31e0909034bb6cd1149d98eb319b2779a51504c12acae9f72d94",
+      "digest": "sha256:cc8d5377305bc98fefed4e54dbb3ac4b302026670dd059d36cae10a8250621b5",
       "findings": [
         [
           "SEC-AGT-001",
@@ -36,13 +36,19 @@
       ]
     },
     "builtin/docs-writer": {
-      "digest": "sha256:2f9f83936b64c30c6f00b0dd789507fb0d84b70d6718fc641128d8d0cb33f4a7",
+      "digest": "sha256:35a98670f5722aa1b67c1041e681900187672d91f38b05377d7b152cadff8a72",
       "findings": [
         [
           "SEC-AGT-001",
           "agent.yaml",
           "medium",
-          "ce635c4eabff5e4f56dba8fb1e39ca235530aa2b6b18533eef1af3862016c577"
+          "d71d178761601985feeba6deed62a0cd26d8226ff5b1ccdbd2a3ad3fd85b506f"
+        ],
+        [
+          "SEC-AGT-002",
+          "agent.yaml",
+          "medium",
+          "10fd874b68dad080ed706762c8e163dabb20514bddae38fb159c56f714a3b143"
         ],
         [
           "SEC-AGT-002",

@@ -31,6 +31,10 @@ class DesiredAgent:
     # strings. The adapter maps each action to host ``permissions`` rules; ``network``
     # fans out to ``webfetch``+``websearch`` (docs/SPEC.md §6.1, OPENCODE_SPIKE §4.2).
     permissions: dict[str, str] = field(default_factory=dict)
+    # Declared ``agent.yaml`` capabilities (``Capability.value`` strings). Used to derive
+    # ``edit`` when no ``write`` permission is declared: ``write`` present → allow, absent
+    # → deny, so an undeclared capability never falls back to the host's implicit allow.
+    capabilities: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

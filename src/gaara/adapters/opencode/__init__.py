@@ -241,6 +241,23 @@ def resolve_skill_host_ids(paths: Paths, skills: Sequence[DesiredSkill]) -> dict
     return {skill.component_id: _resolve_skill_host_id(inventory, skill) for skill in skills}
 
 
+def _permission_effects(declared: dict[str, str], capabilities: tuple[str, ...]) -> dict[str, str]:
+    """Declared ``agent.yaml`` permissions → host actions, deriving ``edit`` from ``write``.
+
+    When the manifest declares no ``write`` permission, the ``edit`` rule is derived from
+    the declared ``capabilities``: ``write`` present → ``allow``, absent → ``deny``. This
+    keeps a declared capability honest — an agent without ``write`` never inherits the
+    host's implicit ``edit: allow``. An explicit ``write`` permission always wins.
+    """
+    host_effects: dict[str, str] = {}
+    for action, effect in declared.items():
+        for host_action in _PERMISSION_HOST_ACTIONS.get(action, ()):
+            host_effects[host_action] = effect
+    if "write" not in declared:
+        host_effects["edit"] = "allow" if "write" in capabilities else "deny"
+    return host_effects
+
+
 def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     """Render the agent document (SPEC §14); prompt body is verbatim from the store.
 
@@ -256,7 +273,9 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     Declared ``agent.yaml`` permissions (``read``/``write``/``shell``/``subagent``/
     ``network``) are enforced as host ``permissions`` rules via
     :data:`_PERMISSION_HOST_ACTIONS`; an action that is not declared emits no rule, so the
-    host default applies. ``skill`` rules are emitted last (most specific).
+    host default applies — except ``edit``, which is always emitted when ``write`` is
+    undeclared (derived from ``capabilities``; see :func:`_permission_effects`).
+    ``skill`` rules are emitted last (most specific).
 
     The legacy ``tools:`` field is also dropped by opencode v2.2.0 (``ignored
     unsupported agent fields fields=["tools"]``); network allow/deny rides on the
@@ -283,12 +302,9 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
         lines.append(f"model: {agent.model}")
     lines.append("permissions:")
     # Declared permissions → ordered host rules. Expand each declared action to its host
-    # actions (keeping the declared effect), then emit in the pinned order so the output
-    # is deterministic regardless of the ``agent.yaml``/dict ordering.
-    host_effects: dict[str, str] = {}
-    for action, effect in agent.permissions.items():
-        for host_action in _PERMISSION_HOST_ACTIONS.get(action, ()):
-            host_effects[host_action] = effect
+    # actions (keeping the declared effect) and derive ``edit`` from ``write``, then emit in
+    # the pinned order so the output is deterministic regardless of the dict ordering.
+    host_effects = _permission_effects(agent.permissions, agent.capabilities)
     for host_action in _PERMISSION_EMIT_ORDER:
         if host_action in host_effects:
             lines += [

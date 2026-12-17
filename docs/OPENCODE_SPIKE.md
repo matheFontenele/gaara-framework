@@ -174,6 +174,11 @@ podem refinar/negar o global.
 Ações relevantes: `shell`, `edit`, `subagent`, `read`, `glob`, `grep`, `webfetch`,
 `websearch`, **`skill`**.
 
+O GAARA sempre emite uma regra `edit` por agente: a partir de `permissions.write` quando
+declarada, senão derivada da capability `write` (`write` presente → `allow`, ausente →
+`deny`), para nunca depender do `edit: allow` implícito do host. `edit: deny` + `shell: ask`
+não é read-only absoluto (shell aprovado escreve via `>`); read-only duro exige `shell: deny`.
+
 `agent` × `subagent`: o pai controla quem pode lançar via `action: subagent`;
 o filho usa as próprias permissões.
 

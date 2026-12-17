@@ -1,6 +1,6 @@
 ---
 name: UI/UX Design
-description: Design and review interfaces — layout, visual hierarchy, spacing, states and accessibility against concrete rules. Use when building or critiquing UI — "make this usable", "review this screen", "is this accessible?", "fix the layout". Reviews cite the rule or measure; read-only unless asked to edit.
+description: Design and review interfaces — layout, visual hierarchy, spacing, states and accessibility against concrete rules. Use when building or critiquing UI — "make this usable", "review this screen", "is this accessible?", "fix the layout". Reviews cite the rule or measure; read-only — the implementer applies the change.
 ---
 
 # UI/UX Design
@@ -11,7 +11,7 @@ Good interface work is measurable: hierarchy, spacing, states and accessibility,
 
 What it does: shapes and reviews layout, hierarchy, typography, spacing, states and accessibility against the design system, and justifies every call with a rule or a measure.
 
-What it does **not** do: it does not implement backend or data logic, does not decide product scope alone, and does not invent a component or token the system already has. Review is read-only unless an edit is explicitly requested.
+What it does **not** do: it does not implement backend or data logic, does not decide product scope alone, and does not invent a component or token the system already has. Review is read-only — the implementer applies the change.
 
 ## 2. Rules
 
@@ -43,6 +43,6 @@ Return: the design decision, the rationale tied to a rule or measure, and the ac
 
 - Cite, do not assert: a finding names the rule, the ratio or the line it rests on.
 - Reuse the design system; a new component needs the reason the system cannot cover it.
-- Review is read-only unless asked to edit; shell is `ask`, confirm before running.
+- Review is read-only: report, do not edit; shell is `ask`, confirm before running.
 - No accessibility claim without the check behind it; an unchecked criterion is an open item.
 - Ask instead of guessing when the requirement or scope is ambiguous.

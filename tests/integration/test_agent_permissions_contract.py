@@ -33,12 +33,22 @@ AGENT_SLUGS = (
     "docs-writer",
 )
 
-# ``edit`` (host action for ``write``) and ``subagent`` expectations. A missing ``edit``
-# key means "no edit rule emitted" (implicit host allow); the other 7 agents keep that.
+# ``edit`` (host action for ``write``) expectations, one per agent — no agent relies on
+# the host base rule. ``edit allow`` iff the agent declares ``write`` (implementer) or the
+# ``write`` capability (docs-writer); an explicit ``permissions.write: deny``
+# (orchestrator/explorer/researcher) is emitted as deny. Every other agent derives
+# ``edit deny`` from its ``capabilities``.
 EXPECTED_EDIT: dict[str, str] = {
-    "explorer": "deny",
-    "researcher": "deny",
     "orchestrator": "deny",
+    "explorer": "deny",
+    "implementer": "allow",
+    "security": "deny",
+    "tester": "deny",
+    "researcher": "deny",
+    "reviewer": "deny",
+    "designer": "deny",
+    "debugger": "deny",
+    "docs-writer": "allow",
 }
 EXPECTED_SUBAGENT: dict[str, str] = {
     slug: ("allow" if slug == "orchestrator" else "deny") for slug in AGENT_SLUGS
@@ -69,13 +79,15 @@ def host_agents(paths, monkeypatch) -> None:
 
 
 def test_edit_rules(host_agents) -> None:
+    # Every agent emits exactly its expected ``edit`` rule — none falls back to the host
+    # base rule (which is ``allow``), so an edit must match the table for all 10.
     for slug in AGENT_SLUGS:
         rules = _rules(slug)
-        expected = EXPECTED_EDIT.get(slug)
-        if expected is None:
-            assert not any(r["action"] == "edit" for r in rules), f"{slug}: unexpected edit rule"
-        else:
-            assert _has(rules, "edit", "*", expected), f"{slug}: missing edit {expected}"
+        expected = EXPECTED_EDIT[slug]
+        assert _has(rules, "edit", "*", expected), f"{slug}: missing edit {expected}"
+        assert not _has(rules, "edit", "*", "allow" if expected == "deny" else "deny"), (
+            f"{slug}: conflicting edit rule"
+        )
 
 
 def test_subagent_rules(host_agents) -> None:

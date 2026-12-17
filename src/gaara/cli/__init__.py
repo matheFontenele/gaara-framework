@@ -524,6 +524,10 @@ def _desired_state(paths: Paths, profile_name: str, project_root: Path | None) -
                 allowed_skill_host_ids=allowed,
                 model=model,
                 permissions=declared,
+                capabilities=tuple(
+                    getattr(capability, "value", capability)
+                    for capability in (getattr(manifest_obj, "capabilities", None) or [])
+                ),
             )
         )
 

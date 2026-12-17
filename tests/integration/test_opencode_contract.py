@@ -94,6 +94,9 @@ def test_agent_artifact_contract(paths: Paths) -> None:
         f"description: {json.dumps(description)}\n"
         f"mode: {mode}\n"
         "permissions:\n"
+        "  - action: edit\n"
+        '    resource: "*"\n'
+        "    effect: deny\n"
         "  - action: skill\n"
         '    resource: "*"\n'
         "    effect: deny\n"
@@ -147,6 +150,7 @@ def test_agent_description_cannot_inject_frontmatter(paths: Paths) -> None:
     assert data["description"] == hostile
     assert data["mode"] == "primary"
     assert data["permissions"] == [
+        {"action": "edit", "resource": "*", "effect": "deny"},
         {"action": "skill", "resource": "*", "effect": "deny"},
         {"action": "skill", "resource": "g-security", "effect": "allow"},
         {"action": "skill", "resource": "outra-skill", "effect": "allow"},
@@ -279,6 +283,7 @@ def test_agent_artifact_emits_declared_permissions_in_pinned_order(paths: Paths)
     """
     rules = _emitted_permissions(paths, "explorer", {"shell": "ask", "network": "deny"})
     assert rules == [
+        {"action": "edit", "resource": "*", "effect": "deny"},
         {"action": "shell", "resource": "*", "effect": "ask"},
         {"action": "webfetch", "resource": "*", "effect": "deny"},
         {"action": "websearch", "resource": "*", "effect": "deny"},
@@ -289,8 +294,10 @@ def test_agent_artifact_emits_declared_permissions_in_pinned_order(paths: Paths)
 def test_agent_artifact_shell_deny_emits_shell_rule(paths: Paths) -> None:
     rules = _emitted_permissions(paths, "sem-shell", {"shell": "deny"})
     assert {"action": "shell", "resource": "*", "effect": "deny"} in rules
-    # Not declared → no rule (the host default applies).
-    assert not any(rule["action"] in {"edit", "read", "subagent"} for rule in rules)
+    # ``edit`` is always derived from the absence of a ``write`` capability.
+    assert {"action": "edit", "resource": "*", "effect": "deny"} in rules
+    # Other undeclared actions emit no rule (the host default applies).
+    assert not any(rule["action"] in {"read", "subagent"} for rule in rules)
 
 
 def test_agent_artifact_subagent_allow_emits_subagent_rule(paths: Paths) -> None:
@@ -309,7 +316,8 @@ def test_agent_artifact_skips_undeclared_and_writes_as_edit(paths: Paths) -> Non
 
 def test_agent_artifact_preserves_network_allow_fan_out(paths: Paths) -> None:
     rules = _emitted_permissions(paths, "pesquisador", {"network": "allow", "shell": "deny"})
-    assert rules[:3] == [
+    assert rules[:4] == [
+        {"action": "edit", "resource": "*", "effect": "deny"},
         {"action": "shell", "resource": "*", "effect": "deny"},
         {"action": "webfetch", "resource": "*", "effect": "allow"},
         {"action": "websearch", "resource": "*", "effect": "allow"},

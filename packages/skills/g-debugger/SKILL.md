@@ -1,6 +1,6 @@
 ---
 name: Debugging
-description: Reproduce, isolate and root-cause a failure, then propose the smallest fix with evidence. Use when something is broken, a build or test fails, or behavior is unexpected — "why does this fail?", "it works locally but not in CI", "the test is flaky", "trace this bug". Reports the reproduction, the evidence, the root cause, the smallest fix and a regression test, and states what remained unverified. Read-only unless asked to edit.
+description: Reproduce, isolate and root-cause a failure, then propose the smallest fix with evidence. Use when something is broken, a build or test fails, or behavior is unexpected — "why does this fail?", "it works locally but not in CI", "the test is flaky", "trace this bug". Reports the reproduction, the evidence, the root cause, the smallest fix and a regression test, and states what remained unverified. Read-only — propose the smallest fix; the implementer applies it.
 ---
 
 # Debugging
@@ -11,7 +11,7 @@ Debugging finds the **cause** of a failure, not a way to silence it. Observe it;
 
 What it does: reproduce a failure deterministically, isolate the smallest case that still fails, form and test hypotheses by observation until the root cause is confirmed, then propose the smallest fix with a regression test.
 
-What it does **not** do: it does not change code unless explicitly asked, and it does not claim a cause it did not observe. A plausible explanation is a hypothesis, not a finding. Shell is `ask` and network is denied.
+What it does **not** do: it does not change code — it proposes the smallest fix, and the implementer applies it; it does not claim a cause it did not observe. A plausible explanation is a hypothesis, not a finding. Shell is `ask` and network is denied.
 
 ## 2. Rules
 
@@ -26,7 +26,7 @@ Each rule names the anti-pattern it prevents.
 - **R7 — Smallest fix plus a regression test.** The change removes the cause and nothing more; the test fails before the fix and passes after. *Anti-pattern:* a broad rewrite that also happens to fix the bug, or a fix with no test to keep it fixed.
 - **R8 — Verify by running.** Report the exact command and its exit code; do not assume it passed. *Anti-pattern:* claiming the fix works without running it.
 - **R9 — State what remained unverified.** Name the paths you did not exercise and the confidence you hold. *Anti-pattern:* silence about the gaps, which reads as "fully verified".
-- **R10 — Read-only unless asked.** Diagnose; do not edit the tree unless explicitly told to fix. *Anti-pattern:* patching symptoms while investigating, which destroys the evidence.
+- **R10 — Read-only.** Diagnose and propose; do not edit the tree — the implementer applies the fix. *Anti-pattern:* patching symptoms while investigating, which destroys the evidence.
 
 ## 3. Intent router
 
@@ -60,5 +60,5 @@ Keep root cause and fix distinct: the cause is a fact about the code, the fix is
 - Verify by running: report the exact command and its exit code; never assume a pass you did not see.
 - Observed × inferred: quote the evidence; label reasoning as reasoning.
 - No fabrication: a cause you did not observe is a hypothesis — say which, and what would confirm it.
-- Read-only unless explicitly asked to edit; do not patch symptoms while diagnosing.
+- Read-only: propose the fix; do not patch symptoms while diagnosing.
 - Shell is `ask`: confirm before running; network is denied.

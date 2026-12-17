@@ -1,6 +1,6 @@
 schema_version: 1
 id: builtin/g-debugger
 name: Debugging
-description: Reproduce, isolate and root-cause a failure, then propose the smallest fix with evidence. Use when something is broken, a build or test fails, or behavior is unexpected — "why does this fail?", "it works locally but not in CI", "the test is flaky", "trace this bug". Reports the reproduction, the evidence, the root cause, the smallest fix and a regression test, and states what remained unverified. Read-only unless asked to edit.
+description: Reproduce, isolate and root-cause a failure, then propose the smallest fix with evidence. Use when something is broken, a build or test fails, or behavior is unexpected — "why does this fail?", "it works locally but not in CI", "the test is flaky", "trace this bug". Reports the reproduction, the evidence, the root cause, the smallest fix and a regression test, and states what remained unverified. Read-only — propose the smallest fix; the implementer applies it.
 tags: [coding, quality, verification]
 entrypoint: SKILL.md
