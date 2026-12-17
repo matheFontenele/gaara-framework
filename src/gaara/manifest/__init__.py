@@ -126,6 +126,23 @@ def _read_yaml(path: Path) -> dict[str, Any]:
     return data
 
 
+def _format_validation_error(error: ValidationError) -> str:
+    """Short per-field lines for a manifest ``ValidationError`` (no pydantic dump)."""
+    lines: list[str] = []
+    for item in error.errors():
+        field = ".".join(str(part) for part in item["loc"]) or "(root)"
+        if field == "id":
+            lines.append(
+                "id: inválido. Esperado: namespace/nome (ex.: local/meu-revisor), "
+                "igual ao nome do diretório"
+            )
+        elif field == "name":
+            lines.append("name: obrigatório")
+        else:
+            lines.append(f"{field}: {item['msg']}")
+    return "\n".join(lines)
+
+
 def _validate_inside(base: Path, relative: str, code: str) -> Path:
     target = (base / relative).resolve()
     try:
@@ -162,7 +179,7 @@ def load_agent(directory: Path, *, slug: str | None = None) -> ComponentMeta:
     try:
         manifest = AgentManifest.model_validate(_read_yaml(manifest_path))
     except ValidationError as error:
-        raise ManifestError("invalid_manifest", str(error)) from error
+        raise ManifestError("invalid_manifest", _format_validation_error(error)) from error
     _validate_inside(directory, manifest.prompt, "missing_prompt")
     if slug is None:
         slug = _check_slug(manifest.id, directory, Kind.agent)
@@ -193,7 +210,7 @@ def load_skill(directory: Path, *, slug: str | None = None) -> ComponentMeta:
         try:
             manifest = SkillManifest.model_validate(_read_yaml(manifest_path))
         except ValidationError as error:
-            raise ManifestError("invalid_manifest", str(error)) from error
+            raise ManifestError("invalid_manifest", _format_validation_error(error)) from error
         _validate_inside(directory, manifest.entrypoint, "missing_entrypoint")
         resolved_slug = (
             slug if slug is not None else _check_slug(manifest.id, directory, Kind.skill)
