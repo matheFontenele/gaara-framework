@@ -173,6 +173,7 @@ class AgentManifest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     version: str | None = None
     description: str = Field(min_length=1, max_length=500)
+    category: str | None = None
     mode: Literal["primary", "subagent", "all"] | None = None
     model: str | None = None
     prompt: str = "PROMPT.md"
@@ -194,6 +195,14 @@ class AgentManifest(BaseModel):
     def _validate_id(cls, value: str | None) -> str | None:
         if value is not None and not ID_PATTERN.fullmatch(value):
             msg = f"invalid component id: {value!r}"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("category")
+    @classmethod
+    def _validate_category(cls, value: str | None) -> str | None:
+        if value is not None and not SLUG_PATTERN.fullmatch(value):
+            msg = f"invalid category: {value!r}"
             raise ValueError(msg)
         return value
 

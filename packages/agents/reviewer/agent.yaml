@@ -1,6 +1,7 @@
 schema_version: 1
 id: builtin/reviewer
 name: Reviewer
+category: quality
 description: Reviews code changes for correctness, clarity, tests and maintainability; read-only apart from running checks.
 mode: subagent
 tags: [coding, quality]

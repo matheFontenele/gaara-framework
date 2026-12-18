@@ -932,19 +932,43 @@ def _import_component(paths: Paths, raw_path: str, kind: Kind) -> str:
     return component.id
 
 
-def _component_table(title: str, components: list[Component], enabled_ids: set[str]) -> Table:
+def _agent_category(paths: Paths, component: Component) -> str | None:
+    """Category for an agent from the registry record, its snapshot manifest or its
+    source manifest (best-effort); ``None`` for skills, ``"community"`` fallback."""
+    if component.kind != Kind.agent.value:
+        return None
+    if component.category:
+        return component.category
+    meta = _agent_meta(paths, component)
+    if meta is None and component.source_path:
+        try:
+            meta = manifest.load_agent(Path(component.source_path), slug=_slug_of(component))
+        except ManifestError:
+            meta = None
+    return (meta.category if meta is not None else None) or "community"
+
+
+def _component_table(
+    title: str, components: list[Component], enabled_ids: set[str], paths: Paths
+) -> Table:
     table = Table(title=title)
     table.add_column("id", no_wrap=True)
     table.add_column("state", no_wrap=True)
     table.add_column("audit", no_wrap=True)
     table.add_column("enabled", no_wrap=True)
+    agents = any(component.kind == Kind.agent.value for component in components)
+    if agents:
+        table.add_column("category", no_wrap=True)
     for component in components:
-        table.add_row(
+        row = [
             component.id,
             "snapshotted" if component.digest else component.lifecycle,
             _audit_label(component.audit_status),
             "yes" if component.id in enabled_ids else "no",
-        )
+        ]
+        if agents:
+            row.append(_agent_category(paths, component) or "-")
+        table.add_row(*row)
     return table
 
 
@@ -966,7 +990,7 @@ def _list(paths: Paths, project_root: Path | None, kind: Kind, title: str, noun:
         console.print(f"[dim]nenhum {noun} encontrado em {paths.config}[/dim]")
         _print_issues(issues)
         return
-    console.print(_component_table(title, selected, _enabled_ids(paths, project_root)))
+    console.print(_component_table(title, selected, _enabled_ids(paths, project_root), paths))
     _print_issues(issues)
 
 
@@ -2119,6 +2143,7 @@ def list_components(
                         "lifecycle": "snapshotted" if component.digest else component.lifecycle,
                         "audit": component.audit_status,
                         "enabled": component.id in enabled_ids,
+                        "category": _agent_category(paths, component),
                     }
                     for component in sorted(components, key=lambda item: item.id)
                 ]
@@ -2133,7 +2158,7 @@ def list_components(
     for title, kind in (("Agentes", Kind.agent), ("Skills", Kind.skill)):
         selected = [component for component in components if component.kind == kind.value]
         if selected:
-            console.print(_component_table(title, selected, enabled_ids))
+            console.print(_component_table(title, selected, enabled_ids, paths))
     _print_issues(issues)
 
 

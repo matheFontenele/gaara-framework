@@ -1,6 +1,7 @@
 schema_version: 1
 id: builtin/security
 name: Security
+category: security
 description: Defensive application-security review of code, changes, and their blast radius; refuses offensive and pentest work.
 mode: subagent
 tags: [security, appsec]

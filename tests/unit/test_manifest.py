@@ -52,6 +52,27 @@ def test_valid_agent_loads(tmp_path: Path) -> None:
     assert meta.declared_permissions == {"shell": "ask", "network": "deny"}
 
 
+def test_agent_category_parses(tmp_path: Path) -> None:
+    directory = tmp_path / "meu-agente"
+    _write(directory, "agent.yaml", VALID_AGENT + "category: engineering\n")
+    _write(directory, "PROMPT.md", "# Prompt\n")
+
+    meta = load_agent(directory)
+    assert meta.category == "engineering"
+    assert meta.manifest is not None
+    assert meta.manifest.category == "engineering"
+
+
+def test_agent_invalid_category_rejected(tmp_path: Path) -> None:
+    directory = tmp_path / "agente"
+    _write(directory, "agent.yaml", VALID_AGENT + "category: Not Valid\n")
+    _write(directory, "PROMPT.md", "# Prompt\n")
+
+    with pytest.raises(ManifestError) as caught:
+        load_agent(directory)
+    assert caught.value.code == "invalid_manifest"
+
+
 def test_agent_rejects_unknown_key(tmp_path: Path) -> None:
     directory = tmp_path / "agente"
     _write(directory, "agent.yaml", VALID_AGENT + "surprise: true\n")

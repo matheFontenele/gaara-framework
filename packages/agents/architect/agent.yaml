@@ -1,6 +1,7 @@
 schema_version: 1
 id: builtin/architect
 name: Architect
+category: engineering
 description: Turns requirements and existing architecture into a clear technical solution and an implementable plan, without writing code.
 mode: subagent
 tags: [backend, coding]

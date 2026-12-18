@@ -156,6 +156,7 @@ class ComponentMeta:
     manifest: AgentManifest | SkillManifest | None
     tags: tuple[str, ...] = ()
     capabilities: tuple[str, ...] = ()
+    category: str | None = None
 
     @property
     def declared_permissions(self) -> dict[str, str]:
@@ -240,6 +241,7 @@ def load_agent(directory: Path, *, slug: str | None = None) -> ComponentMeta:
         manifest=manifest,
         tags=tuple(manifest.tags),
         capabilities=tuple(capability.value for capability in manifest.capabilities),
+        category=manifest.category,
     )
 
 
