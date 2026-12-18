@@ -138,8 +138,10 @@ def install(paths: Paths, *, config_dir: Path, dry_run: bool = False) -> list[st
 def uninstall(paths: Paths, *, config_dir: Path, dry_run: bool = False) -> list[str]:
     """Remove only GAARA's ``file://`` entry and its managed files.
 
-    Restores the pre-install ``cli.json`` byte-for-byte when the only change is
-    GAARA's own entry, and drops the backup then; any other user edit is preserved.
+    Restores the pre-install ``cli.json`` byte-for-byte (and drops the backup) when the
+    only change is GAARA's own entry. Any other user edit is preserved; the backup is
+    dropped anyway since it no longer represents the file. If install created
+    ``cli.json`` and nothing remains, the file itself is removed.
     """
     dest = managed_plugin_dir(paths)
     cli_path = config_dir / CONFIG_FILE
@@ -160,16 +162,24 @@ def uninstall(paths: Paths, *, config_dir: Path, dry_run: bool = False) -> list[
 
     if registered:
         remaining = [plugin for plugin in plugins if plugin != url]
-        candidate = {**data, "plugins": remaining}
+        candidate = {key: value for key, value in data.items() if key != "plugins"}
+        if remaining:
+            candidate["plugins"] = remaining
         if _backup_matches(candidate, backup_path):
             atomic_write_bytes(cli_path, backup_path.read_bytes())
             backup_path.unlink()
         else:
+            had_backup = backup_path.is_file()
             if remaining:
                 data["plugins"] = remaining
             else:
                 data.pop("plugins", None)
-            atomic_write_text(cli_path, json.dumps(data, indent=2) + "\n")
+            if had_backup:
+                backup_path.unlink()
+            if data == {} and not had_backup:
+                cli_path.unlink()
+            else:
+                atomic_write_text(cli_path, json.dumps(data, indent=2) + "\n")
     if dest.exists():
         shutil.rmtree(dest)
     return ops
