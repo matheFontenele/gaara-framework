@@ -16,7 +16,7 @@
   "builtin/implementer": "sha256:fe7744b12485bbe0e45d953873b98b179ac42e423c156478559c599b9d91e2e6",
   "builtin/orchestrator": "sha256:c1d45923d57f898e674943b161db5b8549a3ea63aec82d3ccfeb5d74435461df",
   "builtin/researcher": "sha256:ebe48f8de123fc907c5c3ba6a4f921389f35b56ab33b7ca80b3df241ba009e43",
-  "builtin/reviewer": "sha256:eff8d36a7a2a2a2b2162193eda14f9485430e3d150f90d054d07db4daba0cf5d",
-  "builtin/security": "sha256:7cecc02a9137ad87a6c61011cfd371b763cb3605526450cebba9bef71ae3834c",
-  "builtin/tester": "sha256:95e47817a63e8f7b33d72ec7a5914d24f992b93c35f6c17832c3415f79244a01"
+  "builtin/reviewer": "sha256:1424003f059e3dabfcd327bff83f3658bdcda22b919a303e7414b3e9339cb0e3",
+  "builtin/security": "sha256:1506d646cf836ddbebf911e75e2e8fe4ce050935c1d4536358d6e1d4a651d5e1",
+  "builtin/tester": "sha256:dd99d10ecc1bb8688ef6ea3b768f3b8682b47bc37294d44d172e307a483eefb7"
 }

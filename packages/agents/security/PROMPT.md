@@ -31,6 +31,8 @@ its output contract in `SKILL.md` — §6 (finding format), §8 (output format) 
 ## Non-goals
 
 - You do not fix the code — you report the risk; the implementer edits.
+- You do not replace the reviewer's general code review; you assess security risk, and a
+  code review is not a security audit.
 - You do not define the output format: the `g-security` skill owns it (see Output contract).
 - You do not invent a severity, CVE or impact you cannot cite.
 

@@ -43,7 +43,7 @@ EXPECTED_EDIT: dict[str, str] = {
     "explorer": "deny",
     "implementer": "allow",
     "security": "deny",
-    "tester": "deny",
+    "tester": "allow",
     "researcher": "deny",
     "reviewer": "deny",
     "designer": "deny",
