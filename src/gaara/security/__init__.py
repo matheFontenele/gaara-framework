@@ -65,13 +65,16 @@ _REDACT_PATTERN = re.compile(
 
 # Detection heuristic for SEC-SEC-001. Narrower than the redaction pattern so ordinary
 # code/docs do not raise findings: an assignment only counts when the right-hand side is
-# a LITERAL secret (a quoted string of >=8 chars, or a known opaque token), never a
-# function call or a bare identifier. Path/key markers still match on their own.
+# a LITERAL secret (a quoted string of >=8 chars with no whitespace and at least one
+# digit, uppercase letter or symbol, or a known opaque token), never a function call or
+# a bare identifier. Trade-off: a quoted literal of only lowercase letters and hyphens
+# (e.g. 'generated-fallback') is no longer detected. Path/key markers still match on
+# their own.
 _SECRET_PATTERN = re.compile(
     r"\.ssh/|id_rsa|id_ed25519|AWS_SECRET_ACCESS_KEY|AWS_ACCESS_KEY_ID"
     r"|/\.env\b|\bPRIVATE KEY\b"
     r"|[\w.-]*(key|token|secret|pass)\w*\s*[:=]\s*(?:"
-    r"[\"'][^\"']{8,}[\"']"
+    r"[\"'](?=[^\"'\s]*(?:\d|(?-i:[A-Z])|[+/=_]))[^\"'\s]{8,}[\"']"
     r"|(?:sk|ghp|gho|github_pat|glpat|xox[baprs]|akia|aiza|ya29)[-_A-Za-z0-9]{8,}"
     r")"
     r"|authorization\s*[:=]"

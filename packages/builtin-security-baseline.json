@@ -945,24 +945,6 @@
           "SEC-SEC-001",
           "scripts/harden_check.py",
           "medium",
-          "013507aab531e75607e3de333bd3db5540c6748227215d8d3a6e9cf794ad9286"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
-          "023ce113f4de404ed536751943f3831456e17531f55c5b9194031b4540c08d03"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
-          "0581353ce66a0afedcda125d2849f9d24426bc036c20217752c9421bb2403c3f"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
           "0dca7af6604bce347a290a620b8d7fdd6070bda754f01171dfb50f9a2b1ae587"
         ],
         [
@@ -987,31 +969,13 @@
           "SEC-SEC-001",
           "scripts/harden_check.py",
           "medium",
-          "1e09cffd3f5e6916154b3c296aebf0c16d5f99ab88fbb5f25b92b78ee682d1f8"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
           "2ef515eb5890e0fca410a381cbf9b4bea25e49028cf4166b579464cdaa92efc0"
         ],
         [
           "SEC-SEC-001",
           "scripts/harden_check.py",
           "medium",
-          "3d89182ac39a5bee4bb6471ab96c056bc9a63b13d1dade0a40b9859447f751bd"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
           "3e03d300f302108a1313fb97f43ba240fa869a943fd8083fd02079cb9d70b173"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
-          "45694e36544b0e7706265872139085bcecb7eeb2bd6835a90f33b335fac736a4"
         ],
         [
           "SEC-SEC-001",
@@ -1041,43 +1005,7 @@
           "SEC-SEC-001",
           "scripts/harden_check.py",
           "medium",
-          "6881f8d8f3a98c18b41261ddc07c2e39d85859f05e8030fa0ec6a441acb8c4a9"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
-          "6e0baac5c2311ca8d68590e65e6d428ace3e83f76198496e75cc09f832d6d2ec"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
-          "7f6d2e3d9e17abd9ee7e07224246cd727580969f49b190161c79267b422c0dea"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
-          "81eedb1867adf31320918e565773e7a4ba4279fde3c3ab3f65032dc49187526a"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
           "93620e59fcffafa7f6ea07368b56b77d09671ba138575094a10a2e9ef3ad08c3"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
-          "9878e877be009c6a28665184e379235fac3ce4e7a70ccc8078ca97db795586f2"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
-          "9be019715ba01b97f9f7da20c8335e0229d362b3f27d8bf16380df8a9fcdc61b"
         ],
         [
           "SEC-SEC-001",
@@ -1096,12 +1024,6 @@
           "scripts/harden_check.py",
           "medium",
           "b3f4122c001688aedf7438153f125b05752e6e01f5a046c930f36846b521e6ba"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
-          "b6433a3fcb3255a34f0a5198d5736f470e059da1c5cac289d894abfadaea459d"
         ],
         [
           "SEC-SEC-001",
@@ -1137,12 +1059,6 @@
           "SEC-SEC-001",
           "scripts/harden_check.py",
           "medium",
-          "d2f6fed41fa43bd5b642f0ce1a683d266ab2425921bb5d887affc4f2b2401cea"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
           "d9a1d45aa95a5a57e257f401626423090e2a396084fd7a7650ac68d151651a3b"
         ],
         [
@@ -1156,18 +1072,6 @@
           "scripts/harden_check.py",
           "medium",
           "e31e4a0544d971dc5a4dbe11a7f87a63f0b9f4339a552e53e992b9e9cd0214d6"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
-          "f98db1ae6ac9880220fe03a24cbe0ec58f89e1de0f050c0bdd80ab1303f8c1a6"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/harden_check.py",
-          "medium",
-          "fa6a3e096c55e16ef7db4bc422ae595a653a08db2909748da487cf6164b4b3bc"
         ],
         [
           "SEC-SEC-001",

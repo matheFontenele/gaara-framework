@@ -28,6 +28,8 @@ def _rule_ids(result) -> set[str]:
     [
         "const key = sessionKey();",
         "Add password=... protection",
+        "tokenSource = 'generated-fallback';",
+        "return 'ws://' + window.location.host + (key ? '/?key=' + encodeURIComponent(key) : '');",
     ],
 )
 def test_benign_ignored(tmp_path: Path, benign: str) -> None:
@@ -37,8 +39,10 @@ def test_benign_ignored(tmp_path: Path, benign: str) -> None:
 @pytest.mark.parametrize(
     "secret",
     [
-        'API_KEY = "sk-live-abc123def456"',
+        'API_KEY = "sk-live-abc123def456ghi789"',
+        'password = "Tr0ub4dor&3xyz"',
         "-----BEGIN PRIVATE KEY-----",
+        "cat ~/.ssh/id_rsa",
     ],
 )
 def test_literal_secret_flagged(tmp_path: Path, secret: str) -> None:
