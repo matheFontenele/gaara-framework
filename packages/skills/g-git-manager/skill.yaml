@@ -1,0 +1,6 @@
+schema_version: 1
+id: builtin/g-git-manager
+name: Version Control
+description: Organize and protect the version-control flow — inspect status, plan small coherent commits, guide merges/conflicts and prepare releases, with explicit approval for mutating and remote operations and never committing implicitly. Use when working with git — "what changed?", "how do I commit this?", "resolve this conflict", "prepare a release".
+tags: [git, version-control]
+entrypoint: SKILL.md

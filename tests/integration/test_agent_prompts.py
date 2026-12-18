@@ -20,6 +20,8 @@ AGENTS = [
     "tester",
     "debugger",
     "security",
+    "architect",
+    "git-manager",
 ]
 
 REQUIRED_SECTIONS = ("## Skill", "## Non-goals", "## Output contract")

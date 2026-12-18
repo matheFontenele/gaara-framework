@@ -1,0 +1,6 @@
+schema_version: 1
+id: builtin/g-architect
+name: Architecture Design
+description: Turn requirements and existing code into a clear technical solution, options and trade-offs, and an implementable plan — without writing code. Use when designing before implementing — "how should we structure this?", "what are the options?", "which architecture fits?". Read-only; hands the implementer a plan.
+tags: [backend, coding]
+entrypoint: SKILL.md

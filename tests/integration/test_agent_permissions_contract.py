@@ -118,3 +118,26 @@ def test_skill_rules(host_agents) -> None:
         assert allowed == [{"action": "skill", "resource": f"g-{slug}", "effect": "allow"}], (
             f"{slug}: ambiguous skill allow rules: {allowed}"
         )
+
+
+def test_catalog_agents_least_privilege(paths, monkeypatch) -> None:
+    """Catalog agents are opt-in: enabling them materializes read-only host agents."""
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    runner = CliRunner()
+    initialized = runner.invoke(app, ["init", "--starter"])
+    assert initialized.exit_code == 0, initialized.stdout
+
+    for slug in ("architect", "git-manager"):
+        enabled = runner.invoke(app, ["agent", "enable", f"builtin/{slug}", "--yes"])
+        assert enabled.exit_code == 0, enabled.stdout
+
+    installed = runner.invoke(app, ["install", "--host", "opencode"])
+    assert installed.exit_code == 0, installed.stdout
+
+    for slug in ("architect", "git-manager"):
+        rules = _rules(slug)
+        assert _has(rules, "edit", "*", "deny"), f"{slug}: edit must deny"
+        assert _has(rules, "subagent", "*", "deny"), f"{slug}: subagent must deny"
+        assert _has(rules, "shell", "*", "ask"), f"{slug}: shell must ask"
+        for action in ("webfetch", "websearch"):
+            assert _has(rules, action, "*", "deny"), f"{slug}: {action} must deny"

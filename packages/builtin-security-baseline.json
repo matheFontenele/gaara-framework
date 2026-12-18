@@ -1,6 +1,17 @@
 {
   "schema_version": 1,
   "components": {
+    "builtin/architect": {
+      "digest": "sha256:25b7ef57c89dfcfdcb668c68bedbd68a2640ed517f27cc3b81d2562c02f2ff69",
+      "findings": [
+        [
+          "SEC-AGT-001",
+          "agent.yaml",
+          "medium",
+          "ce635c4eabff5e4f56dba8fb1e39ca235530aa2b6b18533eef1af3862016c577"
+        ]
+      ]
+    },
     "builtin/debugger": {
       "digest": "sha256:06062e3f56879682cd4bb663ed9d0edcedf3399630df8d3c21dcf51b7ca6acf6",
       "findings": [
@@ -1139,6 +1150,17 @@
           "scripts/secrets_scan.py",
           "medium",
           "c1f944bec3b83001335878e86a6b0f0de9fb60f16689d8adcaa688ab127bce10"
+        ]
+      ]
+    },
+    "builtin/git-manager": {
+      "digest": "sha256:f29ec1aa5094b4cb3a4cda643bc956961397450bd6ef0231fc7fe22003982a74",
+      "findings": [
+        [
+          "SEC-AGT-001",
+          "agent.yaml",
+          "medium",
+          "ce635c4eabff5e4f56dba8fb1e39ca235530aa2b6b18533eef1af3862016c577"
         ]
       ]
     },
