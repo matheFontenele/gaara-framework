@@ -63,22 +63,35 @@ _REDACT_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# A bearer/authorization value must look like an opaque token, not prose, a placeholder
+# or an interpolation expression (``${API_KEY}``, ``<token>``, ``your-token``).
+_BEARER_VALUE = (
+    r"(?![<{$])"
+    r"(?!(?:token|your|xxx|example|placeholder))"
+    r"[A-Za-z0-9._~+/=-]{20,}"
+)
+
 # Detection heuristic for SEC-SEC-001. Narrower than the redaction pattern so ordinary
 # code/docs do not raise findings: an assignment only counts when the right-hand side is
 # a LITERAL secret (a quoted string of >=8 chars with no whitespace and at least one
-# digit, uppercase letter or symbol, or a known opaque token), never a function call or
-# a bare identifier. Trade-off: a quoted literal of only lowercase letters and hyphens
-# (e.g. 'generated-fallback') is no longer detected. Path/key markers still match on
+# digit, uppercase letter or symbol, or a known opaque token), never a function call,
+# interpolation or a path/URL, and a bare identifier. Authorization/Bearer only count
+# with a credential-looking value (opaque token or Basic base64). Trade-off: a quoted
+# literal of only lowercase letters and hyphens (e.g. 'generated-fallback') and
+# placeholders of 5-19 chars are no longer detected. Path/key markers still match on
 # their own.
 _SECRET_PATTERN = re.compile(
     r"\.ssh/|id_rsa|id_ed25519|AWS_SECRET_ACCESS_KEY|AWS_ACCESS_KEY_ID"
     r"|/\.env\b|\bPRIVATE KEY\b"
     r"|[\w.-]*(key|token|secret|pass)\w*\s*[:=]\s*(?:"
-    r"[\"'](?=[^\"'\s]*(?:\d|(?-i:[A-Z])|[+/=_]))[^\"'\s]{8,}[\"']"
+    r"[\"'](?=[^\"'\s]*(?:\d|(?-i:[A-Z])|[+/=_]))"
+    r"(?![^\"'\s]*(?:\$\{|\$\(|\$[A-Za-z_]))(?!(?:[~.]{0,2}/|https?://))"
+    r"[^\"'\s]{8,}[\"']"
     r"|(?:sk|ghp|gho|github_pat|glpat|xox[baprs]|akia|aiza|ya29)[-_A-Za-z0-9]{8,}"
     r")"
-    r"|authorization\s*[:=]"
-    r"|bearer\s+\S+",
+    r"|authorization\s*[:=]\s*[\"']?\s*(?:basic\s+[A-Za-z0-9+/=]{16,}"
+    r"|(?:bearer|token)\s+" + _BEARER_VALUE + r")"
+    r"|bearer\s+" + _BEARER_VALUE,
     re.IGNORECASE,
 )
 

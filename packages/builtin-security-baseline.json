@@ -63,17 +63,6 @@
         ]
       ]
     },
-    "builtin/g-reviewer": {
-      "digest": "sha256:1f668afffdb43c25497e0fe110d64c4d57fca5b0a65fe34b2725dbf40ab1f3ff",
-      "findings": [
-        [
-          "SEC-SEC-001",
-          "references/checklists.md",
-          "medium",
-          "d862494f379814379d586f2f16301265f4d8955944987e6f76231e386e566151"
-        ]
-      ]
-    },
     "builtin/g-security": {
       "digest": "sha256:5732019dfce6fbfcf046af330ec22b822abcc646b2c13c97411d9891fe6dac3e",
       "findings": [
@@ -871,12 +860,6 @@
         ],
         [
           "SEC-SEC-001",
-          "SKILL.md",
-          "medium",
-          "9c81ce2af6db5687e6ad8c7f4bec233aad6a38c4c8a50e5e900ba93ef8d9d6c4"
-        ],
-        [
-          "SEC-SEC-001",
           "references/detection-playbook.md",
           "medium",
           "23cc4fc4a2265eee3fc173a7f0fbc50f25b1899a710831aeb8c38ae9c4ead0d6"
@@ -934,12 +917,6 @@
           "scripts/f2b_guard.py",
           "medium",
           "95b81c79977f643fe1dc351ddf28ea0ff8312a88923bac3fc900b0e667b29908"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/f2b_guard.py",
-          "medium",
-          "c7f4868ecf36f5b103c02e089a6f25d590fe4a0d6f7af8965496783d9f65dc45"
         ],
         [
           "SEC-SEC-001",
@@ -1090,12 +1067,6 @@
           "scripts/log_triage.py",
           "medium",
           "95b81c79977f643fe1dc351ddf28ea0ff8312a88923bac3fc900b0e667b29908"
-        ],
-        [
-          "SEC-SEC-001",
-          "scripts/log_triage.py",
-          "medium",
-          "c7f4868ecf36f5b103c02e089a6f25d590fe4a0d6f7af8965496783d9f65dc45"
         ],
         [
           "SEC-SEC-001",
