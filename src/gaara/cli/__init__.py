@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import NoReturn
 
 import typer
+import yaml
 from rich.console import Console
 from rich.table import Table
 
@@ -59,6 +60,10 @@ project_app = typer.Typer(
 profile_app = typer.Typer(
     help="Inspect and validate effective profiles (global → project).", no_args_is_help=True
 )
+team_app = typer.Typer(
+    help="List, inspect and copy shipped team presets into global profiles.",
+    no_args_is_help=True,
+)
 plugin_app = typer.Typer(
     help="Install the GAARA OpenCode panel plugin (opt-in; edits host config).",
     no_args_is_help=True,
@@ -75,6 +80,7 @@ agent_app.add_typer(skills_app, name="skills")
 agent_app.add_typer(model_app, name="model")
 app.add_typer(project_app, name="project")
 app.add_typer(profile_app, name="profile")
+app.add_typer(team_app, name="team")
 app.add_typer(plugin_app, name="plugin")
 
 console = Console()
@@ -343,6 +349,26 @@ def _shipped_profile(name: str) -> Path | None:
         return None
     path = root / "profiles" / f"{name}.yaml"
     return path if path.is_file() else None
+
+
+def _shipped_presets() -> list[tuple[str, Path]]:
+    """Sorted ``(name, path)`` for every shipped team preset profile."""
+    root = builtin.package_root()
+    if root is None:
+        return []
+    directory = root / "profiles"
+    if not directory.is_dir():
+        return []
+    return [(path.stem, path) for path in sorted(directory.glob("*.yaml")) if path.is_file()]
+
+
+def _parse_preset(path: Path) -> profiles.Profile:
+    """Parse a shipped preset profile; exit on invalid content."""
+    try:
+        return profiles.parse_profile(path.read_text(encoding="utf-8"), scope="global", path=path)
+    except (profiles.ProfileError, OSError) as error:
+        console.print(f"[red]invalid preset[/red] {path}: {error}")
+        raise typer.Exit(EXIT_VALIDATION) from error
 
 
 def _backup_profile(paths: Paths, name: str) -> Path | None:
@@ -956,19 +982,15 @@ def _component_table(
     table.add_column("state", no_wrap=True)
     table.add_column("audit", no_wrap=True)
     table.add_column("enabled", no_wrap=True)
-    agents = any(component.kind == Kind.agent.value for component in components)
-    if agents:
-        table.add_column("category", no_wrap=True)
+    table.add_column("category", no_wrap=True)
     for component in components:
-        row = [
+        table.add_row(
             component.id,
             "snapshotted" if component.digest else component.lifecycle,
             _audit_label(component.audit_status),
             "yes" if component.id in enabled_ids else "no",
-        ]
-        if agents:
-            row.append(_agent_category(paths, component) or "-")
-        table.add_row(*row)
+            _agent_category(paths, component) or "-",
+        )
     return table
 
 
@@ -2560,6 +2582,191 @@ def profile_refresh(
     if backup is not None:
         console.print(f"backup: {backup}")
     console.print(f"[green]refreshed[/green] {name}")
+
+
+@team_app.command("list")
+def team_list(
+    json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
+) -> None:
+    """List shipped team presets (copyable profile templates)."""
+    presets = _shipped_presets()
+    if not presets:
+        if json_output:
+            console.print("[]", soft_wrap=True)
+        else:
+            console.print("[dim]nenhum preset de equipe encontrado[/dim]")
+        return
+
+    rows: list[tuple[str, str, list[str], list[str]]] = []
+    for preset_name, preset_path in presets:
+        profile = _parse_preset(preset_path)
+        description = profile.description or "(sem descrição)"
+        agents = sorted(cid for cid, on in profile.agents.items() if on)
+        skills = sorted(cid for cid, on in profile.skills.items() if on)
+        rows.append((preset_name, description, agents, skills))
+
+    if json_output:
+        console.print(
+            json.dumps(
+                [
+                    {
+                        "name": preset_name,
+                        "description": description,
+                        "agents": agents,
+                        "skills": skills,
+                        "count": len(agents),
+                    }
+                    for preset_name, description, agents, skills in rows
+                ]
+            ),
+            soft_wrap=True,
+        )
+        raise typer.Exit(0)
+
+    table = Table(title="Team presets")
+    table.add_column("name", no_wrap=True)
+    table.add_column("description")
+    table.add_column("agents", no_wrap=True)
+    table.add_column("skills", no_wrap=True)
+    for preset_name, description, agents, skills in rows:
+        label = f"{preset_name} *" if preset_name == "starter" else preset_name
+        table.add_row(label, description, str(len(agents)), str(len(skills)))
+    console.print(table)
+    console.print("[dim]* = starter legado (equipe completa original)[/dim]")
+
+
+@team_app.command("show")
+def team_show(
+    preset: str = typer.Argument(..., help="Shipped preset name (e.g. development)."),
+) -> None:
+    """Show a team preset's objective, agents, categories and skills."""
+    paths = _paths()
+    preset_path = _shipped_profile(preset)
+    if preset_path is None:
+        available = ", ".join(name for name, _ in _shipped_presets()) or "none"
+        console.print(f"[red]preset not found:[/red] {preset} (available: {available})")
+        raise typer.Exit(EXIT_USAGE)
+
+    profile = _parse_preset(preset_path)
+    description = profile.description or "(sem descrição)"
+    console.print(f"preset: {profile.name}")
+    console.print(f"description: {description}")
+
+    table = Table(title="Agentes")
+    table.add_column("agent", no_wrap=True)
+    table.add_column("category", no_wrap=True)
+    table.add_column("skills")
+    for agent_id in sorted(profile.agents):
+        component = registry.resolve(paths, agent_id, None)
+        category = _agent_category(paths, component) if component is not None else None
+        assigned = profile.assignments.get(agent_id, [])
+        table.add_row(agent_id, category or "community", ", ".join(assigned) or "-")
+    console.print(table)
+
+    skills = sorted(profile.skills)
+    console.print(f"skills ({len(skills)}): {', '.join(skills) if skills else '-'}")
+    if profile.assignments:
+        assignments = Table(title="Atribuições")
+        assignments.add_column("agent", no_wrap=True)
+        assignments.add_column("skills")
+        for agent_id in sorted(profile.assignments):
+            assignments.add_row(agent_id, ", ".join(profile.assignments[agent_id]) or "-")
+        console.print(assignments)
+    else:
+        console.print("[dim]sem atribuições[/dim]")
+
+
+@team_app.command("apply")
+def team_apply(
+    preset: str = typer.Argument(..., help="Shipped preset name (e.g. development)."),
+    name: str = typer.Option(..., "--name", help="New global profile name (slug)."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show the summary without writing."),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Create the profile without prompting."),
+) -> None:
+    """Copy a team preset into a new global profile (never overwrites)."""
+    paths = _paths()
+    preset_path = _shipped_profile(preset)
+    if preset_path is None:
+        available = ", ".join(name for name, _ in _shipped_presets()) or "none"
+        console.print(f"[red]preset not found:[/red] {preset} (available: {available})")
+        raise typer.Exit(EXIT_USAGE)
+
+    try:
+        profiles._validate_name(name)
+    except profiles.ProfileError as error:
+        console.print(f"[red]{error.code}[/red]: {error}")
+        raise typer.Exit(EXIT_USAGE) from error
+
+    target = profiles.global_profile_path(paths, name)
+    if (
+        name in _profile_names(paths)
+        or target.exists()
+        or profiles._name_collides_case_insensitively(paths, name)
+    ):
+        console.print(f"[red]profile already exists:[/red] {name}")
+        raise typer.Exit(EXIT_CONFLICT)
+
+    profile = _parse_preset(preset_path)
+    known = resolver.known_components(paths, None)
+    referenced = set(profile.agents) | set(profile.skills) | set(profile.assignments)
+    for assigned in profile.assignments.values():
+        referenced.update(assigned)
+    referenced.update(profile.models)
+    unknown = sorted(component_id for component_id in referenced if component_id not in known)
+    if unknown:
+        console.print(f"[red]preset references unknown components:[/red] {', '.join(unknown)}")
+        raise typer.Exit(EXIT_VALIDATION)
+
+    agents = sorted(component_id for component_id, on in profile.agents.items() if on)
+    skills = sorted(component_id for component_id, on in profile.skills.items() if on)
+    summary = (
+        f"will create profile {name} from preset {preset} with {len(agents)} agents/"
+        f"{len(skills)} skills at {target}"
+    )
+    if dry_run:
+        console.print(f"[yellow]dry-run[/yellow]: {summary}")
+        return
+    if not yes:
+        console.print(summary)
+        if not sys.stdin.isatty():
+            console.print("[dim]pass --yes to create[/dim]")
+            return
+        if not typer.confirm(f"Create profile {name} from preset {preset}?", default=False):
+            console.print("aborted; nothing created")
+            raise typer.Exit(0)
+
+    raw = yaml.safe_load(preset_path.read_text(encoding="utf-8"))
+    raw["profile"]["name"] = name
+    new_text = yaml.safe_dump(raw, sort_keys=False, allow_unicode=True)
+    with file_lock(paths.locks_dir / "profile.lock"):
+        atomic_write_text(target, new_text)
+    if _shipped_profile(name) is not None:
+        _record_shipped_profile(paths, name, preset_path)
+
+    for component_id in agents:
+        if component_id.startswith("builtin/"):
+            _enable(
+                paths,
+                component_id,
+                yes=True,
+                strict=profile.policy.strict,
+                project_root=None,
+                noun="agent",
+                profile=name,
+            )
+    for component_id in skills:
+        if component_id.startswith("builtin/"):
+            _enable(
+                paths,
+                component_id,
+                yes=True,
+                strict=profile.policy.strict,
+                project_root=None,
+                noun="skill",
+                profile=name,
+            )
+    console.print(f"[green]created[/green] profile {name} from preset {preset}")
+    console.print(f"[dim]next:[/dim] `gaara profile use {name}` then `gaara install`")
 
 
 def _apply_to_host(paths: Paths, project_root: Path | None, name: str) -> int:

@@ -1,0 +1,76 @@
+schema_version: 1
+profile:
+  name: full-stack
+  host: opencode
+  description: "Projetos completos: frontend, backend, interface, manutenção e documentação."
+policy:
+  strict: false
+  scanner_enabled: true
+  limits:
+    max_files: 500
+    max_total_bytes: 26214400
+    max_file_bytes: 5242880
+    max_depth: 12
+agents:
+  builtin/orchestrator:
+    enabled: true
+  builtin/explorer:
+    enabled: true
+  builtin/architect:
+    enabled: true
+  builtin/implementer:
+    enabled: true
+  builtin/tester:
+    enabled: true
+  builtin/reviewer:
+    enabled: true
+  builtin/security:
+    enabled: true
+  builtin/designer:
+    enabled: true
+  builtin/debugger:
+    enabled: true
+  builtin/docs-writer:
+    enabled: true
+skills:
+  builtin/g-orchestrator:
+    enabled: true
+  builtin/g-explorer:
+    enabled: true
+  builtin/g-architect:
+    enabled: true
+  builtin/g-implementer:
+    enabled: true
+  builtin/g-tester:
+    enabled: true
+  builtin/g-reviewer:
+    enabled: true
+  builtin/g-security:
+    enabled: true
+  builtin/g-designer:
+    enabled: true
+  builtin/g-debugger:
+    enabled: true
+  builtin/g-docs-writer:
+    enabled: true
+assignments:
+  builtin/orchestrator:
+    skills: [builtin/g-orchestrator]
+  builtin/explorer:
+    skills: [builtin/g-explorer]
+  builtin/architect:
+    skills: [builtin/g-architect]
+  builtin/implementer:
+    skills: [builtin/g-implementer]
+  builtin/tester:
+    skills: [builtin/g-tester]
+  builtin/reviewer:
+    skills: [builtin/g-reviewer]
+  builtin/security:
+    skills: [builtin/g-security]
+  builtin/designer:
+    skills: [builtin/g-designer]
+  builtin/debugger:
+    skills: [builtin/g-debugger]
+  builtin/docs-writer:
+    skills: [builtin/g-docs-writer]
