@@ -174,3 +174,39 @@ runtime de agentes. Se um requisito exigir isso, primeiro provar com arquivo.
   declarada.
 - Teste de reprodutibilidade: mesma entrada ⇒ byte-idêntico, exceto `generated_at`
   (injetável para teste).
+
+## 9. Fronteira catálogo → perfil → host
+
+O pacote builtin (`packages/`) é a fonte do catálogo. Um componente percorre três estados
+distintos, que não devem ser tratados como equivalentes:
+
+1. **disponível no catálogo:** descoberto (builtin ou local) e pode ser adicionado.
+2. **habilitado no perfil:** o usuário o incluiu na equipe ativa (`enabled` no perfil
+   global ativo — fonte única de verdade).
+3. **materializado no host:** o artefato foi gerado no OpenCode pelo `install`.
+
+Os novos itens de catálogo (`architect`, `git-manager`, `g-architect`, `g-git-manager`)
+seguem a mesma fronteira: são descobertos a partir de `packages/`, mas **não** são
+habilitados automaticamente. O perfil `starter` continua com seus 10 agentes + 10 skills;
+os novos agentes entram pelo preset `development`/`full-stack` ou por
+`gaara agent enable`.
+
+## 10. Fluxo de delegação efetiva
+
+O Orchestrator declara o escopo de delegação em `routing.delegates_to` (allowlist). No
+`install`, o resolver intersecciona essa allowlist com os agentes habilitados no perfil
+efetivo e com os agentes materializados no mesmo install:
+
+```
+delegáveis = routing.delegates_to ∩ habilitados no perfil ∩ materializados no host
+```
+
+O resultado é emitido ao OpenCode v2.2.0 como regras de permissão do agente orchestrator:
+uma regra curinga `action: subagent, resource: "*", effect: deny` seguida de uma regra
+`allow` por host id de cada delegado efetivo (a última regra que casa vence).
+
+- Agente declarado mas desabilitado ⇒ `delegates_to_disabled` (aviso, não erro; `--strict`
+  escala).
+- Agente declarado mas inexistente ⇒ `delegates_to_missing` (fatal, rc 2).
+- Agente desabilitado nunca recebe delegação; agente habilitado mas não materializado não
+  é anunciado como pronto.

@@ -9,8 +9,31 @@ until they are cut into a release.
 
 ### Added
 
-- `gaara usage --all`: by default `gaara usage` now lists only GAARA-managed agents
-  (`gaara-*`); `--all` includes every agent in the OpenCode DB. JSON adds `only_managed`.
+- Catalog: `builtin/architect` (engineering) and `builtin/git-manager` (operations)
+  added to the builtin pack with `agent.yaml`, `PROMPT.md` and default skills
+  `g-architect`/`g-git-manager` (with `references/`), bringing the pack to 12 agents +
+  12 skills. The shipped `starter` profile is unchanged (10 agents + 10 skills).
+- Categories: optional, slug-validated `category` field in `agent.yaml`
+  (`orchestration`→coordination, `engineering`, `quality`, `security`, `interface`,
+  `research`, `operations`, fallback `community`); `category: null` for skills. Exposed
+  in `gaara list --json` (`"category"`) and the list table, and used by the OpenCode
+  plugin sidebar (fixed order coordination, engineering, quality, security, interface,
+  research, operations, community).
+- Team presets + CLI: `minimal` (4 agents), `development` (7), `full-stack` (10) in
+  `packages/profiles/`; `gaara team list|show <preset>|apply <preset> --name <new>
+  [--dry-run] [--yes]` copies a preset into a new global profile without activating it.
+- Effective delegation: the orchestrator's delegatable allowlist is
+  `routing.delegates_to` ∩ enabled ∩ materialized, emitted to OpenCode v2.2.0 as
+  `subagent` rules (`resource: "*"` deny followed by per-host-id allow rules).
+  `delegates_to_disabled` is a non-fatal warning (`--strict` escalates); `gaara validate`
+  on stock starter prints it for `architect`/`git-manager` and exits 0.
+- Tester: `write: allow` + `shell: ask` (emitted as `edit: allow` in the host artifact).
+- Plugin: new `gaara_team` slash command (show/apply a preset as a new profile; apply
+  prompts for the profile name); disabling an agent that another enabled agent delegates
+  to warns: "Outros agentes delegam a ele: …".
+- `gaara list --json`: agent entries gain `"delegates_to": [...]`; `category` was already
+  present.
+
 
 ## [0.2.0] - 2026-12-15
 

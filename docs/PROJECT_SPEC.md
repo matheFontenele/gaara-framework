@@ -37,24 +37,51 @@ Não é: runtime de agentes, marketplace, backend, sandbox.
 
 Dentro: Core Python 3.12+ (Linux), CLI, descoberta drop-in, snapshots content-addressed,
 Security Engine estático, perfis globais/projeto, trust de projeto, adapter OpenCode v2
-com dry-run/idempotência/uninstall/drift, starter pack de 5 agentes e 5 skills,
-golden tests estruturais + suíte LLM sob demanda.
+com dry-run/idempotência/uninstall/drift, catálogo oficial de 12 agentes + 12 skills
+(`g-*`), perfil `starter` mantido com 10 agentes + 10 skills, perfis de equipe prontos
+(`minimal`, `development`, `full-stack`), categorias de apresentação e delegação efetiva
+do Orchestrator. golden tests estruturais + suíte LLM sob demanda.
 
 Fora: registry/marketplace, backend/contas, website, outros hosts, runtime próprio,
-sandbox, macOS/Windows, atualização remota/rollback, overrides/forks, tradutor PT→EN.
+sandbox, macOS/Windows, atualização remota/rollback, overrides/forks, tradutor PT→EN,
+especializações futuras (DevOps, Data Engineer, Product Analyst) não implementadas nesta
+entrega.
 
-## 5. Starter pack (vínculo obrigatório)
+## 5. Catálogo e starter pack (vínculo obrigatório)
 
-| Agente | Papel | Skill |
-|---|---|---|
-| Orchestrator | coordena e delega | — |
-| Explorer | investiga código | `codebase-research` |
-| Implementer | implementa | `coding-standards` |
-| Security | revisa segurança de apps | `gaara-security` |
-| Tester | valida | `verification`, `test-strategy` |
+O catálogo oficial embarca 12 agentes + 12 skills (`g-*`). Cada agente tem `agent.yaml`
++ `PROMPT.md`; cada skill tem `skill.yaml` + `SKILL.md`. O perfil `starter` (legado,
+inalterado) habilita 10 agentes + 10 skills.
 
-Perfis funcionais: `default` (5 agentes), `implementation` (Explorer, Implementer, Tester),
-`security-review` (Explorer, Security). Nenhuma skill órfã; nenhum perfil referencia
+| Agente | Categoria | Skill | Modo |
+|---|---|---|---|
+| orchestrator | coordination | g-orchestrator | primary |
+| explorer | engineering | g-explorer | subagent |
+| implementer | engineering | g-implementer | subagent |
+| architect | engineering | g-architect | subagent |
+| git-manager | operations | g-git-manager | subagent |
+| tester | quality | g-tester | subagent |
+| debugger | quality | g-debugger | subagent |
+| reviewer | quality | g-reviewer | subagent |
+| security | security | g-security | subagent |
+| designer | interface | g-designer | subagent |
+| researcher | research | g-researcher | subagent |
+| docs-writer | research | g-docs-writer | subagent |
+
+A coluna `category` é opcional e validada como slug; agentes sem categoria caem em
+`community`; skills reportam `category: null`.
+
+Perfis de equipe prontos em `packages/profiles/`: `starter` (10 agentes, legado, sem
+alteração), `minimal` (4: orchestrator, explorer, implementer, tester),
+`development` (7) e `full-stack` (10). CLI: `gaara team list|show <preset>|apply
+<preset> --name <novo> [--dry-run] [--yes]`; `apply` copia o preset para um novo perfil
+global sem ativá-lo.
+
+Delegação efetiva: o Orchestrator declara `routing.delegates_to` (allowlist de 11
+agentes). A lista delegável em runtime é a interseção
+`declared ∩ enabled ∩ materialized`, emitida ao OpenCode como regras `subagent`
+(`resource: "*"` deny seguido de allow por host id). `delegates_to_disabled` é aviso
+não-fatal; `--strict` escala. Nenhuma skill órfã; nenhum perfil referencia
 componente inexistente.
 
 ## 6. Critérios de aceite (derivados do plano §17)
