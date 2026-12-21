@@ -43,16 +43,18 @@ EXPECTED_EDIT: dict[str, str] = {
     "explorer": "deny",
     "implementer": "allow",
     "security": "deny",
-    "tester": "deny",
+    "tester": "allow",
     "researcher": "deny",
     "reviewer": "deny",
     "designer": "deny",
     "debugger": "deny",
     "docs-writer": "allow",
 }
-EXPECTED_SUBAGENT: dict[str, str] = {
-    slug: ("allow" if slug == "orchestrator" else "deny") for slug in AGENT_SLUGS
-}
+# Orchestrator declares a delegation scope (plan §8): its declared ``subagent: allow``
+# is narrowed to ``deny "*"`` + one allow per effective delegate (no wildcard allow).
+# The other agents declare ``subagent: deny``, so a single wildcard deny rule.
+EXPECTED_SUBAGENT: dict[str, str] = {slug: "deny" for slug in AGENT_SLUGS}
+ORCHESTRATOR_DELEGATES = tuple(slug for slug in AGENT_SLUGS if slug != "orchestrator")
 
 
 def _rules(agent_slug: str) -> list[dict[str, str]]:
@@ -95,6 +97,15 @@ def test_subagent_rules(host_agents) -> None:
         expected = EXPECTED_SUBAGENT[slug]
         assert _has(_rules(slug), "subagent", "*", expected), f"{slug}: missing subagent {expected}"
 
+    # Orchestrator keeps its effective-team allowlist after the wildcard deny.
+    rules = _rules("orchestrator")
+    allows = [
+        rule["resource"]
+        for rule in rules
+        if rule["action"] == "subagent" and rule["effect"] == "allow"
+    ]
+    assert allows == [f"gaara-{slug}" for slug in ORCHESTRATOR_DELEGATES]
+
 
 def test_shell_rules(host_agents) -> None:
     for slug in AGENT_SLUGS:
@@ -118,3 +129,26 @@ def test_skill_rules(host_agents) -> None:
         assert allowed == [{"action": "skill", "resource": f"g-{slug}", "effect": "allow"}], (
             f"{slug}: ambiguous skill allow rules: {allowed}"
         )
+
+
+def test_catalog_agents_least_privilege(paths, monkeypatch) -> None:
+    """Catalog agents are opt-in: enabling them materializes read-only host agents."""
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
+    runner = CliRunner()
+    initialized = runner.invoke(app, ["init", "--starter"])
+    assert initialized.exit_code == 0, initialized.stdout
+
+    for slug in ("architect", "git-manager"):
+        enabled = runner.invoke(app, ["agent", "enable", f"builtin/{slug}", "--yes"])
+        assert enabled.exit_code == 0, enabled.stdout
+
+    installed = runner.invoke(app, ["install", "--host", "opencode"])
+    assert installed.exit_code == 0, installed.stdout
+
+    for slug in ("architect", "git-manager"):
+        rules = _rules(slug)
+        assert _has(rules, "edit", "*", "deny"), f"{slug}: edit must deny"
+        assert _has(rules, "subagent", "*", "deny"), f"{slug}: subagent must deny"
+        assert _has(rules, "shell", "*", "ask"), f"{slug}: shell must ask"
+        for action in ("webfetch", "websearch"):
+            assert _has(rules, action, "*", "deny"), f"{slug}: {action} must deny"

@@ -29,6 +29,55 @@
   descartável) e briefing §2.5.
 - **Quem:** orquestrador.
 
+### 2026-12-21 — `starter` mantido intacto; presets são cópias independentes
+- **Decisão:** o perfil `starter` permanece com seus 10 agentes + 10 skills (legado,
+  inalterado). Novos presets (`minimal`, `development`, `full-stack`) são perfis
+  separados em `packages/profiles/`, copiados para um perfil global novo via
+  `gaara team apply`.
+- **Justificativa:** usuários que já instalaram `starter` não podem ter o significado do
+  perfil alterado silenciosamente; um `init --starter` idempotente não pode substituir
+  personalizações. Copiar o preset mantém o perfil do usuário independente do arquivo
+  embutido (atualizar o pacote não altera perfis já personalizados).
+- **Quem:** implementação de catálogo (F4), sujeita a confirmação do dono.
+
+### 2026-12-21 — `gaara team apply` copia o preset sem ativar
+- **Decisão:** `gaara team apply <preset> --name <novo>` cria
+  `<config>/profiles/<novo>.yaml` a partir do preset, valida nome e componentes, recusa
+  sobrescrever perfil existente (rc 5) e **não** troca o perfil ativo nem materializa no
+  host; o usuário roda `gaara profile use <novo>` e `gaara install` em seguida.
+- **Justificativa:** aplicar um modelo não deve mudar a equipe ativa por efeito colateral;
+  mantém o fluxo reversível e explícito (dry-run, confirmação, `--yes`).
+- **Quem:** implementação de catálogo (F4).
+
+### 2026-12-21 — Nenhum preset obrigatório; o catálogo oferece especializações
+- **Decisão:** os presets são modelos copiáveis e opcionais. O usuário pode ignorar
+  presets, montar o próprio perfil com `gaara agent enable|disable` e associar skills como
+  quiser; os agentes `architect`/`git-manager` entram no catálogo, não são habilitados
+  automaticamente em `starter`.
+- **Justificativa:** organizar o catálogo não obriga o uso de um preset nem de todos os
+  agentes; o valor está na composição e controle, não em carregar o catálogo inteiro.
+- **Quem:** implementação de catálogo (F1–F4).
+
+### 2026-12-21 — Categoria é campo opcional (slug) com fallback `community`
+- **Decisão:** `category` é opcional em `agent.yaml`, validado como slug
+  (`^[a-z0-9]+(-[a-z0-9]+)*$`); ausente ⇒ `community` na listagem. Não sobrecarrega
+  `tags` (que seguem para recomendação de skills). Skills reportam `category: null`.
+- **Justificativa:** metadado explícito e validado é mais estável que inferir grupo de
+  nomes/descrições; componente externo sem categoria continua válido.
+- **Quem:** implementação de catálogo (F3).
+
+### 2026-12-21 — Delegação efetiva: `declared ∩ enabled ∩ materialized`
+- **Decisão:** `routing.delegates_to` segue como o allowlist declarado pelo agente. A lista
+  delegável em runtime é a interseção com os agentes habilitados no perfil efetivo e
+  materializados no mesmo install; emitida ao OpenCode v2.2.0 como regra `subagent`
+  `deny "*"` + uma `allow` por host id. `delegates_to_disabled` é aviso não-fatal;
+  `--strict` escala; `delegates_to_missing` é fatal (rc 2).
+- **Justificativa:** a lista estática no prompt não pode fazer o Orchestrator chamar um
+  agente desativado; a interseção preserva compatibilidade com o manifesto e usa a
+  semântica de perfil/host já existente. Desativação intencional não invalida o perfil em
+  modo normal.
+- **Quem:** implementação de delegação (F5).
+
 ## Pendentes (dependem do dono — briefing §7)
 
 | ID | Decisão | Recomendação | Status |

@@ -277,6 +277,11 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     undeclared (derived from ``capabilities``; see :func:`_permission_effects`).
     ``skill`` rules are emitted last (most specific).
 
+    A declared delegation scope (``agent.subagent_allowlist``) replaces the ``subagent``
+    wildcard rule with ``resource: "*" effect: deny`` followed by one ``allow`` per host
+    id, in order: last matching rule wins on opencode v2.2.0, so this is the allowlist
+    idiom (verified against ``opencode debug agents``). ``skill`` stays last.
+
     The legacy ``tools:`` field is also dropped by opencode v2.2.0 (``ignored
     unsupported agent fields fields=["tools"]``); network allow/deny rides on the
     ``permissions:`` entries below, so no ``tools:`` block is emitted.
@@ -306,11 +311,25 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     # the pinned order so the output is deterministic regardless of the dict ordering.
     host_effects = _permission_effects(agent.permissions, agent.capabilities)
     for host_action in _PERMISSION_EMIT_ORDER:
-        if host_action in host_effects:
+        if host_action in host_effects and not (
+            host_action == "subagent" and agent.subagent_allowlist is not None
+        ):
             lines += [
                 f"  - action: {host_action}",
                 '    resource: "*"',
                 f"    effect: {host_effects[host_action]}",
+            ]
+    if agent.subagent_allowlist is not None:
+        lines += [
+            "  - action: subagent",
+            '    resource: "*"',
+            "    effect: deny",
+        ]
+        for host_id in agent.subagent_allowlist:
+            lines += [
+                "  - action: subagent",
+                f'    resource: "{host_id}"',
+                "    effect: allow",
             ]
     lines += [
         "  - action: skill",

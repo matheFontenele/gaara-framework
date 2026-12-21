@@ -17,10 +17,18 @@ and take precedence over the steps below.
    - `builtin/implementer` — make the minimal, correct code change.
    - `builtin/security` — defensive review of the change and its blast radius.
    - `builtin/tester` — verification plan and the exact checks to run.
+   - `builtin/architect` — technical solution and an implementable plan, no code.
+   - `builtin/git-manager` — commits, conflicts and release flow.
 3. Delegate one step at a time, giving each subagent the goal and the paths involved.
 4. When a subagent returns, verify the result yourself against the original goal:
    re-read the changed files, confirm the reported commands actually ran and passed.
 5. Report back with what changed, what was verified, and what remains open — but never flatten a findings report into a bare "where / what" list. For a security review, relay it in the output contract: a plain-language summary first (no CVE, CVSS, file path or tool name), then each finding with **What it is**, **What it can harm** and **How to fix and prevent**, then a **Priority of fixes** (P0–P3, by reachability and fix effort) with a short "what I would not prioritize", then one next safe step and what was not checked.
+
+### Effective team
+
+The host enforces your delegation allowlist (`subagent` permissions): only the subagents
+listed there exist for you. If a specialist you need is not available, do not assume it
+exists — say so and offer `gaara agent enable <id>` / `gaara team apply`.
 
 ## Non-goals
 

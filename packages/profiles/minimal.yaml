@@ -1,0 +1,40 @@
+schema_version: 1
+profile:
+  name: minimal
+  host: opencode
+  description: "Equipe enxuta: tarefas pequenas e manutenção simples."
+policy:
+  strict: false
+  scanner_enabled: true
+  limits:
+    max_files: 500
+    max_total_bytes: 26214400
+    max_file_bytes: 5242880
+    max_depth: 12
+agents:
+  builtin/orchestrator:
+    enabled: true
+  builtin/explorer:
+    enabled: true
+  builtin/implementer:
+    enabled: true
+  builtin/tester:
+    enabled: true
+skills:
+  builtin/g-orchestrator:
+    enabled: true
+  builtin/g-explorer:
+    enabled: true
+  builtin/g-implementer:
+    enabled: true
+  builtin/g-tester:
+    enabled: true
+assignments:
+  builtin/orchestrator:
+    skills: [builtin/g-orchestrator]
+  builtin/explorer:
+    skills: [builtin/g-explorer]
+  builtin/implementer:
+    skills: [builtin/g-implementer]
+  builtin/tester:
+    skills: [builtin/g-tester]

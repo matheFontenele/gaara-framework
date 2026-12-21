@@ -110,9 +110,11 @@ export function groupModelsByProvider(models) {
 
 /**
  * Parse `gaara list --json` into agent rows for the toggle picker. Keeps only
- * `kind === "agent"` entries, sorted by id. Bad/non-array JSON yields `[]`.
+ * `kind === "agent"` entries, sorted by id. `category` is passed through (the CLI
+ * already emits it, `"community"` fallback) as `entry.category ?? ""`. Bad/non-array
+ * JSON yields `[]`.
  * @param {string | undefined} jsonText
- * @returns {Array<{id: string, enabled: boolean}>}
+ * @returns {Array<{id: string, enabled: boolean, category: string}>}
  */
 export function agentRows(jsonText) {
   let data;
@@ -124,8 +126,73 @@ export function agentRows(jsonText) {
   if (!Array.isArray(data)) return [];
   return data
     .filter((entry) => entry && entry.kind === "agent" && typeof entry.id === "string")
-    .map((entry) => ({ id: entry.id, enabled: Boolean(entry.enabled) }))
+    .map((entry) => ({
+      id: entry.id,
+      enabled: Boolean(entry.enabled),
+      category: entry.category ?? "",
+    }))
     .sort((left, right) => left.id.localeCompare(right.id));
+}
+
+const CATEGORY_ORDER = [
+  "coordination",
+  "engineering",
+  "quality",
+  "security",
+  "interface",
+  "research",
+  "operations",
+  "community",
+];
+
+/**
+ * Group agent rows by category for the sidebar. Rows with an empty/absent category
+ * fall back to `"community"`. Categories sort by the fixed preference
+ * `coordination, engineering, quality, security, interface, research, operations,
+ * community`, then alphabetical for anything else. Items keep their input order.
+ * @param {Array<{id: string, enabled: boolean, category: string}>} rows
+ * @returns {Array<{category: string, items: Array<object>}>}
+ */
+export function groupByCategory(rows) {
+  if (!Array.isArray(rows)) return [];
+  const byCategory = new Map();
+  for (const row of rows) {
+    if (!row || typeof row.id !== "string") continue;
+    const category = row.category || "community";
+    const list = byCategory.get(category) ?? [];
+    list.push(row);
+    byCategory.set(category, list);
+  }
+  const rank = (category) => {
+    const index = CATEGORY_ORDER.indexOf(category);
+    return index === -1 ? CATEGORY_ORDER.length : index;
+  };
+  return [...byCategory.entries()]
+    .sort(([left], [right]) => rank(left) - rank(right) || left.localeCompare(right))
+    .map(([category, items]) => ({ category, items }));
+}
+
+/**
+ * Ids of the enabled agents that delegate to `agentId`, from `gaara list --json`
+ * entries (each may carry `delegates_to`; absent is treated as `[]`). Sorted and
+ * de-duped; used to warn that disabling `agentId` breaks those delegations.
+ * @param {Array<{id?: string, enabled?: boolean, delegates_to?: string[]}> | undefined} entries
+ * @param {string} agentId
+ * @returns {string[]}
+ */
+export function delegatedBy(entries, agentId) {
+  if (!Array.isArray(entries) || typeof agentId !== "string" || agentId === "") return [];
+  const ids = entries
+    .filter(
+      (entry) =>
+        entry &&
+        entry.enabled &&
+        typeof entry.id === "string" &&
+        Array.isArray(entry.delegates_to) &&
+        entry.delegates_to.includes(agentId),
+    )
+    .map((entry) => entry.id);
+  return [...new Set(ids)].sort((left, right) => left.localeCompare(right));
 }
 
 /**

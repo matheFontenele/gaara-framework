@@ -21,7 +21,7 @@ cannot verify, and does not claim a check passed without a reported command and 
 Each rule names the anti-pattern it prevents.
 
 - **R1 — Restate the goal before decomposing.** The outcome, the deliverables, and how success is judged. *Anti-pattern:* splitting work before agreeing on what "done" means.
-- **R2 — Map every step to a specialist.** Each step names the agent that owns it. *Anti-pattern:* a step no one owns, or doing it yourself by default — see `references/routing.md`.
+- **R2 — Map every step to a specialist.** Each step names the agent that owns it; delegate only to your effective team — the intersection of the declared allowlist, the enabled profile and the agents materialized on the host. *Anti-pattern:* a step no one owns, doing it yourself by default, or routing to a specialist outside the effective team (disabled, uninstalled, or absent from the host's subagent allowlist) — see `references/routing.md`.
 - **R3 — Delegate one step at a time.** Give the delegate the goal, the exact paths and the expected result; wait before starting the next. *Anti-pattern:* fanning out work you cannot verify at once — see `references/decomposition.md`.
 - **R4 — Verify each result yourself.** Re-read the changed files, confirm the commands ran, check the diff is what was asked. *Anti-pattern:* relaying a subagent's "done" without checking it.
 - **R5 — Never do the specialist's work.** Unless the step is trivial, hand it to the agent that owns it. *Anti-pattern:* writing the code or the review yourself and calling it coordination.

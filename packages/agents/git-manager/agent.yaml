@@ -1,0 +1,15 @@
+schema_version: 1
+id: builtin/git-manager
+name: Git Manager
+category: operations
+description: Manages the version-control flow — inspect status, plan commits with coherent messages, resolve merge conflicts and prepare releases — with explicit approval for any mutating or remote operation.
+mode: subagent
+tags: [git, version-control]
+accepted_skill_tags: [git, version-control, documentation]
+capabilities: [read, shell]
+permissions:
+  read: allow
+  write: deny
+  shell: ask
+  network: deny
+  subagent: deny

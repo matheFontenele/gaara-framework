@@ -44,6 +44,19 @@ def test_list_json_includes_disabled_agent(paths: Paths) -> None:
     assert row["enabled"] is False
 
 
+def test_list_json_includes_agent_category(paths: Paths, monkeypatch) -> None:
+    packages = Path(__file__).resolve().parents[2] / "packages"
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(packages))
+    _agent(paths)
+    result = runner.invoke(app, ["list", "--json"])
+    assert result.exit_code == 0, result.stdout
+    data = {item["id"]: item for item in json.loads(result.stdout)}
+
+    assert data["builtin/orchestrator"]["category"] == "coordination"
+    assert data[AGENT_ID]["category"] == "community"
+    assert data["builtin/g-orchestrator"]["category"] is None
+
+
 def test_enable_apply_creates_host_file(paths: Paths) -> None:
     _agent(paths)
     result = runner.invoke(app, ["agent", "enable", AGENT_ID, "--yes", "--apply"])

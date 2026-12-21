@@ -1,6 +1,7 @@
 schema_version: 1
 id: builtin/designer
 name: Designer
+category: interface
 description: Designs and reviews UI/UX — layout, visual hierarchy, accessibility (WCAG), design systems and flows.
 mode: subagent
 tags: [ui-ux, design-system, accessibility, frontend]

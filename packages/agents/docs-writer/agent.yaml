@@ -1,6 +1,7 @@
 schema_version: 1
 id: builtin/docs-writer
 name: Docs Writer
+category: research
 description: Writes and maintains documentation — READMEs, guides, API reference and changelogs — grounded in the actual code.
 mode: subagent
 tags: [documentation]

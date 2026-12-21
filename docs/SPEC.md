@@ -158,6 +158,7 @@ name: Meu Agente
 version: 0.1.0                # versão local declarada (PEP 440 recomendado, não exigido)
 description: >-
   Uma linha sobre o papel do agente.
+category: engineering         # opcional; slug (§1); fallback "community" na listagem
 prompt: PROMPT.md             # caminho relativo dentro do componente
 author: Nome <email>          # opcional
 license: MIT                  # opcional, recomendado
@@ -183,7 +184,11 @@ community:
 Regras: `prompt` deve existir e residir dentro do componente; `capabilities` ⊆
 `{read, write, shell, network, mcp, subagent}`; `permissions` só pode conter
 `allow|ask|deny`; `routing.delegates_to` precisa apontar para agentes do mesmo perfil
-(validado no resolver, não no manifesto). As `permissions` declaradas **não** são sandbox
+(validado no resolver, não no manifesto). `category` é opcional e, se presente, precisa
+casar o padrão de slug (§1) — não é tag; agentes sem categoria aparecem como `community`
+na listagem e skills reportam `category: null`. Valores usados no catálogo builtin:
+`coordination`, `engineering`, `quality`, `security`, `interface`, `research`,
+`operations`. As `permissions` declaradas **não** são sandbox
 do GAARA: o adaptador as traduz em regras efetivas do host no v2 (§14); no v1 o host as
 ignora. `mcp` não tem ação equivalente no host (no-op).
 
@@ -552,3 +557,30 @@ GAARA_PACKAGES_HOME=packages .venv/bin/python tools/gen_builtin_baseline.py
 
 Um teste (`tests/integration/test_audit_baseline.py`) falha quando o conjunto de achados
 diverge do pack (exec-bit-insensitive).
+
+## 19. CLI — JSON de listagem e comandos de equipe
+
+### 19.1 `gaara list --json`
+
+Emite um array ordenado por `id`; cada entrada tem:
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | string | ex. `builtin/orchestrator` |
+| `kind` | string | `agent` ou `skill` |
+| `scope` | string | `global` ou `project` |
+| `lifecycle` | string | `snapshotted` (ou `discovered`) |
+| `audit` | string | status de auditoria |
+| `enabled` | bool | do perfil efetivo ativo |
+| `category` | string \| null | categoria do agente (fallback `community`); `null` para skills |
+| `delegates_to` | string[] | alvos de `routing.delegates_to` do agente (ordenados; `[]` para skills/sem routing) |
+
+### 19.2 `gaara team list|show|apply`
+
+- `gaara team list [--json]` — lista os presets embutidos em `packages/profiles/`
+  (`starter`, `minimal`, `development`, `full-stack`); `starter` é marcado como legado.
+- `gaara team show <preset>` — objetivo, agentes (com categoria e skills atribuídas),
+  skills e atribuições do preset.
+- `gaara team apply <preset> --name <novo> [--dry-run] [--yes]` — copia o preset para um
+  novo perfil global (`<config>/profiles/<novo>.yaml`), sem ativá-lo. Recusa sobrescrever
+  perfil existente (rc 5); valida o nome e os componentes referenciados.

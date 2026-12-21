@@ -32,6 +32,8 @@ EXPECTED_IDS = {
     "builtin/designer",
     "builtin/debugger",
     "builtin/docs-writer",
+    "builtin/architect",
+    "builtin/git-manager",
     "builtin/g-orchestrator",
     "builtin/g-explorer",
     "builtin/g-implementer",
@@ -42,6 +44,8 @@ EXPECTED_IDS = {
     "builtin/g-designer",
     "builtin/g-debugger",
     "builtin/g-docs-writer",
+    "builtin/g-architect",
+    "builtin/g-git-manager",
 }
 
 

@@ -1,6 +1,7 @@
 schema_version: 1
 id: builtin/researcher
 name: Researcher
+category: research
 description: Researches external sources (web) and reports findings with citations; read-only locally.
 mode: subagent
 tags: [research, web]

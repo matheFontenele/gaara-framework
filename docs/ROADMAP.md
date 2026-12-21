@@ -1,7 +1,7 @@
 # ROADMAP — GAARA Framework
 
-> Estado em 2026-12-10. Fases 0A–7 com core implementado (Fases 3 e 5 revisadas por
-> segurança). MVP local/experimental entregue; publicação pública depende dos itens de
+> Estado em 2026-12-21. Fases 0A–7 com core implementado (Fases 3 e 5 revisadas por
+> segurança) + expansão do catálogo (Fases 1–6 do plano de catálogo concluídas; ver abaixo). MVP local/experimental entregue; publicação pública depende dos itens de
 > licença/atribuição e da suíte golden LLM (sob demanda).
 
 ## Legenda
@@ -173,8 +173,8 @@ cobre o TOCTOU).
 
 ## Fase 6 — Starter pack + migração da Gaara ✅ (golden LLM sob demanda pendente)
 
-5 agentes, 5 skills, associações; empacotar `builtin/g-security`; golden LLM
-antes/depois; remover o symlink legado com instrução ao usuário.
+starter pack com 10 agentes + 10 skills, associações; empacotar `builtin/g-security`;
+golden LLM antes/depois; remover o symlink legado com instrução ao usuário.
 
 Implementado nesta rodada:
 
@@ -196,8 +196,9 @@ Implementado nesta rodada:
   (explorer→g-explorer, implementer→g-implementer, security→g-security, tester→g-tester,
   researcher→g-researcher, reviewer→g-reviewer, debugger→g-debugger,
   docs-writer→g-docs-writer, designer→g-designer, orchestrator→g-orchestrator).
-- `packages/builtin-digests.json`: vetor congelado `gaara-tree-v1` dos 20 builtins
-  (teste `test_builtin_digests.py` detecta drift). `doctor --host opencode` avisa o
+- `packages/builtin-digests.json`: vetor congelado `gaara-tree-v1` dos builtins
+  (20 na época; 24 entradas após `architect`/`git-manager` e suas skills — teste
+  `test_builtin_digests.py` detecta drift). `doctor --host opencode` avisa o
   symlink legado `~/.config/opencode/skills/gaara` (detecção; remoção manual).
 - 252 testes verdes.
 
@@ -236,6 +237,35 @@ Adiado: execução golden **LLM** (exige credencial, N/K) permanece sob demanda;
 pública (PyPI) depende de verificar termos NVD/DVWA e não é objetivo do MVP local.
 
 ---
+
+## Catálogo, presets e delegação (plano `gaara-plano-catalogo-equipes-perfis.md`) ✅
+
+Expansão do starter fixo para catálogo modular + equipes copiáveis (Fases 1–6 do plano).
+
+- **Catálogo de 12 agentes + 12 skills:** `architect` (engineering) e `git-manager`
+  (operations) adicionados com `agent.yaml`, `PROMPT.md` e skills padrão
+  `g-architect`/`g-git-manager` (com `references/`); digests e baseline regenerados.
+  O perfil `starter` permanece inalterado (10 agentes + 10 skills).
+- **Categorias:** campo opcional `category` (slug validado) em `agent.yaml`
+  (coordination, engineering, quality, security, interface, research, operations;
+  fallback `community`); skills `category: null`. Expostas em `gaara list --json` e na
+  tabela de listagem; o plugin agrupa o painel pela ordem fixa.
+- **Presets + `gaara team`:** presets `minimal` (4), `development` (7) e `full-stack`
+  (10) em `packages/profiles/`; `gaara team list|show <preset>|apply <preset> --name
+  <novo> [--dry-run] [--yes]` copia preset para perfil global sem ativar.
+- **Delegação efetiva:** allowlist = `routing.delegates_to` ∩ habilitados ∩
+  materializados; emitida ao OpenCode v2.2.0 como `subagent` `deny "*"` + allow por host
+  id. `delegates_to_disabled` continua aviso não-fatal (`--strict` escala); `validate`
+  do starter reporta o aviso para architect/git-manager e sai 0.
+- **Tester:** capacidades `[read, write, shell]`, `permissions.write: allow` +
+  `shell: ask` (edit allow no artefato do host).
+- **Plugin:** `/gaara_team` (show/apply preset); aviso ao desabilitar agente que outro
+  agente habilitado delega ("Outros agentes delegam a ele: …").
+- Suíte completa: 568 testes Python + 31 testes node passam.
+
+Adiado (especializações futuras do catálogo, ⬜): `devops`, `data-engineer` e
+`product-analyst` permanecem fora do catálogo oficial; devem ser adicionadas apenas quando
+houver exemplos reais de uso e critérios de qualidade suficientes.
 
 ## Riscos e gatilhos de replanejamento
 

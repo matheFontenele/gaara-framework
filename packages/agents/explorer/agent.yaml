@@ -1,6 +1,7 @@
 schema_version: 1
 id: builtin/explorer
 name: Explorer
+category: engineering
 description: Read-only codebase reconnaissance that maps structure, entry points, and conventions without changing files.
 mode: subagent
 tags: [research, codebase]

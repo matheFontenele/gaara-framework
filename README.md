@@ -56,7 +56,7 @@ gaara doctor                     # expects `problemas: 0`
 ```
 
 `gaara init --starter` provisions a working bundle in one command — the dirs, the shipped
-`starter` profile, its 20 builtin components, and their materialization into the host.
+`starter` profile, its 10 agents + 10 skills (20 components), and their materialization into the host.
 `gaara init` without the flag only creates the config/data/state dirs and an empty
 `default` profile — no components. `init --starter` is idempotent: a rerun keeps the
 same profile and re-applies nothing.
@@ -122,16 +122,24 @@ baseline with `tools/gen_builtin_baseline.py` when the pack changes.
 
 ## Starter pack
 
-The builtin pack ships **10 agents**, each with one default skill named `g-<agent>`.
-`orchestrator` is the only **primary** agent (it plans and delegates); the other nine are
-**subagents**. Only `researcher` may reach the network; every other agent is
-network-denied. The read-only agents (`explorer`, `researcher`) and `orchestrator`
-enforce `edit: deny`; only `orchestrator` delegates — the nine subagents are
-`subagent: deny`. Skills are enabled per profile and assigned per agent, so a user can add
-or remove skills with `gaara agent skills add|remove` or the `/gaara_manager` panel.
-`gaara init --starter` (see [Quickstart](#quickstart)) provisions the whole pack in one
-command — it activates the shipped `starter` profile, enables the 20 builtins and
-materializes them; only `builtin/*` components are auto-approved.
+The builtin pack ships **12 agents** (10 in the original `starter` team plus
+`architect` and `git-manager`), each with one default skill `g-<agent>`. The shipped
+`starter` profile still enables the original 10 agents + 10 skills; `architect` and
+`git-manager` live in the catalog but are not starter-enabled — they join through the
+`development`/`full-stack` presets or `gaara agent enable`.
+
+`orchestrator` is the only **primary** agent (it plans and delegates); every other agent
+in the pack is a **subagent**. Only `researcher` may reach the network; every other agent
+is network-denied. The read-only agents (`explorer`, `researcher`) and `orchestrator`
+enforce `edit: deny`; only `orchestrator` declares delegation (`subagent: allow`) — the
+other eleven subagents declare `subagent: deny`. Skills are enabled per profile and
+assigned per agent, so a user can add or remove skills with `gaara agent skills
+add|remove` or the `/gaara_manager` panel.
+
+`gaara init --starter` (see [Quickstart](#quickstart)) provisions the starter bundle in
+one command — it activates the shipped `starter` profile, enables its 10 agents + 10
+skills (20 components) and materializes them; only `builtin/*` components are
+auto-approved.
 
 | Agent | Default skill | Mode | Tags |
 |---|---|---|---|
@@ -145,6 +153,11 @@ materializes them; only `builtin/*` components are auto-approved.
 | `designer` | `g-designer` | subagent | ui-ux, design-system, accessibility, frontend |
 | `debugger` | `g-debugger` | subagent | coding, quality, verification |
 | `docs-writer` | `g-docs-writer` | subagent | documentation |
+
+The catalog also ships `architect` (engineering) and `git-manager` (operations); they are
+not enabled by `starter` and join through presets or `gaara agent enable`. Each has its
+own default skill (`g-architect`, `g-git-manager`) with `references/` for progressive
+disclosure, same as the starter skills.
 
 `g-security` is bundled verbatim from upstream (MIT, v3.18.0); the remaining skills are
 authored by the project.

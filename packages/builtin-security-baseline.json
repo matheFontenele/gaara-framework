@@ -1,6 +1,17 @@
 {
   "schema_version": 1,
   "components": {
+    "builtin/architect": {
+      "digest": "sha256:25b7ef57c89dfcfdcb668c68bedbd68a2640ed517f27cc3b81d2562c02f2ff69",
+      "findings": [
+        [
+          "SEC-AGT-001",
+          "agent.yaml",
+          "medium",
+          "ce635c4eabff5e4f56dba8fb1e39ca235530aa2b6b18533eef1af3862016c577"
+        ]
+      ]
+    },
     "builtin/debugger": {
       "digest": "sha256:06062e3f56879682cd4bb663ed9d0edcedf3399630df8d3c21dcf51b7ca6acf6",
       "findings": [
@@ -1142,6 +1153,17 @@
         ]
       ]
     },
+    "builtin/git-manager": {
+      "digest": "sha256:f29ec1aa5094b4cb3a4cda643bc956961397450bd6ef0231fc7fe22003982a74",
+      "findings": [
+        [
+          "SEC-AGT-001",
+          "agent.yaml",
+          "medium",
+          "ce635c4eabff5e4f56dba8fb1e39ca235530aa2b6b18533eef1af3862016c577"
+        ]
+      ]
+    },
     "builtin/implementer": {
       "digest": "sha256:fe7744b12485bbe0e45d953873b98b179ac42e423c156478559c599b9d91e2e6",
       "findings": [
@@ -1200,7 +1222,7 @@
       ]
     },
     "builtin/reviewer": {
-      "digest": "sha256:eff8d36a7a2a2a2b2162193eda14f9485430e3d150f90d054d07db4daba0cf5d",
+      "digest": "sha256:1424003f059e3dabfcd327bff83f3658bdcda22b919a303e7414b3e9339cb0e3",
       "findings": [
         [
           "SEC-AGT-001",
@@ -1217,7 +1239,7 @@
       ]
     },
     "builtin/security": {
-      "digest": "sha256:7cecc02a9137ad87a6c61011cfd371b763cb3605526450cebba9bef71ae3834c",
+      "digest": "sha256:1506d646cf836ddbebf911e75e2e8fe4ce050935c1d4536358d6e1d4a651d5e1",
       "findings": [
         [
           "SEC-AGT-001",
@@ -1234,13 +1256,13 @@
       ]
     },
     "builtin/tester": {
-      "digest": "sha256:95e47817a63e8f7b33d72ec7a5914d24f992b93c35f6c17832c3415f79244a01",
+      "digest": "sha256:dd99d10ecc1bb8688ef6ea3b768f3b8682b47bc37294d44d172e307a483eefb7",
       "findings": [
         [
           "SEC-AGT-001",
           "agent.yaml",
           "medium",
-          "ce635c4eabff5e4f56dba8fb1e39ca235530aa2b6b18533eef1af3862016c577"
+          "d71d178761601985feeba6deed62a0cd26d8226ff5b1ccdbd2a3ad3fd85b506f"
         ],
         [
           "SEC-AGT-002",

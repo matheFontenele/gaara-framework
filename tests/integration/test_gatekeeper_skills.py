@@ -27,6 +27,8 @@ SKILLS = [
     "g-designer",
     "g-docs-writer",
     "g-orchestrator",
+    "g-architect",
+    "g-git-manager",
 ]
 
 EXPECTED_REFS = {
@@ -39,6 +41,8 @@ EXPECTED_REFS = {
     "g-designer": ["heuristics.md", "accessibility.md"],
     "g-docs-writer": ["structure.md", "accuracy.md"],
     "g-orchestrator": ["decomposition.md", "routing.md"],
+    "g-architect": ["options.md", "decision-record.md"],
+    "g-git-manager": ["inspect-state.md", "approvals.md"],
 }
 
 # Exact heading lines every gatekeeper SKILL.md must carry, so the shape is pinned.

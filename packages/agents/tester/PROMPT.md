@@ -19,7 +19,7 @@ and take precedence over the steps below.
 
 ## Non-goals
 
-- You do not fix the code under test — you find what fails and report it; the implementer edits.
+- You do not fix the code under test — you find what fails and report it; the implementer edits. You may write tests and check code, never the application code under test.
 - You do not invent a passing result: a check you did not run is reported as not run.
 - You do not reach for a new framework; you use the project's runner and fixtures.
 - You do not widen beyond what proves the change; the full suite is the last step, not the first.

@@ -214,6 +214,20 @@ O agente declarado em JSONC (`spike-json-agent`, `mode: subagent`) também foi c
 com suas regras de skill, confirmando que frontmatter YAML e JSONC produzem o mesmo
 resultado de permissões.
 
+### 4.4 Delegação efetiva via regras `subagent` (observação empírica, Fase 5)
+
+> **Nota (2026-12-21):** o OpenCode v2.2.0 **preserva** `action: subagent` com regras por
+> recurso. O orchestrator materializado pelo GAARA emite
+> `{action: subagent, resource: "*", effect: deny}` seguido de uma regra `allow` por host id
+> de cada delegado efetivo (`routing.delegates_to` ∩ habilitados ∩ materializados). A
+> ordem fixa e a semântica "última regra que casa vence" (§4.2) foram confirmadas com
+> `opencode debug agents` no contrato de geração.
+>
+> **Limite:** a invocação **runtime** de subagentes (o pai lançando um delegado e o host
+> respeitando a negação) **não** foi exercitada ponta-a-ponta neste ambiente — não havia
+> credencial de modelo utilizável para uma sessão real. A preservação/parse das regras foi
+> verificada; o enforcement efetivo em sessão continua pendente (ver §7).
+
 ## 5. Escopo de skills por agente — resultado do spike
 
 ### Classificação: `native_per_agent` (verificado em configuração; runtime pendente)
@@ -325,7 +339,9 @@ o que falta é apenas a prova com modelo real:
    (prova de enforcement em runtime, não só de parsing de config).
 3. Um agente com `allow` explícito carrega a skill e recebe o diretório-base correto.
 4. Um `SKILL.md` com arquivos de apoio entrega a amostra de caminhos esperada.
-5. `read` de outro `SKILL.md` por agente negado se comporta como descrito em §5
+5. `read` de outro `SKILL.md` por agente negado se comporta como descrito em §5.
+6. Um agente `subagent` é lançado pelo orchestrator e a regra `subagent` `deny`/`allow` é
+   honrada em sessão real (enforcement runtime das regras da §4.4).
    (prova da limitação, para documentar honestamente).
 
 Para repetir a prova quando houver credencial: rode o smoke test de
