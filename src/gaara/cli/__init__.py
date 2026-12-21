@@ -12,11 +12,13 @@ import json
 import os
 import shutil
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import NoReturn
 
 import typer
 import yaml
+from pydantic import ValidationError
 from rich.console import Console
 from rich.table import Table
 
@@ -104,6 +106,9 @@ _CONFIDENTIALITY_NOTE = (
     "[dim]skill scoping controls exposure/attention and structured loading, not "
     "confidentiality: an agent with broad read can still read other SKILL.md files[/dim]"
 )
+
+# Shipped preset ``init --starter`` provisions and activates (docs/SPEC.md §8).
+INITIAL_PROFILE = "basic-team"
 
 
 def _paths() -> Paths:
@@ -1911,7 +1916,10 @@ def init(
     starter: bool = typer.Option(
         False,
         "--starter",
-        help="Activate the shipped starter profile, enable its builtins and materialize them.",
+        help=(
+            "Provision and activate the shipped basic-team profile (5 agents + 5 skills) "
+            "and materialize it."
+        ),
     ),
     allow_v1: bool = typer.Option(
         False, "--allow-v1", help="Install on the v1 host (per-agent permissions are ignored)."
@@ -1951,12 +1959,16 @@ def _print_starter_pack_error() -> None:
         console.print("[red]starter pack root not found:[/red] no bundled pack, no override")
         console.print(f"[dim]export {hint}[/dim]")
     else:
-        console.print(f"[red]pack has no profiles/starter.yaml:[/red] {root}")
+        console.print(f"[red]pack has no profiles/{INITIAL_PROFILE}.yaml:[/red] {root}")
         console.print(f"[dim]the repo pack ships it: {hint}[/dim]")
 
 
 def _provision_starter(paths: Paths) -> None:
-    """Activate the shipped ``starter`` profile, enable its builtins, materialize them.
+    """Provision and activate the shipped ``basic-team`` profile, materializing it.
+
+    ``--starter`` keeps its name (docs/SPEC.md §8): the flag provisions the initial
+    team, it no longer copies the legacy ``starter`` profile, which stays shipped for
+    ``profile refresh starter``.
 
     Idempotent: re-running keeps an identical profile in place (differences are backed
     up and replaced) and re-decides each component, but an already-registered digest is
@@ -1964,23 +1976,25 @@ def _provision_starter(paths: Paths) -> None:
     Trust (D2): only ``builtin/*`` components are auto-approved; the audit summary from
     ``_enable`` stays visible.
     """
-    shipped = _shipped_profile("starter")
+    shipped = _shipped_profile(INITIAL_PROFILE)
     if shipped is None:
         _print_starter_pack_error()
         raise typer.Exit(EXIT_VALIDATION)
 
     text = shipped.read_text(encoding="utf-8")
-    starter = profiles.parse_profile(text, scope="global", path=shipped)
-    target = profiles.global_profile_path(paths, "starter")
+    initial = profiles.parse_profile(text, scope="global", path=shipped)
+    target = profiles.global_profile_path(paths, INITIAL_PROFILE)
     if not (target.is_file() and target.read_text(encoding="utf-8") == text):
-        _backup_profile(paths, "starter")
+        _backup_profile(paths, INITIAL_PROFILE)
         with file_lock(paths.locks_dir / "profile.lock"):
             atomic_write_text(target, text)
-    _record_shipped_profile(paths, "starter", shipped)
-    profiles.set_active(paths, "starter")
+    _record_shipped_profile(paths, INITIAL_PROFILE, shipped)
+    profiles.set_active(paths, INITIAL_PROFILE)
 
-    toggles = [(component_id, "agent") for component_id, on in starter.agents.items() if on]
-    toggles += [(component_id, "skill") for component_id, on in starter.skills.items() if on]
+    agents = [component_id for component_id, on in initial.agents.items() if on]
+    skills = [component_id for component_id, on in initial.skills.items() if on]
+    toggles = [(component_id, "agent") for component_id in agents]
+    toggles += [(component_id, "skill") for component_id in skills]
     for component_id, noun in toggles:
         _enable(
             paths,
@@ -1989,12 +2003,13 @@ def _provision_starter(paths: Paths) -> None:
             strict=False,
             project_root=None,
             noun=noun,
-            profile="starter",
+            profile=INITIAL_PROFILE,
         )
 
-    installed = _apply_to_host(paths, None, "starter")
+    installed = _apply_to_host(paths, None, INITIAL_PROFILE)
     console.print(
-        f"[green]starter:[/green] {len(toggles)} components in profile, {installed} files installed"
+        f"[green]activated {INITIAL_PROFILE}:[/green] {len(agents)} agents + "
+        f"{len(skills)} skills in profile, {installed} files installed"
     )
 
 
@@ -2638,47 +2653,47 @@ def team_list(
             console.print("[dim]nenhum preset de equipe encontrado[/dim]")
         return
 
-    rows: list[tuple[str, str, list[str], list[str]]] = []
+    rows: list[tuple[str, str, str | None, list[str], list[str]]] = []
     for preset_name, preset_path in presets:
         profile = _parse_preset(preset_path)
         description = profile.description or "(sem descrição)"
         agents = sorted(cid for cid, on in profile.agents.items() if on)
         skills = sorted(cid for cid, on in profile.skills.items() if on)
-        rows.append((preset_name, description, agents, skills))
+        rows.append((preset_name, description, profile.category, agents, skills))
 
     if json_output:
-        console.print(
-            json.dumps(
-                [
-                    {
-                        "name": preset_name,
-                        "description": description,
-                        "agents": agents,
-                        "skills": skills,
-                        "count": len(agents),
-                    }
-                    for preset_name, description, agents, skills in rows
-                ]
-            ),
-            soft_wrap=True,
-        )
+        items = []
+        for preset_name, description, category, agents, skills in rows:
+            item: dict[str, object] = {
+                "name": preset_name,
+                "description": description,
+                "category": category,
+                "agents": agents,
+                "skills": skills,
+                "count": len(agents),
+            }
+            if preset_name == "starter":
+                item["legacy"] = True
+            items.append(item)
+        console.print(json.dumps(items), soft_wrap=True)
         raise typer.Exit(0)
 
     table = Table(title="Team presets")
     table.add_column("name", no_wrap=True)
+    table.add_column("category", no_wrap=True)
     table.add_column("description")
-    table.add_column("agents", no_wrap=True)
-    table.add_column("skills", no_wrap=True)
-    for preset_name, description, agents, skills in rows:
-        label = f"{preset_name} *" if preset_name == "starter" else preset_name
-        table.add_row(label, description, str(len(agents)), str(len(skills)))
+    for preset_name, description, category, _, _ in rows:
+        label = f"{preset_name} *" if preset_name == INITIAL_PROFILE else preset_name
+        if preset_name == "starter":
+            description = f"{description} (legado)"
+        table.add_row(label, category or "(sem categoria)", description)
     console.print(table)
-    console.print("[dim]* = starter legado (equipe completa original)[/dim]")
+    console.print("[dim]* = perfil inicial (`gaara init --starter`)[/dim]")
 
 
 @team_app.command("show")
 def team_show(
-    preset: str = typer.Argument(..., help="Shipped preset name (e.g. development)."),
+    preset: str = typer.Argument(..., help="Shipped preset name (e.g. development-team)."),
 ) -> None:
     """Show a team preset's objective, agents, categories and skills."""
     paths = _paths()
@@ -2691,6 +2706,7 @@ def team_show(
     profile = _parse_preset(preset_path)
     description = profile.description or "(sem descrição)"
     console.print(f"preset: {profile.name}")
+    console.print(f"category: {profile.category or '(sem categoria)'}")
     console.print(f"description: {description}")
 
     table = Table(title="Agentes")
@@ -2719,7 +2735,7 @@ def team_show(
 
 @team_app.command("apply")
 def team_apply(
-    preset: str = typer.Argument(..., help="Shipped preset name (e.g. development)."),
+    preset: str = typer.Argument(..., help="Shipped preset name (e.g. development-team)."),
     name: str = typer.Option(..., "--name", help="New global profile name (slug)."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show the summary without writing."),
     yes: bool = typer.Option(False, "--yes", "-y", help="Create the profile without prompting."),
@@ -2808,6 +2824,57 @@ def team_apply(
             )
     console.print(f"[green]created[/green] profile {name} from preset {preset}")
     console.print(f"[dim]next:[/dim] `gaara profile use {name}` then `gaara install`")
+
+
+@team_app.command("save")
+def team_save(
+    name: str = typer.Argument(..., help="New global profile name (slug)."),
+    description: str | None = typer.Option(
+        None, "--description", "-d", help="Description for the saved profile."
+    ),
+) -> None:
+    """Copy the active profile into a new global profile (never overwrites).
+
+    The source profile is left untouched and the new profile is not activated;
+    run `gaara profile use <name>` to switch to it.
+    """
+    paths = _paths()
+    try:
+        profiles._validate_name(name)
+    except profiles.ProfileError as error:
+        console.print(f"[red]invalid profile name:[/red] {name}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+
+    target = profiles.global_profile_path(paths, name)
+    if (
+        name in _profile_names(paths)
+        or target.exists()
+        or profiles._name_collides_case_insensitively(paths, name)
+    ):
+        console.print(f"[red]profile already exists:[/red] {name}")
+        raise typer.Exit(EXIT_CONFLICT)
+
+    active = _active_name(paths, None)
+    source = _load_editable_profile(paths, active)
+    saved = replace(
+        source,
+        name=name,
+        description=source.description if description is None else description,
+        path=None,
+    )
+    try:
+        profiles.save_global(paths, saved)
+    except profiles.ProfileError as error:
+        console.print(f"[red]{error.code}[/red]: {error}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+    except ValidationError as error:
+        console.print(f"[red]invalid profile:[/red] {name}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+
+    agents = sum(1 for on in saved.agents.values() if on)
+    skills = sum(1 for on in saved.skills.values() if on)
+    console.print(f"[green]saved[/green] {name} from {active}: {agents} agents/{skills} skills")
+    console.print(f"[dim]next:[/dim] `gaara profile use {name}`")
 
 
 def _apply_to_host(paths: Paths, project_root: Path | None, name: str) -> int:

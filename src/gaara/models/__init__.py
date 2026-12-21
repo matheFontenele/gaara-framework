@@ -369,6 +369,8 @@ class ProfileMeta(BaseModel):
 
     name: str
     description: str | None = None
+    # Presentation group shown by ``gaara team list/show`` (docs/SPEC.md §7).
+    category: str | None = None
     host: str = "opencode"
 
     @field_validator("name")
@@ -376,6 +378,14 @@ class ProfileMeta(BaseModel):
     def _validate_name(cls, value: str) -> str:
         if not SLUG_PATTERN.fullmatch(value):
             msg = f"invalid profile name: {value!r}"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("category")
+    @classmethod
+    def _validate_category(cls, value: str | None) -> str | None:
+        if value is not None and not SLUG_PATTERN.fullmatch(value):
+            msg = f"invalid category: {value!r}"
             raise ValueError(msg)
         return value
 

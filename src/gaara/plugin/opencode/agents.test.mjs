@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, modelGroups, modelLabel, parseAgentSkillsJson, profileRows, runningSubagents, runningSubagentsFromMessages, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, modelGroups, modelLabel, parseAgentSkillsJson, profileRows, runningSubagentsFromSessions, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -244,6 +244,20 @@ test("groupByCategory orders by fixed preference then alphabetical", () => {
   );
 });
 
+test("groupByCategory orders data and product after operations and before community", () => {
+  const rows = [
+    { id: "a", enabled: true, category: "community" },
+    { id: "b", enabled: true, category: "product" },
+    { id: "c", enabled: true, category: "operations" },
+    { id: "d", enabled: true, category: "data" },
+    { id: "e", enabled: true, category: "zzz" },
+  ];
+  assert.deepEqual(
+    groupByCategory(rows).map((group) => group.category),
+    ["operations", "data", "product", "community", "zzz"],
+  );
+});
+
 test("groupByCategory falls back to community for empty or missing category", () => {
   const rows = [
     { id: "a", enabled: true, category: "community" },
@@ -302,96 +316,66 @@ test("agentMatches ignores a leading gaara- on either side", () => {
   assert.equal(agentMatches("x", ""), false);
 });
 
-test("runningSubagents includes running tools that name an agent via input.agent", () => {
-  const parts = [
-    { type: "tool", state: { status: "running", input: { agent: "explorer" } } },
-    { type: "tool", state: { status: "running", input: { agent: "gaara-reviewer" } } },
-    { type: "tool", state: { status: "running", input: { agent: "explorer" } } },
-  ];
-  assert.deepEqual(runningSubagents(parts), ["explorer", "gaara-reviewer"]);
+// Accessor doubles for the host session API: sessions maps id → {agent}, statuses
+// maps id → "running" | "idle" (anything else yields "idle").
+const accessorsOf = (sessions, statuses = {}) => [
+  (id) => statuses[id] ?? "idle",
+  (id) => sessions[id],
+];
+
+test("runningSubagentsFromSessions counts a running family member with an agent", () => {
+  const [statusOf, getSession] = accessorsOf(
+    { root: { agent: "" }, child: { agent: "gaara-implementer" } },
+    { child: "running" },
+  );
+  assert.deepEqual(
+    runningSubagentsFromSessions(["root", "child"], statusOf, getSession),
+    ["gaara-implementer"],
+  );
 });
 
-test("runningSubagents falls back to legacy input.subagent_type", () => {
-  const parts = [
-    { type: "tool", state: { status: "running", input: { subagent_type: "reviewer" } } },
-  ];
-  assert.deepEqual(runningSubagents(parts), ["reviewer"]);
+test("runningSubagentsFromSessions ignores idle family members", () => {
+  const [statusOf, getSession] = accessorsOf(
+    { root: { agent: "" }, child: { agent: "gaara-explorer" } },
+    { root: "idle", child: "idle" },
+  );
+  assert.deepEqual(runningSubagentsFromSessions(["root", "child"], statusOf, getSession), []);
 });
 
-test("runningSubagents prefers input.agent over input.subagent_type", () => {
-  const parts = [
-    {
-      type: "tool",
-      state: { status: "running", input: { agent: "explorer", subagent_type: "legacy" } },
-    },
-  ];
-  assert.deepEqual(runningSubagents(parts), ["explorer"]);
+test("runningSubagentsFromSessions ignores running sessions with no agent", () => {
+  const [statusOf, getSession] = accessorsOf(
+    { plain: {}, blank: { agent: "   " }, named: { agent: "gaara-explorer" } },
+    { plain: "running", blank: "running", named: "running" },
+  );
+  assert.deepEqual(runningSubagentsFromSessions(["plain", "blank", "named"], statusOf, getSession), [
+    "gaara-explorer",
+  ]);
 });
 
-test("runningSubagents excludes running tools with no agent, completed tools, non-tools", () => {
-  const parts = [
-    { type: "tool", state: { status: "running", input: { command: "ls" } } },
-    { type: "tool", state: { status: "running", input: {} } },
-    { type: "tool", state: { status: "running" } },
-    { type: "tool", state: { status: "running", input: { agent: "" } } },
-    { type: "tool", state: { status: "running", input: { agent: "   " } } },
-    { type: "tool", state: { status: "completed", input: { agent: "reviewer" } } },
-    { type: "text", state: { status: "running", input: { agent: "ignored" } } },
-    null,
-  ];
-  assert.deepEqual(runningSubagents(parts), []);
+test("runningSubagentsFromSessions de-dupes and skips blank ids", () => {
+  const [statusOf, getSession] = accessorsOf(
+    { one: { agent: "gaara-explorer" }, two: { agent: "gaara-explorer" } },
+    { one: "running", two: "running" },
+  );
+  assert.deepEqual(runningSubagentsFromSessions(["one", "", "  ", "two"], statusOf, getSession), [
+    "gaara-explorer",
+  ]);
 });
 
-test("runningSubagents de-dupes and tolerates undefined / non-array", () => {
-  const parts = [
-    { type: "tool", state: { status: "running", input: { agent: "explorer" } } },
-    { type: "tool", state: { status: "running", input: { agent: "  explorer  " } } },
-    { type: "tool", state: { status: "running", input: { agent: "reviewer" } } },
-  ];
-  assert.deepEqual(runningSubagents(parts), ["explorer", "reviewer"]);
-  assert.deepEqual(runningSubagents(undefined), []);
-  assert.deepEqual(runningSubagents(null), []);
-});
-
-test("runningSubagentsFromMessages reads running subagent from assistant inline content", () => {
-  const messages = [
-    {
-      type: "assistant",
-      content: [
-        { type: "tool", name: "subagent", state: { status: "running", input: { agent: "gaara-explorer" } } },
-      ],
-    },
-  ];
-  assert.deepEqual(runningSubagentsFromMessages(messages), ["gaara-explorer"]);
-});
-
-test("runningSubagentsFromMessages ignores completed subagent tools", () => {
-  const messages = [
-    {
-      type: "assistant",
-      content: [
-        { type: "tool", name: "subagent", state: { status: "completed", input: { agent: "gaara-explorer" } } },
-      ],
-    },
-  ];
-  assert.deepEqual(runningSubagentsFromMessages(messages), []);
-});
-
-test("runningSubagentsFromMessages ignores user messages", () => {
-  const messages = [
-    { type: "user", content: [{ type: "tool", state: { status: "running", input: { agent: "x" } } }] },
-  ];
-  assert.deepEqual(runningSubagentsFromMessages(messages), []);
-});
-
-test("runningSubagentsFromMessages ignores messages without content", () => {
-  assert.deepEqual(runningSubagentsFromMessages([{ type: "assistant" }]), []);
-});
-
-test("runningSubagentsFromMessages tolerates empty / non-array", () => {
-  assert.deepEqual(runningSubagentsFromMessages([]), []);
-  assert.deepEqual(runningSubagentsFromMessages(undefined), []);
-  assert.deepEqual(runningSubagentsFromMessages(null), []);
+test("runningSubagentsFromSessions tolerates throwing / undefined accessors", () => {
+  const getSession = (id) => {
+    if (id === "boom") throw new Error("host gone");
+    return id === "good" ? { agent: "gaara-implementer" } : undefined;
+  };
+  const statusOf = (id) => {
+    if (id === "bad") throw new Error("status unavailable");
+    return "running";
+  };
+  assert.deepEqual(runningSubagentsFromSessions(["bad", "boom", "missing", "good"], statusOf, getSession), [
+    "gaara-implementer",
+  ]);
+  assert.deepEqual(runningSubagentsFromSessions(undefined, statusOf, getSession), []);
+  assert.deepEqual(runningSubagentsFromSessions(null, statusOf, getSession), []);
 });
 
 test("spinnerFrame cycles frames in order and wraps", () => {

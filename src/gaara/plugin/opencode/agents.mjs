@@ -208,6 +208,8 @@ const CATEGORY_ORDER = [
   "interface",
   "research",
   "operations",
+  "data",
+  "product",
   "community",
 ];
 
@@ -215,7 +217,7 @@ const CATEGORY_ORDER = [
  * Group agent rows by category for the sidebar. Rows with an empty/absent category
  * fall back to `"community"`. Categories sort by the fixed preference
  * `coordination, engineering, quality, security, interface, research, operations,
- * community`, then alphabetical for anything else. Items keep their input order.
+ * data, product, community`, then alphabetical for anything else. Items keep their input order.
  * @param {Array<{id: string, enabled: boolean, category: string}>} rows
  * @returns {Array<{category: string, items: Array<object>}>}
  */
@@ -334,43 +336,31 @@ export function agentMatches(rowId, agentId) {
 }
 
 /**
- * Subagent ids that are currently running, from a flat host `Part[]`: de-duped
- * agent id for running tool parts. The delegation tool names the agent via
- * `state.input.agent`; `state.input.subagent_type` is a legacy fallback. A blank
- * id never counts. Tolerates bad entries. Only reads the passed `parts`.
- * @param {Array<object> | undefined} parts
+ * Running subagent ids from the host session family (root + descendants), the same
+ * source the OpenCode UI uses for its subagent count. An id counts when the host
+ * reports it `"running"` and its session record carries a non-empty `agent`;
+ * results are de-duped. Blank/non-string ids are skipped, and an accessor that
+ * throws or returns nothing for one id is ignored (the rest still count).
+ * Bad/non-array `family` yields `[]`.
+ * @param {string[] | undefined} family
+ * @param {(id: string) => string | undefined} statusOf
+ * @param {(id: string) => {agent?: string} | undefined} getSession
  * @returns {string[]}
  */
-export function runningSubagents(parts) {
-  if (!Array.isArray(parts)) return [];
+export function runningSubagentsFromSessions(family, statusOf, getSession) {
+  if (!Array.isArray(family)) return [];
   const ids = [];
-  for (const part of parts) {
-    if (!part || part.type !== "tool" || part.state?.status !== "running") continue;
-    const input = part.state.input;
-    const raw = input?.agent ?? input?.subagent_type;
-    const id = typeof raw === "string" ? raw.trim() : "";
-    if (id !== "") ids.push(id);
-  }
-  return [...new Set(ids)];
-}
-
-/**
- * Running subagent ids from OpenCode v2 projected messages. Assistant messages
- * carry inline `content`: tool entries are `{type:"tool", name, state:{status,input}}`
- * and the delegation tool names the agent in `state.input.agent`. Non-assistant
- * messages and those without `content` are skipped. Bad/non-array input yields `[]`.
- * @param {Array<object> | undefined} messages
- * @returns {string[]}
- */
-export function runningSubagentsFromMessages(messages) {
-  if (!Array.isArray(messages)) return [];
-  const parts = [];
-  for (const message of messages) {
-    if (message && message.type === "assistant" && Array.isArray(message.content)) {
-      for (const entry of message.content) parts.push(entry);
+  for (const id of family) {
+    if (typeof id !== "string" || id.trim() === "") continue;
+    try {
+      if (statusOf(id) !== "running") continue;
+      const agent = getSession(id)?.agent;
+      if (typeof agent === "string" && agent.trim() !== "") ids.push(agent.trim());
+    } catch {
+      // a bad accessor for one id must not hide the others
     }
   }
-  return runningSubagents(parts);
+  return [...new Set(ids)];
 }
 
 /**

@@ -155,13 +155,15 @@ def _host_files() -> set[Path]:
 
 
 def test_init_starter_provisions_bundle(paths, monkeypatch) -> None:
-    """Clean HOME → one command gives the active ``starter`` profile + 20 builtins hosted."""
+    """Clean HOME → one command activates ``basic-team`` (5 agents + 5 skills) hosted."""
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
     runner = CliRunner()
 
     result = runner.invoke(app, ["init", "--starter"])
     assert result.exit_code == 0, result.stdout
-    assert profiles.get_active(paths) == "starter"
+    assert profiles.get_active(paths) == "basic-team"
+    assert "basic-team" in result.stdout
+    assert "5 agents + 5 skills" in re.sub(r"\s+", " ", result.stdout)
 
     # `init --starter` itself must materialize the host, not just `install`.
     files = _host_files()
@@ -169,11 +171,14 @@ def test_init_starter_provisions_bundle(paths, monkeypatch) -> None:
     assert any(path.parts and path.parts[0] == "skills" for path in files)
 
     records = registry.list_components(paths)
-    assert len(records) == 20
-    assert sum(1 for c in records if c.kind == "agent") == 10
-    assert sum(1 for c in records if c.kind == "skill") == 10
+    assert len(records) == 10
+    assert sum(1 for c in records if c.kind == "agent") == 5
+    assert sum(1 for c in records if c.kind == "skill") == 5
 
-    assert (paths.config / "profiles" / "starter.yaml").is_file()
+    # The active profile is a copy of the shipped basic-team; the legacy starter is
+    # never copied into the user config.
+    assert (paths.config / "profiles" / "basic-team.yaml").is_file()
+    assert not (paths.config / "profiles" / "starter.yaml").exists()
 
     installed = runner.invoke(app, ["install", "--host", "opencode"])
     assert installed.exit_code == 0, installed.stdout

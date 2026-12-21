@@ -66,6 +66,23 @@ def test_save_then_load_roundtrip(paths: Paths) -> None:
     assert loaded.scope == "global"
 
 
+def test_category_roundtrip_and_validation(paths: Paths) -> None:
+    path = profiles.global_profile_path(paths, "default")
+
+    profiles.save_global(paths, _profile(category="essencial"))
+    assert profiles.load_global(paths, "default").category == "essencial"
+    assert "category: essencial" in path.read_text(encoding="utf-8")
+
+    # An unset category is not written, so plain profiles keep their shape.
+    profiles.save_global(paths, _profile())
+    assert "category" not in path.read_text(encoding="utf-8")
+
+    with pytest.raises(ProfileError):
+        profiles.parse_profile(
+            "schema_version: 1\nprofile:\n  name: x\n  category: Not A Slug\n", scope="global"
+        )
+
+
 def test_list_global_sorted_and_empty(paths: Paths) -> None:
     assert profiles.list_global(paths) == []
 

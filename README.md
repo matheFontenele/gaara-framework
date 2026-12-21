@@ -16,7 +16,7 @@ local by default.
 - **Platform:** Linux, macOS and Windows (experimental).
 - **Initial host:** OpenCode first.
 - **Status:** MVP complete (Phases 0–7): discovery/store, profiles/resolver, security
-  engine, the management CLI, the OpenCode adapter, and the starter pack (10 agents + 10
+  engine, the management CLI, the OpenCode adapter, and the builtin pack (12 agents + 12
   skills) with the migrated `builtin/g-security`. Post-MVP adds per-agent model
   overrides, agent-centric skill management, and an opt-in OpenCode panel plugin.
   See [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -56,10 +56,12 @@ gaara doctor                     # expects `problemas: 0`
 ```
 
 `gaara init --starter` provisions a working bundle in one command — the dirs, the shipped
-`starter` profile, its 10 agents + 10 skills (20 components), and their materialization into the host.
+`basic-team` profile, its 5 agents + 5 skills (10 components), and their materialization into the host.
 `gaara init` without the flag only creates the config/data/state dirs and an empty
 `default` profile — no components. `init --starter` is idempotent: a rerun keeps the
-same profile and re-applies nothing.
+same profile and re-applies nothing. The stock `basic-team` profile emits 7 non-fatal
+`delegates_to_disabled` warnings in `gaara validate` (the orchestrator declares 11
+delegates, 4 enabled) and still exits 0.
 
 Declared agent permissions (`read`, `write`→`edit`, `shell`, `subagent`, `network`) are
 emitted as host `permissions` and **enforced on OpenCode V2**; the V1 line ignores them,
@@ -126,7 +128,22 @@ The builtin pack ships **12 agents** (10 in the original `starter` team plus
 `architect` and `git-manager`), each with one default skill `g-<agent>`. The shipped
 `starter` profile still enables the original 10 agents + 10 skills; `architect` and
 `git-manager` live in the catalog but are not starter-enabled — they join through the
-`development`/`full-stack` presets or `gaara agent enable`.
+`development-team`/`full-stack-team` presets or `gaara agent enable`.
+
+Shipped team presets (`packages/profiles/`):
+
+| Preset | Category | Agents | Composition |
+|---|---|---|---|
+| `basic-team` | `essencial` | 5 | orchestrator, explorer, implementer, security, tester |
+| `development-team` | `desenvolvimento` | 8 | + architect, reviewer, git-manager |
+| `full-stack-team` | `desenvolvimento-completo` | 11 | + designer, debugger, docs-writer |
+| `security-audit-team` | `seguranca` | 7 | orchestrator, explorer, researcher, security, reviewer, tester, debugger |
+| `starter` | — | 10 | legacy, unchanged, no category |
+
+`gaara team list` shows them (`*` marks the default `basic-team`), `gaara team show
+<preset>` details one, `gaara team apply <preset> --name <new>` copies a preset and
+`gaara team save <name> [--description TEXT]` copies the active profile into a new
+global profile — none of them activate the new profile.
 
 `orchestrator` is the only **primary** agent (it plans and delegates); every other agent
 in the pack is a **subagent**. Only `researcher` may reach the network; every other agent
@@ -137,8 +154,8 @@ assigned per agent, so a user can add or remove skills with `gaara agent skills
 add|remove` or the `/gaara_manager` panel.
 
 `gaara init --starter` (see [Quickstart](#quickstart)) provisions the starter bundle in
-one command — it activates the shipped `starter` profile, enables its 10 agents + 10
-skills (20 components) and materializes them; only `builtin/*` components are
+one command — it activates the shipped `basic-team` profile, enables its 5 agents + 5
+skills (10 components) and materializes them; only `builtin/*` components are
 auto-approved.
 
 | Agent | Default skill | Mode | Tags |
@@ -158,6 +175,13 @@ The catalog also ships `architect` (engineering) and `git-manager` (operations);
 not enabled by `starter` and join through presets or `gaara agent enable`. Each has its
 own default skill (`g-architect`, `g-git-manager`) with `references/` for progressive
 disclosure, same as the starter skills.
+
+Each agent declares an optional `category` (`coordination`, `engineering`, `quality`,
+`security`, `interface`, `research`, `operations`; missing falls back to `community`),
+exposed by `gaara list --json` and used by the OpenCode panel to group the sidebar in that
+order. `data` (Data Engineer) and `product` (Product Analyst) are reserved for future
+agents; the future `data-engineering-team` and `devops-platform-team` presets are not
+shipped yet.
 
 `g-security` is bundled verbatim from upstream (MIT, v3.18.0); the remaining skills are
 authored by the project.

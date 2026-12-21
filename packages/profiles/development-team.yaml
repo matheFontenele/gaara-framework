@@ -1,8 +1,9 @@
 schema_version: 1
 profile:
-  name: minimal
+  name: development-team
   host: opencode
-  description: "Equipe enxuta: tarefas pequenas e manutenção simples."
+  description: "Desenvolvimento de aplicações, APIs e evolução de projetos existentes."
+  category: desenvolvimento
 policy:
   strict: false
   scanner_enabled: true
@@ -16,25 +17,49 @@ agents:
     enabled: true
   builtin/explorer:
     enabled: true
+  builtin/architect:
+    enabled: true
   builtin/implementer:
     enabled: true
   builtin/tester:
+    enabled: true
+  builtin/reviewer:
+    enabled: true
+  builtin/security:
+    enabled: true
+  builtin/git-manager:
     enabled: true
 skills:
   builtin/g-orchestrator:
     enabled: true
   builtin/g-explorer:
     enabled: true
+  builtin/g-architect:
+    enabled: true
   builtin/g-implementer:
     enabled: true
   builtin/g-tester:
+    enabled: true
+  builtin/g-reviewer:
+    enabled: true
+  builtin/g-security:
+    enabled: true
+  builtin/g-git-manager:
     enabled: true
 assignments:
   builtin/orchestrator:
     skills: [builtin/g-orchestrator]
   builtin/explorer:
     skills: [builtin/g-explorer]
+  builtin/architect:
+    skills: [builtin/g-architect]
   builtin/implementer:
     skills: [builtin/g-implementer]
   builtin/tester:
     skills: [builtin/g-tester]
+  builtin/reviewer:
+    skills: [builtin/g-reviewer]
+  builtin/security:
+    skills: [builtin/g-security]
+  builtin/git-manager:
+    skills: [builtin/g-git-manager]

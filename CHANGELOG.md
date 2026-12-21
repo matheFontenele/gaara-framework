@@ -14,23 +14,40 @@ until they are cut into a release.
   `g-architect`/`g-git-manager` (with `references/`), bringing the pack to 12 agents +
   12 skills. The shipped `starter` profile is unchanged (10 agents + 10 skills).
 - Categories: optional, slug-validated `category` field in `agent.yaml`
-  (`orchestration`→coordination, `engineering`, `quality`, `security`, `interface`,
-  `research`, `operations`, fallback `community`); `category: null` for skills. Exposed
-  in `gaara list --json` (`"category"`) and the list table, and used by the OpenCode
-  plugin sidebar (fixed order coordination, engineering, quality, security, interface,
-  research, operations, community).
-- Team presets + CLI: `minimal` (4 agents), `development` (7), `full-stack` (10) in
-  `packages/profiles/`; `gaara team list|show <preset>|apply <preset> --name <new>
-  [--dry-run] [--yes]` copies a preset into a new global profile without activating it.
+  (`coordination`, `engineering`, `quality`, `security`, `interface`, `research`,
+  `operations`, fallback `community`; `data` and `product` reserved for future agents);
+  `category: null` for skills. Exposed in `gaara list --json` (`"category"`) and the list
+  table, and used by the OpenCode plugin sidebar (fixed order coordination, engineering,
+  quality, security, interface, research, operations, data, product, community).
+  `profile.category` (optional slug) groups the shipped presets.
+- Official team presets: `basic-team` (`essencial`, 5 agents), `development-team`
+  (`desenvolvimento`, 8), `full-stack-team` (`desenvolvimento-completo`, 11) and
+  `security-audit-team` (`seguranca`, 7) in `packages/profiles/`, each agent with its
+  `builtin/g-<slug>` skill enabled and assigned; the legacy `starter` (10 agents, no
+  category) stays shipped. `gaara team list` shows `name | category | description` with
+  `*` on `basic-team` and `(legado)` on `starter`; `--json` adds `category`, `legacy` and
+  `count`. `gaara team show <preset>` prints the category, agent categories and skills.
+- Team CLI: `gaara team apply <preset> --name <new> [--dry-run] [--yes]` copies a preset
+  into a new global profile; new `gaara team save <name> [--description TEXT]` copies the
+  active profile (category, components, assignments, policy, models) into a new global
+  profile. Neither activates it; both refuse to overwrite (exit 5), and `team save`
+  rejects an invalid name with exit 2.
+- `gaara init --starter` now provisions and activates `basic-team` (5 agents + 5 skills,
+  10 components); existing `starter` profiles are untouched. The stock `basic-team` emits
+  7 non-fatal `delegates_to_disabled` warnings in `gaara validate` and exits 0.
+  Delayed: `data-engineering-team` and `devops-platform-team` (need DevOps / Data
+  Engineer agents that do not exist yet).
 - Effective delegation: the orchestrator's delegatable allowlist is
   `routing.delegates_to` ∩ enabled ∩ materialized, emitted to OpenCode v2.2.0 as
   `subagent` rules (`resource: "*"` deny followed by per-host-id allow rules).
   `delegates_to_disabled` is a non-fatal warning (`--strict` escalates); `gaara validate`
-  on stock starter prints it for `architect`/`git-manager` and exits 0.
+  on stock `basic-team` prints 7 warnings and exits 0 (`starter` prints 2).
 - Tester: `write: allow` + `shell: ask` (emitted as `edit: allow` in the host artifact).
 - Plugin: new `gaara_team` slash command (show/apply a preset as a new profile; apply
   prompts for the profile name); disabling an agent that another enabled agent delegates
-  to warns: "Outros agentes delegam a ele: …".
+  to warns: "Outros agentes delegam a ele: …". Subagent rows spin from the host session
+  family status (`data.session.family/status/get`), not from tool-part status, because
+  delegation runs in the background.
 - `gaara list --json`: agent entries gain `"delegates_to": [...]`; `category` was already
   present.
 - `gaara profile list --json`: emits a name-sorted JSON array

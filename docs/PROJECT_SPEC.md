@@ -38,8 +38,9 @@ Não é: runtime de agentes, marketplace, backend, sandbox.
 Dentro: Core Python 3.12+ (Linux), CLI, descoberta drop-in, snapshots content-addressed,
 Security Engine estático, perfis globais/projeto, trust de projeto, adapter OpenCode v2
 com dry-run/idempotência/uninstall/drift, catálogo oficial de 12 agentes + 12 skills
-(`g-*`), perfil `starter` mantido com 10 agentes + 10 skills, perfis de equipe prontos
-(`minimal`, `development`, `full-stack`), categorias de apresentação e delegação efetiva
+(`g-*`), perfil `starter` mantido com 10 agentes + 10 skills, perfis de equipe oficiais
+(`basic-team`, `development-team`, `full-stack-team`, `security-audit-team`) mais `team
+save` para equipes próprias, categorias de apresentação e delegação efetiva
 do Orchestrator. golden tests estruturais + suíte LLM sob demanda.
 
 Fora: registry/marketplace, backend/contas, website, outros hosts, runtime próprio,
@@ -51,7 +52,9 @@ entrega.
 
 O catálogo oficial embarca 12 agentes + 12 skills (`g-*`). Cada agente tem `agent.yaml`
 + `PROMPT.md`; cada skill tem `skill.yaml` + `SKILL.md`. O perfil `starter` (legado,
-inalterado) habilita 10 agentes + 10 skills.
+inalterado, sem `category`) continua embarcado para instalações antigas e
+`gaara profile refresh starter` e habilita 10 agentes + 10 skills; `gaara init --starter`
+provisiona `basic-team`.
 
 | Agente | Categoria | Skill | Modo |
 |---|---|---|---|
@@ -71,11 +74,23 @@ inalterado) habilita 10 agentes + 10 skills.
 A coluna `category` é opcional e validada como slug; agentes sem categoria caem em
 `community`; skills reportam `category: null`.
 
-Perfis de equipe prontos em `packages/profiles/`: `starter` (10 agentes, legado, sem
-alteração), `minimal` (4: orchestrator, explorer, implementer, tester),
-`development` (7) e `full-stack` (10). CLI: `gaara team list|show <preset>|apply
-<preset> --name <novo> [--dry-run] [--yes]`; `apply` copia o preset para um novo perfil
-global sem ativá-lo.
+Perfis de equipe prontos em `packages/profiles/` (cada agente com sua skill
+`builtin/g-<slug>` habilitada e atribuída):
+
+| Preset | `category` | Agentes | Composição |
+|---|---|---|---|
+| `basic-team` | `essencial` | 5 | orchestrator, explorer, implementer, security, tester |
+| `development-team` | `desenvolvimento` | 8 | + architect, reviewer, git-manager |
+| `full-stack-team` | `desenvolvimento-completo` | 11 | + designer, debugger, docs-writer |
+| `security-audit-team` | `seguranca` | 7 | orchestrator, explorer, researcher, security, reviewer, tester, debugger (sem implementer) |
+| `starter` | — | 10 | legado, inalterado, sem `category` |
+
+CLI: `gaara team list|show <preset>|apply <preset> --name <novo> [--dry-run] [--yes]` e
+`gaara team save <novo> [--description TEXT]`; `apply` copia o preset e `save` copia o
+perfil ativo para um novo perfil global, ambos sem ativá-lo. Categorias futuras
+reservadas: `data` (Data Engineer) e `product` (Product Analyst). Equipes adiadas:
+`data-engineering-team` e `devops-platform-team` (dependem desses agentes, que não
+existem ainda).
 
 Delegação efetiva: o Orchestrator declara `routing.delegates_to` (allowlist de 11
 agentes). A lista delegável em runtime é a interseção

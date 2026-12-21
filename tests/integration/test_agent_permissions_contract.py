@@ -76,8 +76,20 @@ def _has(rules: list[dict[str, str]], action: str, resource: str, effect: str) -
 @pytest.fixture
 def host_agents(paths, monkeypatch) -> None:
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
-    result = CliRunner().invoke(app, ["init", "--starter"])
+    runner = CliRunner()
+    result = runner.invoke(app, ["init", "--starter"])
     assert result.exit_code == 0, result.stdout
+    # This contract covers every builtin agent; enable the ones outside basic-team.
+    for slug in AGENT_SLUGS:
+        enabled = runner.invoke(app, ["agent", "enable", f"builtin/{slug}", "--yes"])
+        assert enabled.exit_code == 0, enabled.stdout
+        assigned = runner.invoke(
+            app,
+            ["agent", "skills", "add", f"builtin/{slug}", f"builtin/g-{slug}", "--apply", "--yes"],
+        )
+        assert assigned.exit_code == 0, assigned.stdout
+    installed = runner.invoke(app, ["install", "--host", "opencode"])
+    assert installed.exit_code == 0, installed.stdout
 
 
 def test_edit_rules(host_agents) -> None:
