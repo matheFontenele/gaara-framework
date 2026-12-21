@@ -35,6 +35,11 @@ until they are cut into a release.
   present.
 
 
+### Fixed
+
+- Panel shortcut moved from `ctrl+g` to `ctrl+shift+g`: OpenCode v2.2.0 already binds `ctrl+g` to "navigate to first message".
+
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
