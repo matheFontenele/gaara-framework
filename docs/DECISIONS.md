@@ -31,9 +31,9 @@
 
 ### 2026-12-21 — `starter` mantido intacto; presets são cópias independentes
 - **Decisão:** o perfil `starter` permanece com seus 10 agentes + 10 skills (legado,
-  inalterado). Novos presets (`minimal`, `development`, `full-stack`) são perfis
-  separados em `packages/profiles/`, copiados para um perfil global novo via
-  `gaara team apply`.
+  inalterado). Os presets oficiais (`basic-team`, `development-team`, `full-stack-team`,
+  `security-audit-team`) são perfis separados em `packages/profiles/`, copiados para um
+  perfil global novo via `gaara team apply`.
 - **Justificativa:** usuários que já instalaram `starter` não podem ter o significado do
   perfil alterado silenciosamente; um `init --starter` idempotente não pode substituir
   personalizações. Copiar o preset mantém o perfil do usuário independente do arquivo
@@ -77,6 +77,20 @@
   semântica de perfil/host já existente. Desativação intencional não invalida o perfil em
   modo normal.
 - **Quem:** implementação de delegação (F5).
+
+### 2026-12-21 — Equipes oficiais `*-team`, `team save` e categorias do perfil
+- **Decisão:** os presets passam a ser `basic-team` (`essencial`, 5 agentes),
+  `development-team` (`desenvolvimento`, 8), `full-stack-team` (`desenvolvimento-completo`,
+  11) e `security-audit-team` (`seguranca`, 7); `minimal`/`development`/`full-stack`
+  deixam de existir. `starter` fica como legado no pacote. `gaara init --starter` provisiona
+  `basic-team`. Novo `gaara team save <nome> [--description TEXT]` copia o perfil ativo
+  para um novo perfil global (nunca sobrescreve, não ativa). `profile.category` é slug
+  opcional.
+- **Justificativa:** um conjunto pequeno de equipes oficiais com `category` é o que o
+  catálogo de 12 agentes sustenta sem referenciar agentes inexistentes; `team save` deixa o
+  usuário promover a equipe que montou para um perfil reutilizável. `data-engineering-team` e
+  `devops-platform-team` ficam adiadas até existirem os agentes DevOps/Data Engineer.
+- **Quem:** implementação de catálogo (F4/F6), sujeita a confirmação do dono.
 
 ## Pendentes (dependem do dono — briefing §7)
 

@@ -285,6 +285,7 @@ schema_version: 1
 profile:
   name: default
   description: null
+  category: null            # slug opcional (ex. essencial, desenvolvimento)
   host: opencode            # [OPEN] múltiplos hosts por perfil
 agents:
   builtin/orchestrator: { enabled: true }
@@ -313,6 +314,9 @@ models:
   **preferência, não segurança**: um perfil de projeto confiado pode sobrepor qualquer
   chave. Como o override só é aplicado na instalação, trocar um modelo exige apenas
   `gaara install` — nenhum novo snapshot, nenhum digest alterado.
+- `profile.category` (opcional, slug validado, mesmo padrão de `agent.yaml`): grupo de
+  apresentação do perfil exibido por `gaara team list`/`team show` e preservado por
+  `gaara team save`. O schema continua `extra="forbid"`.
 - Perfis de projeto: `.gaara/profile.yaml`, mesmos campos, escopo restrito ao projeto.
 - `gaara migrate [--yes] [--profile NAME]`: importa o `enabled` **legado** do store para
   o perfil ativo (dry-run por padrão, backup do arquivo de perfil antes de gravar,
@@ -512,13 +516,21 @@ para que `---`/newline no texto não feche o frontmatter (§10, F-P5-1).
 `gaara init --starter` provisiona o pacote inicial em um comando (idempotente):
 
 1. cria o layout de diretórios e o perfil `default` (§8) — o mesmo que `init` sem flag;
-2. copia o perfil embutido `starter` para `<config>/profiles/starter.yaml` (backup +
-   escrita atômica sob lock) e o torna o perfil **ativo**;
-3. habilita cada componente do perfil `starter` (10 agentes + 10 skills `g-*`); o trust
-   só auto-aprova `builtin/*` (`yes = component_id.startswith("builtin/")`), então um
-   `local/*` presente no perfil pediria aprovação;
+2. copia o perfil embutido `basic-team` (`INITIAL_PROFILE`) para
+   `<config>/profiles/basic-team.yaml` (backup + escrita atômica sob lock) e o torna o
+   perfil **ativo**;
+3. habilita cada componente do perfil `basic-team` (5 agentes + 5 skills `g-*` = 10
+   componentes); o trust só auto-aprova `builtin/*`
+   (`yes = component_id.startswith("builtin/")`), então um `local/*` presente no perfil
+   pediria aprovação;
 4. materializa o perfil efetivo no host (`install`) e reporta
-   `starter: N components in profile, M files installed`.
+   `activated basic-team: 5 agents + 5 skills in profile, 10 files installed`.
+
+O perfil embutido `starter` (10 agentes + 10 skills, sem `category`) permanece no pacote
+para instalações antigas e `gaara profile refresh starter`; perfis `starter` já existentes
+não são tocados. No `basic-team`, `gaara validate` imprime 7 avisos não-fatais
+`delegates_to_disabled` (o orchestrator declara 11 delegados, 4 habilitados no perfil) e
+sai 0; `gaara doctor` reporta `problemas: 0`.
 
 Idempotente: reexecutar mantém um perfil idêntico (diferenças são salvas em backup e
 substituídas), não re-snapshot um digest já registrado e a aplicação no host vira `noop`.
@@ -575,12 +587,25 @@ Emite um array ordenado por `id`; cada entrada tem:
 | `category` | string \| null | categoria do agente (fallback `community`); `null` para skills |
 | `delegates_to` | string[] | alvos de `routing.delegates_to` do agente (ordenados; `[]` para skills/sem routing) |
 
-### 19.2 `gaara team list|show|apply`
+### 19.2 `gaara team list|show|apply|save`
 
 - `gaara team list [--json]` — lista os presets embutidos em `packages/profiles/`
-  (`starter`, `minimal`, `development`, `full-stack`); `starter` é marcado como legado.
-- `gaara team show <preset>` — objetivo, agentes (com categoria e skills atribuídas),
-  skills e atribuições do preset.
+  (`basic-team`, `development-team`, `full-stack-team`, `security-audit-team`, e o legado
+  `starter`). Tabela texto: `name | category | description`, `*` no perfil inicial
+  (`basic-team`, o que `gaara init --starter` provisiona) e `(legado)` no `starter`. JSON:
+  `name`, `description`, `category` (nullable), `agents`, `skills`, `count` (agentes
+  habilitados) e `legacy: true` apenas no `starter`.
+- `gaara team show <preset>` — categoria, descrição, agentes (com categoria e skills
+  atribuídas), skills e atribuições do preset.
 - `gaara team apply <preset> --name <novo> [--dry-run] [--yes]` — copia o preset para um
   novo perfil global (`<config>/profiles/<novo>.yaml`), sem ativá-lo. Recusa sobrescrever
   perfil existente (rc 5); valida o nome e os componentes referenciados.
+- `gaara team save <nome> [--description TEXT]` (`-d`) — copia o perfil **ativo** para um
+  novo perfil global, preservando `category`, agentes, skills, atribuições, política e
+  `models`; sem `--description` mantém a descrição de origem. Nunca sobrescreve (colisão
+  case-insensitive, rc 5); nome inválido rc 2; não ativa o novo perfil (`gaara profile use
+  <nome>` em seguida).
+
+Equipes adiadas: `data-engineering-team` e `devops-platform-team` não são embarcadas —
+dependem dos agentes DevOps e Data Engineer, que ainda não existem; §4 proíbe referenciar
+agente inexistente em perfil instalável.

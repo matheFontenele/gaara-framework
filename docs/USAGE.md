@@ -53,12 +53,12 @@ export GAARA_PACKAGES_HOME="$PWD/packages"
 
 ## Quickstart
 
-Recommended: one command provisions the shipped starter bundle (dirs + the `starter`
-profile + its 10 agents + 10 skills, materialized into the host):
+Recommended: one command provisions the shipped starter bundle (dirs + the `basic-team`
+profile + its 5 agents + 5 skills, materialized into the host):
 
 ```bash
 pipx install gaara-framework     # or: uv tool install gaara-framework
-gaara init --starter         # dirs + starter profile + 10 agents + 10 skills + install
+gaara init --starter         # dirs + basic-team profile + 5 agents + 5 skills + install
 gaara doctor                 # expect `problemas: 0`
 ```
 
@@ -103,13 +103,14 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 
 | Command | Purpose |
 |---|---|
-| `gaara init [--starter]` | create the config/data/state dirs; `--starter` also provisions the starter bundle (profile + 10 agents + 10 skills + install) |
+| `gaara init [--starter]` | create the config/data/state dirs; `--starter` also provisions `basic-team` (profile + 5 agents + 5 skills + install) |
 | `gaara list` | list discovered agents and skills |
 | `gaara validate [--strict]` | validate manifests and profile references; `--strict` turns warnings fatal |
 | `gaara audit [--all] [--json] [--strict] [--verbose]` | scan components; `--all` re-audits everything; `--verbose` shows the full known-findings table (quiet when the baseline suppresses all) |
-| `gaara team list [--json]` | list shipped team presets (`starter`, `minimal`, `development`, `full-stack`) |
-| `gaara team show <preset>` | show a preset's objective, agents (with categories), skills and assignments |
+| `gaara team list [--json]` | list shipped team presets (`basic-team`, `development-team`, `full-stack-team`, `security-audit-team`, legacy `starter`) |
+| `gaara team show <preset>` | show a preset's category, agents (with categories), skills and assignments |
 | `gaara team apply <preset> --name <new> [--dry-run] [--yes]` | copy a preset into a new global profile (never overwrites; does not activate) |
+| `gaara team save <name> [--description TEXT]` | copy the active profile into a new global profile (never overwrites; does not activate) |
 
 | `gaara migrate [--yes] [--profile NAME]` | import legacy store `enabled` into the active profile (dry-run default) |
 | `gaara install [--host opencode] [--dry-run] [--project DIR] [--profile NAME] [--require-v2]` | materialize into the host |
@@ -135,7 +136,8 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
 - `gaara validate --strict` — warnings become errors. Without `--strict`, only
   `reference_missing`, `dependency_missing` and `delegates_to_missing` are fatal;
   `delegates_to_disabled` (known agent, not enabled) is a warning that `--strict`
-  escalates.
+  escalates. On stock `basic-team`, `gaara validate` prints 7 such warnings (the
+  orchestrator declares 11 delegates, 4 of them enabled) and exits 0; `--strict` exits 2.
 - `gaara doctor` — prints a deterministic health score first: `saúde: N/100 (faixa) · M problemas`
   where the band is `saudável` (90–100), `atenção` (70–89) or `crítico` (<70) and `M` counts
   distinct actionable problems. Then it reports profile↔store↔host divergence (enabled but
@@ -168,9 +170,11 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   agent. Cost comes from OpenCode's per-message cost field (`$0` for free/uncosted models).
   Measure before optimizing — see [Token economy](../README.md#token-economy).
 - `gaara init --starter` — provisions the shipped starter bundle in one command: it
-  activates the `starter` profile, enables its 10 agents + 10 skills, and materializes
-  them. Idempotent; only `builtin/*` components are auto-approved (a `local/*` component
-  would prompt). `gaara init` alone creates only the dirs + the empty `default` profile.
+  activates the `basic-team` profile, enables its 5 agents + 5 skills (10 components), and
+  materializes them. Idempotent; only `builtin/*` components are auto-approved (a
+  `local/*` component would prompt). `gaara init` alone creates only the dirs + the empty
+  `default` profile. The shipped `starter.yaml` stays unchanged for existing installs and
+  `gaara profile refresh starter`.
 - `gaara audit <id>` — scans the snapshot and prints the findings plus a `decision`. When
   a versioned baseline covers the component it also prints `baseline: K known, N new` and
   only the **new** findings drive the decision (see "Audit baseline" below). With a
@@ -281,12 +285,15 @@ a JSON array sorted by name: `[{"name": "<name>", "active": true|false}]`.
 
 ### `team`
 
-`gaara team list [--json]` — lists the shipped team presets (`starter`, `minimal`,
-`development`, `full-stack`); `starter` is flagged as the legacy full team. JSON emits
-name, description, agents, skills and count.
+`gaara team list [--json]` — lists the shipped team presets: `basic-team`,
+`development-team`, `full-stack-team`, `security-audit-team` and the legacy `starter`.
+The text table has the columns `name | category | description`; `*` marks the
+recommended initial profile (`basic-team`, the one `gaara init --starter` provisions) and
+`starter` shows `(legado)`. JSON emits `name`, `description`, `category` (nullable),
+`agents`, `skills`, `count` (enabled agents), plus `legacy: true` only for `starter`.
 
-`gaara team show <preset>` — shows the preset's objective, agents (each with its
-category), default skills and assignments.
+`gaara team show <preset>` — shows the preset's `category`, description, an agent table
+(`agent | category | skills`), the enabled skills and the assignments.
 
 `gaara team apply <preset> --name <new> [--dry-run] [--yes]` — copies the preset into a
 new global profile (`<config>/gaara/profiles/<new>.yaml`) without activating it. Validates
@@ -294,24 +301,43 @@ the profile name and that every referenced component exists; refuses to overwrit
 existing profile (exit 5). After applying, activate with `gaara profile use <new>` and
 materialize with `gaara install --host opencode`.
 
+`gaara team save <name> [--description TEXT]` (`-d` alias) — copies the **active** profile
+into a new global profile (`<config>/gaara/profiles/<name>.yaml`): keeps its `category`,
+agents, skills, assignments, policy and `models`. `--description` replaces the description;
+without it the source description is kept. Never overwrites (case-insensitive), does not
+activate the new profile — run `gaara profile use <name>` next. An invalid name exits 2, a
+name collision exits 5.
+
 ### Categorias e presets
 
 Cada agente declara um campo opcional `category` (slug validado) em `agent.yaml`:
-`coordination`, `engineering`, `quality`, `security`, `interface`, `research`,
-`operations`, ou `community` (fallback quando ausente). Skills reportam `category: null`.
-A categoria aparece em `gaara list` e em `gaara list --json` (`"category"`).
+`coordination` (orchestrator), `engineering` (architect, explorer, implementer),
+`quality` (tester, debugger, reviewer), `security` (security), `interface` (designer),
+`research` (researcher, docs-writer), `operations` (git-manager), ou `community`
+(fallback quando ausente). `data` (Data Engineer) e `product` (Product Analyst) ficam
+reservadas para agentes futuros. Skills reportam `category: null`. A categoria aparece em
+`gaara list`, em `gaara list --json` (`"category"`) e no perfil (`profile.category`, slug
+opcional). O painel do OpenCode agrupa a sidebar nessa ordem fixa, com `community` por
+último.
 
-Presets embutidos em `packages/profiles/`:
+Perfis embutidos em `packages/profiles/`:
 
-| Preset | Agentes | Objetivo |
-|---|---|---|
-| `starter` | 10 | equipe completa original (legado, inalterado) |
-| `minimal` | 4 | orchestrator, explorer, implementer, tester — tarefas pequenas |
-| `development` | 7 | + architect, reviewer, security — planejamento técnico e revisão |
-| `full-stack` | 10 | + designer, debugger, docs-writer — frontend, backend, interface, docs |
+| Preset | Categoria | Agentes | Composição |
+|---|---|---|---|
+| `basic-team` | `essencial` | 5 | orchestrator, explorer, implementer, security, tester |
+| `development-team` | `desenvolvimento` | 8 | + architect, reviewer, git-manager |
+| `full-stack-team` | `desenvolvimento-completo` | 11 | + designer, debugger, docs-writer |
+| `security-audit-team` | `seguranca` | 7 | orchestrator, explorer, researcher, security, reviewer, tester, debugger (sem implementer) |
+| `starter` | — | 10 | equipe original (legado, inalterado; sem `category`) |
 
-`starter` não foi alterado pela adição de `architect`/`git-manager`; eles só entram na
-equipe via preset ou `gaara agent enable`.
+Cada agente do preset tem sua skill `builtin/g-<slug>` habilitada e atribuída.
+`starter` permanece no pacote para instalações antigas e `gaara profile refresh starter`;
+perfis `starter` já existentes não são tocados. `gaara init --starter` provisiona
+`basic-team`.
+
+Equipes adiadas (não embarcadas): `data-engineering-team` e `devops-platform-team`
+dependem de agentes DevOps / Data Engineer, que ainda não existem — um preset instalável
+não pode referenciar agente inexistente.
 
 ### `gaara list --json`
 
@@ -354,8 +380,11 @@ gaara plugin install --dry-run           # plan only
   agents), `gaara_install`, `gaara_uninstall` (the last two
   confirm first). Read commands render in a dialog; actions report via toast.
 - The sidebar groups agents by `category` (fixed order: coordination, engineering, quality,
-  security, interface, research, operations, community). Disabling an agent that another
-  enabled agent delegates to warns: "Outros agentes delegam a ele: …".
+  security, interface, research, operations, data, product, community). A subagent row
+  spins while the host session family reports a running subagent (`data.session.family`
+  → `status` → `get`), not from tool-part status — delegation runs in the background.
+  Disabling an agent that another enabled agent delegates to warns: "Outros agentes
+  delegam a ele: …".
 - This works by shelling out to this GAARA (`runner.json`, written by `plugin install`).
   Without it the panel stays read-only.
 - This is the only command that edits host configuration (OpenCode `cli.json`, `plugins`).

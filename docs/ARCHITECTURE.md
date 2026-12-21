@@ -188,7 +188,7 @@ distintos, que não devem ser tratados como equivalentes:
 Os novos itens de catálogo (`architect`, `git-manager`, `g-architect`, `g-git-manager`)
 seguem a mesma fronteira: são descobertos a partir de `packages/`, mas **não** são
 habilitados automaticamente. O perfil `starter` continua com seus 10 agentes + 10 skills;
-os novos agentes entram pelo preset `development`/`full-stack` ou por
+os novos agentes entram pelos presets `development-team`/`full-stack-team` ou por
 `gaara agent enable`.
 
 ## 10. Fluxo de delegação efetiva

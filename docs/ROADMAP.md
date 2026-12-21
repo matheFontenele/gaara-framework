@@ -248,24 +248,34 @@ Expansão do starter fixo para catálogo modular + equipes copiáveis (Fases 1�
   O perfil `starter` permanece inalterado (10 agentes + 10 skills).
 - **Categorias:** campo opcional `category` (slug validado) em `agent.yaml`
   (coordination, engineering, quality, security, interface, research, operations;
-  fallback `community`); skills `category: null`. Expostas em `gaara list --json` e na
-  tabela de listagem; o plugin agrupa o painel pela ordem fixa.
-- **Presets + `gaara team`:** presets `minimal` (4), `development` (7) e `full-stack`
-  (10) em `packages/profiles/`; `gaara team list|show <preset>|apply <preset> --name
-  <novo> [--dry-run] [--yes]` copia preset para perfil global sem ativar.
+  `data` e `product` reservadas; fallback `community`); skills `category: null`.
+  `profile.category` (slug opcional) agrupa os presets. Expostas em `gaara list --json` e
+  na tabela de listagem; o plugin agrupa o painel pela ordem fixa.
+- **Equipes oficiais + `gaara team`:** presets `basic-team` (`essencial`, 5),
+  `development-team` (`desenvolvimento`, 8), `full-stack-team` (`desenvolvimento-completo`,
+  11) e `security-audit-team` (`seguranca`, 7) em `packages/profiles/`, mais o legado
+  `starter`; `gaara init --starter` provisiona `basic-team`. `gaara team list|show
+  <preset>|apply <preset> --name <novo> [--dry-run] [--yes]|save <novo> [--description
+  TEXT]`; `apply` copia o preset e `save` copia o perfil ativo, ambos sem ativar.
 - **Delegação efetiva:** allowlist = `routing.delegates_to` ∩ habilitados ∩
   materializados; emitida ao OpenCode v2.2.0 como `subagent` `deny "*"` + allow por host
   id. `delegates_to_disabled` continua aviso não-fatal (`--strict` escala); `validate`
-  do starter reporta o aviso para architect/git-manager e sai 0.
+  do `basic-team` reporta 7 avisos (o orchestrator declara 11 delegados, 4 habilitados) e
+  sai 0; o `starter` reporta 2 (architect, git-manager).
 - **Tester:** capacidades `[read, write, shell]`, `permissions.write: allow` +
   `shell: ask` (edit allow no artefato do host).
-- **Plugin:** `/gaara_team` (show/apply preset); aviso ao desabilitar agente que outro
-  agente habilitado delega ("Outros agentes delegam a ele: …").
-- Suíte completa: 568 testes Python + 31 testes node passam.
+- **Plugin:** `/gaara_team` (show/apply preset); linha de subagente gira pelo estado da
+  família de sessões do host (`data.session.family/status/get`), não pelo status da
+  tool-part; aviso ao desabilitar agente que outro agente habilitado delega ("Outros
+  agentes delegam a ele: …").
+- Suíte completa: 578 testes Python + 35 testes node passam.
 
 Adiado (especializações futuras do catálogo, ⬜): `devops`, `data-engineer` e
 `product-analyst` permanecem fora do catálogo oficial; devem ser adicionadas apenas quando
-houver exemplos reais de uso e critérios de qualidade suficientes.
+houver exemplos reais de uso e critérios de qualidade suficientes. Equipes adiadas:
+`data-engineering-team` e `devops-platform-team` (dependem desses agentes; um preset não
+pode referenciar agente inexistente). Equipes futuras: Product Discovery Team, Backend &
+API Team, Data Analytics Team, Documentation Team.
 
 ## Riscos e gatilhos de replanejamento
 
