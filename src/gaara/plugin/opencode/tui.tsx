@@ -1,6 +1,6 @@
 // GAARA sidebar panel — a TUI-only OpenCode V2 plugin (see docs/planning/2026-12-10-gaara-*).
 // Shows GAARA agents (`gaara-*`) with collapsible skills in the native `sidebar.content`
-// slot, and manages an agent's skills from the command palette (`ctrl+shift+g`) by shelling out
+// slot, and manages an agent's skills from the command palette (`ctrl+alt+g`) by shelling out
 // to the GAARA CLI. Reads host data; only writes through the CLI. Fail-safe if APIs missing.
 import { Plugin } from "@opencode/plugin/tui";
 import { createSignal, For, Show } from "solid-js";
@@ -508,7 +508,7 @@ export default Plugin.define({
             id: "gaara.manage",
             title: "Gaara: gerenciar skills do agente",
             group: "Gaara",
-            bind: "ctrl+shift+g",
+            bind: "ctrl+alt+g",
             palette: true,
             run: manage,
           },
