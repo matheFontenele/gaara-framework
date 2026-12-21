@@ -1,8 +1,9 @@
 schema_version: 1
 profile:
-  name: development
+  name: full-stack-team
   host: opencode
-  description: "Desenvolvimento equilibrado com planejamento técnico, implementação e revisão."
+  description: "Projetos com frontend, backend, APIs, banco de dados e documentação."
+  category: desenvolvimento-completo
 policy:
   strict: false
   scanner_enabled: true
@@ -18,13 +19,21 @@ agents:
     enabled: true
   builtin/architect:
     enabled: true
+  builtin/designer:
+    enabled: true
   builtin/implementer:
     enabled: true
   builtin/tester:
     enabled: true
   builtin/reviewer:
     enabled: true
+  builtin/debugger:
+    enabled: true
   builtin/security:
+    enabled: true
+  builtin/docs-writer:
+    enabled: true
+  builtin/git-manager:
     enabled: true
 skills:
   builtin/g-orchestrator:
@@ -33,13 +42,21 @@ skills:
     enabled: true
   builtin/g-architect:
     enabled: true
+  builtin/g-designer:
+    enabled: true
   builtin/g-implementer:
     enabled: true
   builtin/g-tester:
     enabled: true
   builtin/g-reviewer:
     enabled: true
+  builtin/g-debugger:
+    enabled: true
   builtin/g-security:
+    enabled: true
+  builtin/g-docs-writer:
+    enabled: true
+  builtin/g-git-manager:
     enabled: true
 assignments:
   builtin/orchestrator:
@@ -48,11 +65,19 @@ assignments:
     skills: [builtin/g-explorer]
   builtin/architect:
     skills: [builtin/g-architect]
+  builtin/designer:
+    skills: [builtin/g-designer]
   builtin/implementer:
     skills: [builtin/g-implementer]
   builtin/tester:
     skills: [builtin/g-tester]
   builtin/reviewer:
     skills: [builtin/g-reviewer]
+  builtin/debugger:
+    skills: [builtin/g-debugger]
   builtin/security:
     skills: [builtin/g-security]
+  builtin/docs-writer:
+    skills: [builtin/g-docs-writer]
+  builtin/git-manager:
+    skills: [builtin/g-git-manager]

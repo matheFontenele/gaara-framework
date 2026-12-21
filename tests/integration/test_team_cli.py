@@ -27,13 +27,14 @@ PACKAGES = REPO_ROOT / "packages"
 PROFILES_DIR = PACKAGES / "profiles"
 
 PRESET_AGENTS = {
-    "minimal": {
+    "basic-team": {
         "builtin/orchestrator",
         "builtin/explorer",
         "builtin/implementer",
+        "builtin/security",
         "builtin/tester",
     },
-    "development": {
+    "development-team": {
         "builtin/orchestrator",
         "builtin/explorer",
         "builtin/architect",
@@ -41,18 +42,29 @@ PRESET_AGENTS = {
         "builtin/tester",
         "builtin/reviewer",
         "builtin/security",
+        "builtin/git-manager",
     },
-    "full-stack": {
+    "full-stack-team": {
         "builtin/orchestrator",
         "builtin/explorer",
         "builtin/architect",
-        "builtin/implementer",
-        "builtin/tester",
-        "builtin/reviewer",
-        "builtin/security",
         "builtin/designer",
+        "builtin/implementer",
+        "builtin/tester",
+        "builtin/reviewer",
         "builtin/debugger",
+        "builtin/security",
         "builtin/docs-writer",
+        "builtin/git-manager",
+    },
+    "security-audit-team": {
+        "builtin/orchestrator",
+        "builtin/explorer",
+        "builtin/researcher",
+        "builtin/security",
+        "builtin/reviewer",
+        "builtin/tester",
+        "builtin/debugger",
     },
     "starter": {
         "builtin/orchestrator",
@@ -102,22 +114,26 @@ def test_shipped_presets_are_consistent() -> None:
             assert skill_id in model.skills and model.skills[skill_id].enabled, (path.name, slug)
             assert skill_id in model.assignments[agent_id].skills, (path.name, slug)
 
-        if path.stem != "starter":
-            assert "policy" in data
-            assert "models" not in data
+        if path.stem == "starter":
+            assert model.profile.category is None
+            continue
+        assert "policy" in data
+        assert "models" not in data
+        assert model.profile.category, path.name
 
 
 def test_team_list_shows_presets_with_starter_marker(paths: Paths, monkeypatch) -> None:
+    """Every preset is listed; ``basic-team`` carries the initial marker, starter is legacy."""
     _packages_env(monkeypatch)
     result = runner.invoke(app, ["team", "list"])
     assert result.exit_code == 0, result.stdout
-    out = result.stdout
+    out = re.sub(r"\s+", " ", result.stdout)
     for name in PRESET_AGENTS:
         assert name in out
     assert "(sem descrição)" in out  # starter has no description
-    assert "*" in out
-    starter_line = next(iter(line for line in out.splitlines() if "starter" in line))
-    assert "*" in starter_line
+    assert "basic-team *" in out
+    assert "starter *" not in out
+    assert "(legado)" in out
 
 
 def test_team_list_json(paths: Paths, monkeypatch) -> None:
@@ -127,26 +143,40 @@ def test_team_list_json(paths: Paths, monkeypatch) -> None:
     payload = json.loads(result.stdout)
     by_name = {item["name"]: item for item in payload}
     assert set(by_name) == set(PRESET_AGENTS)
-    development = by_name["development"]
-    assert set(development) == {"name", "description", "agents", "skills", "count"}
-    assert development["count"] == 7
+    development = by_name["development-team"]
+    assert set(development) == {"name", "description", "category", "agents", "skills", "count"}
+    assert development["count"] == 8
+    assert development["category"] == "desenvolvimento"
     assert "builtin/architect" in development["agents"]
     assert "builtin/g-architect" in development["skills"]
+    assert by_name["basic-team"]["category"] == "essencial"
+    assert "legacy" not in by_name["basic-team"]
     assert by_name["starter"]["description"] == "(sem descrição)"
+    assert by_name["starter"]["category"] is None
+    assert by_name["starter"]["legacy"] is True
 
 
-def test_team_show_development(paths: Paths, monkeypatch) -> None:
+def test_team_show_development_team(paths: Paths, monkeypatch) -> None:
     _packages_env(monkeypatch)
-    result = runner.invoke(app, ["team", "show", "development"])
+    result = runner.invoke(app, ["team", "show", "development-team"])
     assert result.exit_code == 0, result.stdout
     out = re.sub(r"\s+", " ", result.stdout)
-    for agent_id in PRESET_AGENTS["development"]:
+    for agent_id in PRESET_AGENTS["development-team"]:
         assert agent_id in out
+    assert "desenvolvimento" in out
     assert "builtin/architect" in out
+    assert "builtin/git-manager" in out
     assert "engineering" in out
     assert "quality" in out
     assert "security" in out
     assert "builtin/g-architect" in out
+
+
+def test_team_show_starter_has_no_category(paths: Paths, monkeypatch) -> None:
+    _packages_env(monkeypatch)
+    result = runner.invoke(app, ["team", "show", "starter"])
+    assert result.exit_code == 0, result.stdout
+    assert "(sem categoria)" in result.stdout
 
 
 def test_team_show_unknown_preset(paths: Paths, monkeypatch) -> None:
@@ -193,10 +223,12 @@ def test_team_show_uncategorized_agent_falls_back_to_community(
 
 def test_team_apply_dry_run_writes_nothing(paths: Paths, monkeypatch) -> None:
     _packages_env(monkeypatch)
-    result = runner.invoke(app, ["team", "apply", "development", "--name", "meu-dev", "--dry-run"])
+    result = runner.invoke(
+        app, ["team", "apply", "development-team", "--name", "meu-dev", "--dry-run"]
+    )
     assert result.exit_code == 0, result.stdout
     assert "meu-dev" in result.stdout
-    assert "development" in result.stdout
+    assert "development-team" in result.stdout
     assert not profiles.global_profile_path(paths, "meu-dev").exists()
     assert registry.list_components(paths) == []
     assert profiles.get_active(paths) == profiles.DEFAULT_PROFILE_NAME
@@ -204,7 +236,7 @@ def test_team_apply_dry_run_writes_nothing(paths: Paths, monkeypatch) -> None:
 
 def test_team_apply_non_tty_without_yes_writes_nothing(paths: Paths, monkeypatch) -> None:
     _packages_env(monkeypatch)
-    result = runner.invoke(app, ["team", "apply", "development", "--name", "meu-dev"])
+    result = runner.invoke(app, ["team", "apply", "development-team", "--name", "meu-dev"])
     assert result.exit_code == 0, result.stdout
     assert "pass --yes" in result.stdout
     assert not profiles.global_profile_path(paths, "meu-dev").exists()
@@ -212,13 +244,13 @@ def test_team_apply_non_tty_without_yes_writes_nothing(paths: Paths, monkeypatch
 
 def test_team_apply_creates_profile_and_snapshots_builtins(paths: Paths, monkeypatch) -> None:
     _packages_env(monkeypatch)
-    result = runner.invoke(app, ["team", "apply", "development", "--name", "meu-dev", "--yes"])
+    result = runner.invoke(app, ["team", "apply", "development-team", "--name", "meu-dev", "--yes"])
     assert result.exit_code == 0, result.stdout
 
     target = profiles.global_profile_path(paths, "meu-dev")
     assert target.is_file()
     profile = profiles.load_global(paths, "meu-dev")
-    assert set(profile.agents) == PRESET_AGENTS["development"]
+    assert set(profile.agents) == PRESET_AGENTS["development-team"]
     assert all(profile.agents.values())
     assert set(profile.skills) == {
         f"builtin/g-{slug}"
@@ -230,9 +262,11 @@ def test_team_apply_creates_profile_and_snapshots_builtins(paths: Paths, monkeyp
             "tester",
             "reviewer",
             "security",
+            "git-manager",
         )
     }
     assert profile.assignments["builtin/architect"] == ["builtin/g-architect"]
+    assert profile.category == "desenvolvimento"
     assert profiles.get_active(paths) == profiles.DEFAULT_PROFILE_NAME
 
     record = registry.load(paths, "builtin/architect")
@@ -257,12 +291,12 @@ def test_team_apply_creates_profile_and_snapshots_builtins(paths: Paths, monkeyp
 
 def test_team_apply_conflict_preserves_existing_file(paths: Paths, monkeypatch) -> None:
     _packages_env(monkeypatch)
-    first = runner.invoke(app, ["team", "apply", "development", "--name", "meu-dev", "--yes"])
+    first = runner.invoke(app, ["team", "apply", "development-team", "--name", "meu-dev", "--yes"])
     assert first.exit_code == 0, first.stdout
     target = profiles.global_profile_path(paths, "meu-dev")
     before = target.read_text(encoding="utf-8")
 
-    second = runner.invoke(app, ["team", "apply", "minimal", "--name", "meu-dev"])
+    second = runner.invoke(app, ["team", "apply", "basic-team", "--name", "meu-dev"])
     assert second.exit_code == 5, second.stdout
     assert "profile already exists" in second.stdout
     assert target.read_text(encoding="utf-8") == before
@@ -270,7 +304,7 @@ def test_team_apply_conflict_preserves_existing_file(paths: Paths, monkeypatch) 
 
 def test_team_apply_invalid_name_is_usage_error(paths: Paths, monkeypatch) -> None:
     _packages_env(monkeypatch)
-    result = runner.invoke(app, ["team", "apply", "development", "--name", "Meu Dev", "--yes"])
+    result = runner.invoke(app, ["team", "apply", "development-team", "--name", "Meu Dev", "--yes"])
     assert result.exit_code == 1, result.stdout
     assert not (paths.config / "profiles" / "Meu Dev.yaml").exists()
 
@@ -284,7 +318,9 @@ def test_team_apply_unknown_preset_is_usage_error(paths: Paths, monkeypatch) -> 
 
 def test_team_apply_then_use_install_doctor_is_clean(paths: Paths, monkeypatch) -> None:
     _packages_env(monkeypatch)
-    applied = runner.invoke(app, ["team", "apply", "development", "--name", "meu-dev", "--yes"])
+    applied = runner.invoke(
+        app, ["team", "apply", "development-team", "--name", "meu-dev", "--yes"]
+    )
     assert applied.exit_code == 0, applied.stdout
     assert runner.invoke(app, ["profile", "use", "meu-dev"]).exit_code == 0
 
@@ -295,7 +331,9 @@ def test_team_apply_then_use_install_doctor_is_clean(paths: Paths, monkeypatch) 
     assert "problemas: 0" in re.sub(r"\s+", " ", checked.stdout)
 
 
-@pytest.mark.parametrize("preset", ["minimal", "development", "full-stack"])
+@pytest.mark.parametrize(
+    "preset", ["basic-team", "development-team", "full-stack-team", "security-audit-team"]
+)
 def test_presets_reference_only_resolvable_catalog_ids(
     paths: Paths, monkeypatch, preset: str
 ) -> None:

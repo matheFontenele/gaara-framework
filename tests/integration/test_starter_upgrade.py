@@ -50,23 +50,25 @@ def test_init_starter_upgrade_keeps_custom_profile(paths, monkeypatch) -> None:
     assert checked.exit_code == 0, checked.stdout
     assert "problemas: 0" in re.sub(r"\s+", " ", checked.stdout)
 
-    # 3. Personalize a user profile: development preset with one agent disabled.
-    applied = runner.invoke(app, ["team", "apply", "development", "--name", "meu-dev", "--yes"])
+    # 3. Personalize a user profile: development-team preset with one agent disabled.
+    applied = runner.invoke(
+        app, ["team", "apply", "development-team", "--name", "meu-dev", "--yes"]
+    )
     assert applied.exit_code == 0, applied.stdout
     assert runner.invoke(app, ["profile", "use", "meu-dev"]).exit_code == 0
-    disabled = runner.invoke(app, ["agent", "disable", "builtin/designer"])
+    disabled = runner.invoke(app, ["agent", "disable", "builtin/reviewer"])
     assert disabled.exit_code == 0, disabled.stdout
 
     custom = profiles.global_profile_path(paths, "meu-dev")
     custom_text = custom.read_text(encoding="utf-8")
-    assert profiles.load_global(paths, "meu-dev").agents.get("builtin/designer") is None
+    assert profiles.load_global(paths, "meu-dev").agents.get("builtin/reviewer") is None
 
     # 4. Re-run upgrade: custom profile content intact, still present.
     third = runner.invoke(app, ["init", "--starter"])
     assert third.exit_code == 0, third.stdout
     assert custom.is_file()
     assert custom.read_text(encoding="utf-8") == custom_text
-    assert profiles.load_global(paths, "meu-dev").agents.get("builtin/designer") is None
+    assert profiles.load_global(paths, "meu-dev").agents.get("builtin/reviewer") is None
 
     # 5. The shipped starter file stays byte-identical across the whole test.
     assert SHIPPED_STARTER.read_bytes() == shipped_before

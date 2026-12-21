@@ -51,6 +51,7 @@ class Profile:
     assignments: dict[str, list[str]]
     policy: Policy
     scope: str
+    category: str | None = None
     models: dict[str, str] = field(default_factory=dict)
     path: Path | None = None
 
@@ -86,6 +87,7 @@ def parse_profile(text: str, *, scope: str, path: Path | None = None) -> Profile
         assignments={key: list(entry.skills) for key, entry in model.assignments.items()},
         policy=model.policy,
         scope=scope,
+        category=model.profile.category,
         models=dict(model.models),
         path=path,
     )
@@ -171,6 +173,7 @@ def save_global(paths: Paths, profile: Profile) -> None:
         profile=ProfileMeta(
             name=profile.name,
             description=profile.description,
+            category=profile.category,
             host=profile.host,
         ),
         policy=profile.policy,
@@ -186,7 +189,11 @@ def save_global(paths: Paths, profile: Profile) -> None:
         },
         models=dict(profile.models),
     )
-    text = yaml.safe_dump(model.model_dump(mode="json"), sort_keys=True, allow_unicode=True)
+    data = model.model_dump(mode="json")
+    # Omit an unset category so existing profile files keep their shape.
+    if data["profile"]["category"] is None:
+        del data["profile"]["category"]
+    text = yaml.safe_dump(data, sort_keys=True, allow_unicode=True)
     path = global_profile_path(paths, profile.name)
     with file_lock(paths.locks_dir / "profile.lock"):
         atomic_write_text(path, text)

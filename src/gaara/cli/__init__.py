@@ -105,6 +105,9 @@ _CONFIDENTIALITY_NOTE = (
     "confidentiality: an agent with broad read can still read other SKILL.md files[/dim]"
 )
 
+# Shipped preset ``init --starter`` provisions and activates (docs/SPEC.md §8).
+INITIAL_PROFILE = "basic-team"
+
 
 def _paths() -> Paths:
     paths = Paths.resolve()
@@ -2638,47 +2641,47 @@ def team_list(
             console.print("[dim]nenhum preset de equipe encontrado[/dim]")
         return
 
-    rows: list[tuple[str, str, list[str], list[str]]] = []
+    rows: list[tuple[str, str, str | None, list[str], list[str]]] = []
     for preset_name, preset_path in presets:
         profile = _parse_preset(preset_path)
         description = profile.description or "(sem descrição)"
         agents = sorted(cid for cid, on in profile.agents.items() if on)
         skills = sorted(cid for cid, on in profile.skills.items() if on)
-        rows.append((preset_name, description, agents, skills))
+        rows.append((preset_name, description, profile.category, agents, skills))
 
     if json_output:
-        console.print(
-            json.dumps(
-                [
-                    {
-                        "name": preset_name,
-                        "description": description,
-                        "agents": agents,
-                        "skills": skills,
-                        "count": len(agents),
-                    }
-                    for preset_name, description, agents, skills in rows
-                ]
-            ),
-            soft_wrap=True,
-        )
+        items = []
+        for preset_name, description, category, agents, skills in rows:
+            item: dict[str, object] = {
+                "name": preset_name,
+                "description": description,
+                "category": category,
+                "agents": agents,
+                "skills": skills,
+                "count": len(agents),
+            }
+            if preset_name == "starter":
+                item["legacy"] = True
+            items.append(item)
+        console.print(json.dumps(items), soft_wrap=True)
         raise typer.Exit(0)
 
     table = Table(title="Team presets")
     table.add_column("name", no_wrap=True)
+    table.add_column("category", no_wrap=True)
     table.add_column("description")
-    table.add_column("agents", no_wrap=True)
-    table.add_column("skills", no_wrap=True)
-    for preset_name, description, agents, skills in rows:
-        label = f"{preset_name} *" if preset_name == "starter" else preset_name
-        table.add_row(label, description, str(len(agents)), str(len(skills)))
+    for preset_name, description, category, _, _ in rows:
+        label = f"{preset_name} *" if preset_name == INITIAL_PROFILE else preset_name
+        if preset_name == "starter":
+            description = f"{description} (legado)"
+        table.add_row(label, category or "(sem categoria)", description)
     console.print(table)
-    console.print("[dim]* = starter legado (equipe completa original)[/dim]")
+    console.print("[dim]* = perfil inicial (`gaara init --starter`)[/dim]")
 
 
 @team_app.command("show")
 def team_show(
-    preset: str = typer.Argument(..., help="Shipped preset name (e.g. development)."),
+    preset: str = typer.Argument(..., help="Shipped preset name (e.g. development-team)."),
 ) -> None:
     """Show a team preset's objective, agents, categories and skills."""
     paths = _paths()
@@ -2691,6 +2694,7 @@ def team_show(
     profile = _parse_preset(preset_path)
     description = profile.description or "(sem descrição)"
     console.print(f"preset: {profile.name}")
+    console.print(f"category: {profile.category or '(sem categoria)'}")
     console.print(f"description: {description}")
 
     table = Table(title="Agentes")
@@ -2719,7 +2723,7 @@ def team_show(
 
 @team_app.command("apply")
 def team_apply(
-    preset: str = typer.Argument(..., help="Shipped preset name (e.g. development)."),
+    preset: str = typer.Argument(..., help="Shipped preset name (e.g. development-team)."),
     name: str = typer.Option(..., "--name", help="New global profile name (slug)."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Show the summary without writing."),
     yes: bool = typer.Option(False, "--yes", "-y", help="Create the profile without prompting."),
