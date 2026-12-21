@@ -213,21 +213,24 @@ Post-MVP work adds:
   difference is flagged, with the divergence message warning that `gaara profile refresh
   <name>` replaces the profile and DISCARDS local customizations (a backup is kept).
 - **OpenCode panel plugin** (`gaara plugin install`): lists agents and their skills in the
-  sidebar and manages them from the command palette. It registers `ctrl+alt+g` and the slash
-  commands `/gaara_list`, `/gaara_manager`, `/gaara_agents`, `/gaara_profile`,
-  `/gaara_doctor`, `/gaara_usage`, `/gaara_install`, `/gaara_uninstall`. See [`docs/USAGE.md`](docs/USAGE.md).
+  sidebar and manages them from the command palette. It registers `alt+s` (skills manager)
+  and `alt+p` (profile switcher) plus the slash commands `/gaara_list`, `/gaara_manager`,
+  `/gaara_agents`, `/gaara_profile` (show active profile), `/gaara_profiles` (switch active
+  profile), `/gaara_doctor`, `/gaara_usage`, `/gaara_install`, `/gaara_uninstall`. See [`docs/USAGE.md`](docs/USAGE.md).
   The Skills picker lists the skills registered in GAARA (assigned + addable), so
   `gaara skill add <path>` makes a skill available to add or remove per agent in the panel.
 
 ## OpenCode shortcuts
 
-Inside OpenCode, type `/` and pick a GAARA command (or press `ctrl+alt+g`):
+Inside OpenCode, type `/` and pick a GAARA command (or press `alt+s` for the skills
+manager, `alt+p` to switch the active profile):
 
 ```bash
 /gaara_list       # list every agent and its skills (opens a dialog)
 /gaara_manager    # pick an agent, then manage its skills or its model (provider → model, or reset)
 /gaara_agents     # list every GAARA agent (on/off) and enable/disable it (applies to the host)
 /gaara_profile    # show the active profile (compact: per-agent on/off, model, skill count; --full for detail)
+/gaara_profiles   # switch the active profile (alt+p; uses `gaara profile list --json`)
 /gaara_doctor     # health score + host drift (store integrity, per-component divergence)
 /gaara_usage      # real token/cost from the local OpenCode DB (read-only); opens a picker to group by agent/model/day/session (or all agents)
 /gaara_install    # materialize enabled components into OpenCode (asks to confirm)
