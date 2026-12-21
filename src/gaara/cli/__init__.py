@@ -589,6 +589,10 @@ def _desired_state(paths: Paths, profile_name: str, project_root: Path | None) -
 
     host_map = opencode.resolve_skill_host_ids(paths, tuple(skills))
 
+    # Agents being installed in this same desired state: the delegation allowlist
+    # intersects ``routing.delegates_to`` with exactly these (plan §8.2).
+    agent_record_ids = {component.id for component in records if component.kind == Kind.agent.value}
+
     agents: list[DesiredAgent] = []
     for component in records:
         if component.kind != Kind.agent.value or not component.digest:
@@ -607,6 +611,17 @@ def _desired_state(paths: Paths, profile_name: str, project_root: Path | None) -
         declared = {
             action: getattr(effect, "value", effect) for action, effect in permissions.items()
         }
+        routing = getattr(manifest_obj, "routing", None)
+        delegates = tuple(getattr(routing, "delegates_to", ()) or ())
+        subagent_allowlist: tuple[str, ...] | None = None
+        if delegates and declared.get("subagent") != "deny":
+            subagent_allowlist = tuple(
+                dict.fromkeys(
+                    opencode.host_id_for(delegate, Kind.agent.value)
+                    for delegate in delegates
+                    if delegate in agent_record_ids
+                )
+            )
         assigned = resolver.assigned_skills(effective, component.id)
         allowed = tuple(host_map[skill_id] for skill_id in assigned if skill_id in host_map)
         agents.append(
@@ -624,6 +639,7 @@ def _desired_state(paths: Paths, profile_name: str, project_root: Path | None) -
                     getattr(capability, "value", capability)
                     for capability in (getattr(manifest_obj, "capabilities", None) or [])
                 ),
+                subagent_allowlist=subagent_allowlist,
             )
         )
 

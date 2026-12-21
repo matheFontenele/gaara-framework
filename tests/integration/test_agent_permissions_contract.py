@@ -50,9 +50,11 @@ EXPECTED_EDIT: dict[str, str] = {
     "debugger": "deny",
     "docs-writer": "allow",
 }
-EXPECTED_SUBAGENT: dict[str, str] = {
-    slug: ("allow" if slug == "orchestrator" else "deny") for slug in AGENT_SLUGS
-}
+# Orchestrator declares a delegation scope (plan §8): its declared ``subagent: allow``
+# is narrowed to ``deny "*"`` + one allow per effective delegate (no wildcard allow).
+# The other agents declare ``subagent: deny``, so a single wildcard deny rule.
+EXPECTED_SUBAGENT: dict[str, str] = {slug: "deny" for slug in AGENT_SLUGS}
+ORCHESTRATOR_DELEGATES = tuple(slug for slug in AGENT_SLUGS if slug != "orchestrator")
 
 
 def _rules(agent_slug: str) -> list[dict[str, str]]:
@@ -94,6 +96,15 @@ def test_subagent_rules(host_agents) -> None:
     for slug in AGENT_SLUGS:
         expected = EXPECTED_SUBAGENT[slug]
         assert _has(_rules(slug), "subagent", "*", expected), f"{slug}: missing subagent {expected}"
+
+    # Orchestrator keeps its effective-team allowlist after the wildcard deny.
+    rules = _rules("orchestrator")
+    allows = [
+        rule["resource"]
+        for rule in rules
+        if rule["action"] == "subagent" and rule["effect"] == "allow"
+    ]
+    assert allows == [f"gaara-{slug}" for slug in ORCHESTRATOR_DELEGATES]
 
 
 def test_shell_rules(host_agents) -> None:

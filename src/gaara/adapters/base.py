@@ -35,6 +35,11 @@ class DesiredAgent:
     # ``edit`` when no ``write`` permission is declared: ``write`` present → allow, absent
     # → deny, so an undeclared capability never falls back to the host's implicit allow.
     capabilities: tuple[str, ...] = ()
+    # Declared delegation scope (``routing.delegates_to`` ∩ enabled ∩ materialized).
+    # ``None`` = agent declares no delegation scope (host default, current behavior);
+    # a tuple (possibly empty) = declared scope, emitted as ``subagent: "*" deny`` then
+    # one ``allow`` per host id (last matching rule wins).
+    subagent_allowlist: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
