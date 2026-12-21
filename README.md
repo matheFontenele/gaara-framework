@@ -213,7 +213,7 @@ Post-MVP work adds:
   difference is flagged, with the divergence message warning that `gaara profile refresh
   <name>` replaces the profile and DISCARDS local customizations (a backup is kept).
 - **OpenCode panel plugin** (`gaara plugin install`): lists agents and their skills in the
-  sidebar and manages them from the command palette. It registers `ctrl+g` and the slash
+  sidebar and manages them from the command palette. It registers `ctrl+shift+g` and the slash
   commands `/gaara_list`, `/gaara_manager`, `/gaara_agents`, `/gaara_profile`,
   `/gaara_doctor`, `/gaara_usage`, `/gaara_install`, `/gaara_uninstall`. See [`docs/USAGE.md`](docs/USAGE.md).
   The Skills picker lists the skills registered in GAARA (assigned + addable), so
@@ -221,7 +221,7 @@ Post-MVP work adds:
 
 ## OpenCode shortcuts
 
-Inside OpenCode, type `/` and pick a GAARA command (or press `ctrl+g`):
+Inside OpenCode, type `/` and pick a GAARA command (or press `ctrl+shift+g`):
 
 ```bash
 /gaara_list       # list every agent and its skills (opens a dialog)

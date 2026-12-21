@@ -332,7 +332,7 @@ gaara plugin uninstall --host opencode   # remove it (preserves other plugins)
 gaara plugin install --dry-run           # plan only
 ```
 
-- In OpenCode: press `ctrl+g` (or run the palette command **Gaara: manage agent skills**):
+- In OpenCode: press `ctrl+shift+g` (or run the palette command **Gaara: manage agent skills**):
   pick an agent, then a skill to **add** (assign + enable + install) or **remove** (unassign).
   The list comes from GAARA (`gaara agent skills list <agent> --json`), so the flow is:
   register a skill with `gaara skill add <path>`, then **add/remove** it here. If the GAARA
