@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, modelGroups, parseAgentSkillsJson, profileRows, runningSubagentsFromMessages, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, modelGroups, parseAgentSkillsJson, profileRows, runningSubagentsFromSessions, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const SPIN_MS = 120;
@@ -77,14 +77,30 @@ export default Plugin.define({
     const timer = setInterval(refresh, REFRESH_MS);
     const spinTimer = setInterval(() => setSpinTick((value) => value + 1), SPIN_MS);
 
-    // Light poller: read the MAIN session's projected messages to find subagents
-    // running in a child session, so their agent row also spins.
+    // Light poller: ask the host session API for the session family (root + children)
+    // and each id's status, the same source the host UI uses for its subagent count.
+    // Projected tool parts cannot be used: the delegation tool runs in the background
+    // and is already `completed` while the child session still works.
     const busyTimer = setInterval(() => {
       try {
-        const list = context.data?.session?.message?.list;
-        if (typeof list !== "function" || !currentSessionID) return;
-        const messages = context.data.session.message.list(currentSessionID) ?? [];
-        setBusy(new Set(runningSubagentsFromMessages(messages.slice(-12))));
+        const sessions = context.data?.session;
+        if (!currentSessionID) return;
+        const family = sessions?.family;
+        const statusOf = sessions?.status;
+        const getSession = sessions?.get;
+        if (
+          typeof family !== "function" ||
+          typeof statusOf !== "function" ||
+          typeof getSession !== "function"
+        )
+          return;
+        // Arrow wrappers keep each call on the host object (no lost receiver).
+        const ids = runningSubagentsFromSessions(
+          sessions.family(currentSessionID),
+          (id) => statusOf(id),
+          (id) => getSession(id),
+        );
+        setBusy(new Set(ids));
       } catch {
         // keep the last known busy set; never break the panel
       }
