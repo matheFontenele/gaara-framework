@@ -331,6 +331,114 @@ def test_team_apply_then_use_install_doctor_is_clean(paths: Paths, monkeypatch) 
     assert "problemas: 0" in re.sub(r"\s+", " ", checked.stdout)
 
 
+def _seed_profile(
+    paths: Paths, name: str, *, description: str = "original", category: str = "desenvolvimento"
+) -> profiles.Profile:
+    profile = profiles.create(paths, name, description=description)
+    profile.category = category
+    profile.agents = {"builtin/orchestrator": True, "builtin/explorer": False}
+    profile.skills = {"builtin/g-orchestrator": True}
+    profile.assignments = {"builtin/orchestrator": ["builtin/g-orchestrator"]}
+    profiles.save_global(paths, profile)
+    return profile
+
+
+def test_team_save_copies_active_profile(paths: Paths) -> None:
+    base = _seed_profile(paths, "base")
+    other = _seed_profile(paths, "other", description="other")
+    assert other.name == "other"
+    profiles.set_active(paths, "base")
+    base_path = profiles.global_profile_path(paths, "base")
+    other_path = profiles.global_profile_path(paths, "other")
+    before_base = base_path.read_bytes()
+    before_other = other_path.read_bytes()
+
+    result = runner.invoke(app, ["team", "save", "custom"])
+    assert result.exit_code == 0, result.stdout
+    target = profiles.global_profile_path(paths, "custom")
+    assert target.is_file()
+    saved = profiles.load_global(paths, "custom")
+    assert saved.agents == base.agents
+    assert saved.skills == base.skills
+    assert saved.assignments == base.assignments
+    assert saved.policy == base.policy
+    assert base_path.read_bytes() == before_base
+    assert other_path.read_bytes() == before_other
+    assert profiles.get_active(paths) == "base"
+    assert "saved" in result.stdout and "custom" in result.stdout and "from base" in result.stdout
+    assert "1 agents/1 skills" in result.stdout
+
+    listing = runner.invoke(app, ["profile", "list"])
+    assert listing.exit_code == 0, listing.stdout
+    assert "base" in listing.stdout and "custom" in listing.stdout
+
+
+def test_team_save_keeps_category_and_applies_description(paths: Paths) -> None:
+    _seed_profile(paths, "base", description="original", category="desenvolvimento")
+    profiles.set_active(paths, "base")
+
+    result = runner.invoke(app, ["team", "save", "custom", "--description", "minha equipe"])
+    assert result.exit_code == 0, result.stdout
+    saved = profiles.load_global(paths, "custom")
+    assert saved.category == "desenvolvimento"
+    assert saved.description == "minha equipe"
+
+    kept = runner.invoke(app, ["team", "save", "custom2"])
+    assert kept.exit_code == 0, kept.stdout
+    saved2 = profiles.load_global(paths, "custom2")
+    assert saved2.category == "desenvolvimento"
+    assert saved2.description == "original"
+
+
+def test_team_save_refuses_existing_name(paths: Paths) -> None:
+    _seed_profile(paths, "base")
+    profiles.set_active(paths, "base")
+    target = profiles.global_profile_path(paths, "base")
+    before = target.read_bytes()
+
+    existing = runner.invoke(app, ["team", "save", "base"])
+    assert existing.exit_code == 5, existing.stdout
+    assert "profile already exists" in existing.stdout
+    assert target.read_bytes() == before
+
+    profiles.profiles_dir(paths).joinpath("Other.yaml").write_text(
+        "schema_version: 1\nprofile:\n  name: Other\n", encoding="utf-8"
+    )
+    case_collision = runner.invoke(app, ["team", "save", "other"])
+    assert case_collision.exit_code == 5, case_collision.stdout
+    assert "profile already exists" in case_collision.stdout
+    assert not profiles.global_profile_path(paths, "other").exists()
+
+
+def test_team_save_invalid_name_is_validation_error(paths: Paths) -> None:
+    result = runner.invoke(app, ["team", "save", "Meu Dev"])
+    assert result.exit_code == 2, result.stdout
+    assert "invalid" in result.stdout.lower()
+    assert "pydantic" not in result.stdout.lower()
+    assert not (paths.config / "profiles" / "Meu Dev.yaml").exists()
+    assert profiles.list_global(paths) == []
+
+
+def test_team_save_default_active_profile_without_file(paths: Paths) -> None:
+    assert profiles.get_active(paths) == profiles.DEFAULT_PROFILE_NAME
+
+    result = runner.invoke(app, ["team", "save", "custom"])
+    assert result.exit_code == 0, result.stdout
+    target = profiles.global_profile_path(paths, "custom")
+    assert target.is_file()
+    saved = profiles.load_global(paths, "custom")
+    assert saved.name == "custom"
+    assert saved.agents == {}
+    assert saved.skills == {}
+    assert saved.category is None
+    assert not profiles.global_profile_path(paths, profiles.DEFAULT_PROFILE_NAME).exists()
+    assert profiles.get_active(paths) == profiles.DEFAULT_PROFILE_NAME
+    assert "from default: 0 agents/0 skills" in result.stdout
+
+    used = runner.invoke(app, ["profile", "use", "custom"])
+    assert used.exit_code == 0, used.stdout
+
+
 @pytest.mark.parametrize(
     "preset", ["basic-team", "development-team", "full-stack-team", "security-audit-team"]
 )

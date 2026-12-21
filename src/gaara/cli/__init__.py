@@ -12,11 +12,13 @@ import json
 import os
 import shutil
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import NoReturn
 
 import typer
 import yaml
+from pydantic import ValidationError
 from rich.console import Console
 from rich.table import Table
 
@@ -2822,6 +2824,57 @@ def team_apply(
             )
     console.print(f"[green]created[/green] profile {name} from preset {preset}")
     console.print(f"[dim]next:[/dim] `gaara profile use {name}` then `gaara install`")
+
+
+@team_app.command("save")
+def team_save(
+    name: str = typer.Argument(..., help="New global profile name (slug)."),
+    description: str | None = typer.Option(
+        None, "--description", "-d", help="Description for the saved profile."
+    ),
+) -> None:
+    """Copy the active profile into a new global profile (never overwrites).
+
+    The source profile is left untouched and the new profile is not activated;
+    run `gaara profile use <name>` to switch to it.
+    """
+    paths = _paths()
+    try:
+        profiles._validate_name(name)
+    except profiles.ProfileError as error:
+        console.print(f"[red]invalid profile name:[/red] {name}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+
+    target = profiles.global_profile_path(paths, name)
+    if (
+        name in _profile_names(paths)
+        or target.exists()
+        or profiles._name_collides_case_insensitively(paths, name)
+    ):
+        console.print(f"[red]profile already exists:[/red] {name}")
+        raise typer.Exit(EXIT_CONFLICT)
+
+    active = _active_name(paths, None)
+    source = _load_editable_profile(paths, active)
+    saved = replace(
+        source,
+        name=name,
+        description=source.description if description is None else description,
+        path=None,
+    )
+    try:
+        profiles.save_global(paths, saved)
+    except profiles.ProfileError as error:
+        console.print(f"[red]{error.code}[/red]: {error}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+    except ValidationError as error:
+        console.print(f"[red]invalid profile:[/red] {name}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+
+    agents = sum(1 for on in saved.agents.values() if on)
+    skills = sum(1 for on in saved.skills.values() if on)
+    console.print(f"[green]saved[/green] {name} from {active}: {agents} agents/{skills} skills")
+    console.print(f"[dim]next:[/dim] `gaara profile use {name}`")
 
 
 def _apply_to_host(paths: Paths, project_root: Path | None, name: str) -> int:
