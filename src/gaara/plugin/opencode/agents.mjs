@@ -109,6 +109,51 @@ export function groupModelsByProvider(models) {
 }
 
 /**
+ * Merge host models with the full host catalog (`opencode models` output: one
+ * `provider/id` per line). Host entries keep their friendly `name`; catalog entries
+ * missing from the host list are added with `name = id`. Deduped by `provider/id`,
+ * providers sorted by id, models sorted by name. Missing/non-string catalog yields
+ * the host-only grouping.
+ * @param {Array<{id?: string, providerID?: string, name?: string}> | undefined} hostModels
+ * @param {string | undefined} catalogText
+ * @returns {Array<{providerID: string, models: Array<{id: string, name: string, value: string}>}>}
+ */
+export function modelGroups(hostModels, catalogText) {
+  const grouped = groupModelsByProvider(hostModels);
+  const seen = new Set();
+  const byProvider = new Map();
+  for (const group of grouped) {
+    const list = group.models.map((model) => {
+      seen.add(`${group.providerID}/${model.id}`);
+      return model;
+    });
+    byProvider.set(group.providerID, list);
+  }
+  if (typeof catalogText === "string") {
+    for (const rawLine of catalogText.split("\n")) {
+      const line = rawLine.trim();
+      if (line === "") continue;
+      const slash = line.indexOf("/");
+      if (slash <= 0 || slash === line.length - 1) continue;
+      const providerID = line.slice(0, slash);
+      const id = line.slice(slash + 1);
+      const key = `${providerID}/${id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const list = byProvider.get(providerID) ?? [];
+      list.push({ id, name: id, value: key });
+      byProvider.set(providerID, list);
+    }
+  }
+  return [...byProvider.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([providerID, list]) => ({
+      providerID,
+      models: list.sort((left, right) => left.name.localeCompare(right.name)),
+    }));
+}
+
+/**
  * Parse `gaara list --json` into agent rows for the toggle picker. Keeps only
  * `kind === "agent"` entries, sorted by id. `category` is passed through (the CLI
  * already emits it, `"community"` fallback) as `entry.category ?? ""`. Bad/non-array

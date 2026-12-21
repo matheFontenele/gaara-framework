@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, modelLabel, parseAgentSkillsJson, profileRows, runningSubagents, runningSubagentsFromMessages, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, modelGroups, modelLabel, parseAgentSkillsJson, profileRows, runningSubagents, runningSubagentsFromMessages, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -100,6 +100,68 @@ test("groupModelsByProvider groups, sorts and builds provider/id values", () => 
 test("groupModelsByProvider tolerates empty/non-array", () => {
   assert.deepEqual(groupModelsByProvider(undefined), []);
   assert.deepEqual(groupModelsByProvider([]), []);
+});
+
+test("modelGroups with empty catalog returns host-only grouping", () => {
+  const host = [{ providerID: "openai", id: "gpt-4o", name: "GPT-4o" }];
+  assert.deepEqual(modelGroups(host, ""), groupModelsByProvider(host));
+  assert.deepEqual(modelGroups(host, undefined), groupModelsByProvider(host));
+  assert.deepEqual(modelGroups(host, 42), groupModelsByProvider(host));
+});
+
+test("modelGroups adds providers and models from the catalog", () => {
+  const host = [{ providerID: "openai", id: "gpt-4o", name: "GPT-4o" }];
+  const catalog = "openai/gpt-4o\nacme/claude\nacme/gemini\n";
+  assert.deepEqual(modelGroups(host, catalog), [
+    {
+      providerID: "acme",
+      models: [
+        { id: "claude", name: "claude", value: "acme/claude" },
+        { id: "gemini", name: "gemini", value: "acme/gemini" },
+      ],
+    },
+    {
+      providerID: "openai",
+      models: [{ id: "gpt-4o", name: "GPT-4o", value: "openai/gpt-4o" }],
+    },
+  ]);
+});
+
+test("modelGroups preserves host friendly name and dedupes by provider/id", () => {
+  const host = [{ providerID: "openai", id: "gpt-4o", name: "GPT-4o" }];
+  const catalog = "openai/gpt-4o\nopenai/gpt-4o\nopenai/gpt-4o-mini\n";
+  const grouped = modelGroups(host, catalog);
+  assert.deepEqual(grouped, [
+    {
+      providerID: "openai",
+      models: [
+        { id: "gpt-4o", name: "GPT-4o", value: "openai/gpt-4o" },
+        { id: "gpt-4o-mini", name: "gpt-4o-mini", value: "openai/gpt-4o-mini" },
+      ],
+    },
+  ]);
+});
+
+test("modelGroups skips malformed catalog lines", () => {
+  const catalog = [
+    "  openai/gpt-4o  ",
+    "",
+    "no-slash-line",
+    "/missing-provider",
+    "missing-model/",
+    "   ",
+    "provider/model/with/slash",
+  ].join("\n");
+  assert.deepEqual(modelGroups([], catalog), [
+    {
+      providerID: "openai",
+      models: [{ id: "gpt-4o", name: "gpt-4o", value: "openai/gpt-4o" }],
+    },
+    {
+      providerID: "provider",
+      models: [{ id: "model/with/slash", name: "model/with/slash", value: "provider/model/with/slash" }],
+    },
+  ]);
 });
 
 test("agentRows parses list --json and keeps agents", () => {

@@ -42,6 +42,8 @@ until they are cut into a release.
 
 ### Fixed
 
+- Panel model picker now lists the full host model catalog (`opencode models`), not
+  only models the host currently exposes via `location.model.list`.
 - Panel shortcuts: the skills manager is now `alt+s` and the profile switcher is `alt+p`.
   OpenCode v2.2.0 binds `ctrl+g` (session.first), `ctrl+alt+g` (session.last) and
   `ctrl+alt+p` (which-key up); OrcaIDE binds `ctrl+shift+g` (Show Source Control).

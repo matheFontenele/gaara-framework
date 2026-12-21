@@ -343,7 +343,9 @@ gaara plugin install --dry-run           # plan only
   sidebar header shows the active profile (`Gaara · <profile>`). `/gaara_profile` only
   shows the active profile; `alt+p` switches it.
 - Slash commands (type `/`): `gaara_list` (dialog: agents + their skills), `gaara_manager`
-  (pick an agent, then manage its **skills or model** — provider → model, or reset),
+  (pick an agent, then manage its **skills or model** — provider → model, or reset;
+  the model picker lists the full host catalog via `opencode models`, with friendly
+  names from the host where known),
   `gaara_agents` (list every GAARA agent, on/off, and enable/disable it — applies to the
   host), `gaara_team` (pick a preset to view/apply — apply prompts for the profile name),
   `gaara_profile` (show the active profile), `gaara_profiles` (switch the active profile),
