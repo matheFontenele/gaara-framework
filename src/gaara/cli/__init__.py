@@ -990,6 +990,23 @@ def _agent_category(paths: Paths, component: Component) -> str | None:
     return (meta.category if meta is not None else None) or "community"
 
 
+def _agent_delegates(paths: Paths, component: Component) -> tuple[str, ...]:
+    """Delegation targets of an agent from its manifest ``routing.delegates_to``
+    (snapshot or source manifest, best-effort). ``()`` for skills or no routing."""
+    if component.kind != Kind.agent.value:
+        return ()
+    meta = _agent_meta(paths, component)
+    if meta is None and component.source_path:
+        try:
+            meta = manifest.load_agent(Path(component.source_path), slug=_slug_of(component))
+        except ManifestError:
+            meta = None
+    if meta is None or meta.manifest is None:
+        return ()
+    routing = getattr(meta.manifest, "routing", None)
+    return tuple(getattr(routing, "delegates_to", ()) or ())
+
+
 def _component_table(
     title: str, components: list[Component], enabled_ids: set[str], paths: Paths
 ) -> Table:
@@ -2182,6 +2199,7 @@ def list_components(
                         "audit": component.audit_status,
                         "enabled": component.id in enabled_ids,
                         "category": _agent_category(paths, component),
+                        "delegates_to": sorted(set(_agent_delegates(paths, component))),
                     }
                     for component in sorted(components, key=lambda item: item.id)
                 ]

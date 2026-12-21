@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, parseAgentSkillsJson, runningSubagentsFromMessages, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, parseAgentSkillsJson, runningSubagentsFromMessages, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const SPIN_MS = 120;
@@ -278,12 +278,26 @@ export default Plugin.define({
       });
       if (!id) return;
       const enabled = rows.find((row) => row.id === id)?.enabled ?? false;
-      const verb = enabled ? "disable" : "enable";
+      let message = `${enabled ? "Desabilitar" : "Habilitar"} ${id}?`;
+      if (enabled) {
+        let entries = [];
+        try {
+          const parsed = JSON.parse(out);
+          if (Array.isArray(parsed)) entries = parsed;
+        } catch {
+          entries = [];
+        }
+        const delegators = delegatedBy(entries, id);
+        if (delegators.length > 0) {
+          message = `Desabilitar ${id}? Outros agentes delegam a ele: ${delegators.join(", ")} — eles não poderão delegar a ele.`;
+        }
+      }
       const confirmed = await context.ui.dialog.confirm({
         title: "Gaara",
-        message: `${enabled ? "Desabilitar" : "Habilitar"} ${id}?`,
+        message,
       });
       if (!confirmed) return;
+      const verb = enabled ? "disable" : "enable";
       const runner = runnerCommand();
       if (!runner) {
         context.ui.toast.show({
@@ -333,6 +347,15 @@ export default Plugin.define({
       }
     };
 
+    // Category per GAARA component id, from `list --json`, fetched once at setup and
+    // each refresh tick. On failure the map stays empty → the sidebar renders flat.
+    let categoryById = new Map();
+    const loadCategories = () => {
+      const { ok, out } = runGaara(["list", "--json"]);
+      if (!ok) return;
+      categoryById = new Map(agentRows(out).map((row) => [row.id, row.category]));
+    };
+
     const displayWidth = () => {
       const w = context.renderer?.width;
       const base = typeof w === "number" && w > 0 ? w : 80;
@@ -353,6 +376,9 @@ export default Plugin.define({
         return { ok: false, out: String(error) };
       }
     };
+
+    loadCategories();
+    const categoryTimer = setInterval(loadCategories, REFRESH_MS);
 
     const showText = (title, body) => {
       const lines = (body || "(sem saída)").split("\n").slice(0, 200);
@@ -412,6 +438,60 @@ export default Plugin.define({
       if (ok) await runAndToast(title, args);
     };
 
+    const teamPicker = async () => {
+      const listed = runGaara(["team", "list", "--json"]);
+      if (!listed.ok) {
+        context.ui.toast.show({ message: "Gaara: falha ao listar times", variant: "error" });
+        return;
+      }
+      let presets = [];
+      try {
+        presets = JSON.parse(listed.out);
+      } catch {
+        presets = [];
+      }
+      if (!Array.isArray(presets) || presets.length === 0) {
+        context.ui.toast.show({ message: "Gaara: nenhum preset", variant: "info" });
+        return;
+      }
+      const preset = await context.ui.dialog.select({
+        title: "Gaara — time (preset)",
+        options: presets.map((item) => ({
+          title: item.name,
+          description: item.description,
+          value: item.name,
+        })),
+      });
+      if (!preset) return;
+      const action = await context.ui.dialog.select({
+        title: `Gaara — ${preset}`,
+        options: [
+          { title: "Mostrar", value: "show" },
+          { title: "Aplicar como novo perfil", value: "apply" },
+        ],
+      });
+      if (!action) return;
+      if (action === "show") {
+        runAndShow("Gaara — time", ["team", "show", preset]);
+        return;
+      }
+      if (typeof context.ui.dialog.prompt !== "function") {
+        context.ui.toast.show({ message: "Gaara: prompt indisponível", variant: "error" });
+        return;
+      }
+      const name = await context.ui.dialog.prompt({
+        title: "Gaara — novo perfil",
+        message: "Nome do perfil (ex: meu-dev):",
+        placeholder: "meu-dev",
+      });
+      if (!name) return;
+      if (!/^[a-z0-9-]+$/.test(name)) {
+        context.ui.toast.show({ message: "Gaara: nome inválido", variant: "error" });
+        return;
+      }
+      await runAndToast("Gaara — perfil criado", ["team", "apply", preset, "--name", name, "--yes"]);
+    };
+
     try {
       context.keymap.layer(() => ({
         mode: "global",
@@ -447,6 +527,14 @@ export default Plugin.define({
             slash: { name: "gaara_agents" },
             palette: true,
             run: listAgents,
+          },
+          {
+            id: "gaara.team",
+            title: "Gaara: time (presets)",
+            group: "Gaara",
+            slash: { name: "gaara_team" },
+            palette: true,
+            run: teamPicker,
           },
           {
             id: "gaara.profile",
@@ -531,36 +619,59 @@ export default Plugin.define({
         } catch {
           active = "";
         }
+        const renderRow = (row) => {
+          const inUse =
+            agentMatches(row.id, active) ||
+            [...busy()].some((id) => agentMatches(row.id, id));
+          return (
+            <box flexDirection="column" onMouseDown={() => toggle(row.id)}>
+              <box flexDirection="row" justifyContent="space-between">
+                <box flexDirection="row">
+                  {inUse ? (
+                    <text fg={ACTIVE_COLOR}>{spinnerFrame(spinTick())}</text>
+                  ) : (
+                    <text>{open.has(row.id) ? "▾" : "▸"}</text>
+                  )}
+                  <text>{` ${shortName(row.id)}`}</text>
+                </box>
+                <text>{row.model || "—"}</text>
+              </box>
+              <Show when={open.has(row.id)}>
+                <For each={row.skills} fallback={<text>    • —</text>}>
+                  {(skill) => <text>{`    • ${skill}`}</text>}
+                </For>
+              </Show>
+            </box>
+          );
+        };
+        let groups = [];
+        if (categoryById.size > 0) {
+          try {
+            groups = groupByCategory(
+              rows.map((row) => ({
+                ...row,
+                category: categoryById.get(gaaraIdFromHost(row.id)) ?? "",
+              })),
+            );
+          } catch {
+            groups = [];
+          }
+        }
         return (
           <box flexDirection="column">
             <text>Gaara</text>
-            <For each={rows}>
-              {(row) => {
-                const inUse =
-                  agentMatches(row.id, active) ||
-                  [...busy()].some((id) => agentMatches(row.id, id));
-                return (
-                  <box flexDirection="column" onMouseDown={() => toggle(row.id)}>
-                    <box flexDirection="row" justifyContent="space-between">
-                      <box flexDirection="row">
-                        {inUse ? (
-                          <text fg={ACTIVE_COLOR}>{spinnerFrame(spinTick())}</text>
-                        ) : (
-                          <text>{open.has(row.id) ? "▾" : "▸"}</text>
-                        )}
-                        <text>{` ${shortName(row.id)}`}</text>
-                      </box>
-                      <text>{row.model || "—"}</text>
-                    </box>
-                    <Show when={open.has(row.id)}>
-                      <For each={row.skills} fallback={<text>    • —</text>}>
-                        {(skill) => <text>{`    • ${skill}`}</text>}
-                      </For>
-                    </Show>
+            {groups.length > 0 ? (
+              <For each={groups}>
+                {(group) => (
+                  <box flexDirection="column">
+                    <text>{group.category}</text>
+                    <For each={group.items}>{(row) => renderRow(row)}</For>
                   </box>
-                );
-              }}
-            </For>
+                )}
+              </For>
+            ) : (
+              <For each={rows}>{(row) => renderRow(row)}</For>
+            )}
           </box>
         );
       },
@@ -570,6 +681,7 @@ export default Plugin.define({
       clearInterval(timer);
       clearInterval(spinTimer);
       clearInterval(busyTimer);
+      clearInterval(categoryTimer);
       stopSwitch();
       if (typeof disposeSlot === "function") disposeSlot();
     };

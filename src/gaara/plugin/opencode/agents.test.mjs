@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentMatches, agentRows, agentToggleArgs, gaaraAgents, gaaraIdFromHost, groupModelsByProvider, modelLabel, parseAgentSkillsJson, runningSubagents, runningSubagentsFromMessages, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, modelLabel, parseAgentSkillsJson, runningSubagents, runningSubagentsFromMessages, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -104,19 +104,75 @@ test("groupModelsByProvider tolerates empty/non-array", () => {
 
 test("agentRows parses list --json and keeps agents", () => {
   const text = JSON.stringify([
-    { id: "local/a", kind: "agent", enabled: true },
+    { id: "local/a", kind: "agent", enabled: true, category: "engineering" },
     { id: "local/s", kind: "skill", enabled: true },
     { id: "local/b", kind: "agent", enabled: false },
   ]);
   assert.deepEqual(agentRows(text), [
-    { id: "local/a", enabled: true },
-    { id: "local/b", enabled: false },
+    { id: "local/a", enabled: true, category: "engineering" },
+    { id: "local/b", enabled: false, category: "" },
   ]);
 });
 
 test("agentRows tolerates bad/empty JSON", () => {
   assert.deepEqual(agentRows("not json"), []);
   assert.deepEqual(agentRows("{}"), []);
+});
+
+test("agentRows passes category through and falls back to empty string", () => {
+  const text = JSON.stringify([
+    { id: "local/x", kind: "agent", enabled: true, category: "security" },
+    { id: "local/y", kind: "agent", enabled: true, category: null },
+    { id: "local/z", kind: "agent", enabled: true },
+  ]);
+  assert.deepEqual(
+    agentRows(text).map((row) => row.category),
+    ["security", "", ""],
+  );
+});
+
+test("groupByCategory orders by fixed preference then alphabetical", () => {
+  const rows = [
+    { id: "b", enabled: true, category: "security" },
+    { id: "d", enabled: true, category: "engineering" },
+    { id: "f", enabled: true, category: "coordination" },
+    { id: "h", enabled: true, category: "quality" },
+    { id: "e", enabled: true, category: "zeta" },
+    { id: "g", enabled: true, category: "alpha" },
+  ];
+  const grouped = groupByCategory(rows);
+  assert.deepEqual(
+    grouped.map((group) => group.category),
+    ["coordination", "engineering", "quality", "security", "alpha", "zeta"],
+  );
+});
+
+test("groupByCategory falls back to community for empty or missing category", () => {
+  const rows = [
+    { id: "a", enabled: true, category: "community" },
+    { id: "c", enabled: true, category: "" },
+    { id: "b", enabled: true },
+  ];
+  const grouped = groupByCategory(rows);
+  assert.deepEqual(
+    grouped.map((group) => group.category),
+    ["community"],
+  );
+  assert.deepEqual(grouped[0].items.map((row) => row.id), ["a", "c", "b"]);
+});
+
+test("delegatedBy lists enabled delegators that include the agent, tolerating absent fields", () => {
+  const entries = [
+    { id: "builtin/orchestrator", enabled: true, delegates_to: ["builtin/explorer", "builtin/tester"] },
+    { id: "builtin/reviewer", enabled: true, delegates_to: ["builtin/tester"] },
+    { id: "builtin/off", enabled: false, delegates_to: ["builtin/tester"] },
+    { id: "builtin/skillish", enabled: true },
+  ];
+  assert.deepEqual(delegatedBy(entries, "builtin/tester"), ["builtin/orchestrator", "builtin/reviewer"]);
+  assert.deepEqual(delegatedBy(entries, "builtin/explorer"), ["builtin/orchestrator"]);
+  assert.deepEqual(delegatedBy(entries, "builtin/missing"), []);
+  assert.deepEqual(delegatedBy(undefined, "builtin/tester"), []);
+  assert.deepEqual(delegatedBy(entries, ""), []);
 });
 
 test("agentToggleArgs adds --yes only for enable", () => {
