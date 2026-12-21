@@ -37,7 +37,7 @@ until they are cut into a release.
 
 ### Fixed
 
-- Panel shortcut moved from `ctrl+g` to `ctrl+shift+g`: OpenCode v2.2.0 already binds `ctrl+g` to "navigate to first message".
+- Panel shortcut moved from `ctrl+g` to `ctrl+alt+g`: OpenCode v2.2.0 binds `ctrl+g` to "navigate to first message" and OrcaIDE binds `ctrl+shift+g` to "show source control".
 
 
 ## [0.2.0] - 2026-12-15
