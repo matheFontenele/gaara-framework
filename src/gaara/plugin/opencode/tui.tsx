@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, parseAgentSkillsJson, profileRows, runningSubagentsFromMessages, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, modelGroups, parseAgentSkillsJson, profileRows, runningSubagentsFromMessages, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const SPIN_MS = 120;
@@ -190,7 +190,21 @@ export default Plugin.define({
       } catch {
         models = [];
       }
-      const grouped = groupModelsByProvider(models);
+      // Full host catalog (`opencode models`), not just models the host currently
+      // exposes via `location.model.list`. Try the current Node binary first, then PATH.
+      let catalogText = "";
+      for (const bin of [process.execPath, "opencode"]) {
+        try {
+          const result = spawnSync(bin, ["models"], { encoding: "utf8" });
+          if (result.status === 0 && result.stdout && result.stdout.trim() !== "") {
+            catalogText = result.stdout;
+            break;
+          }
+        } catch {
+          // try next binary
+        }
+      }
+      const grouped = modelGroups(models, catalogText);
       if (grouped.length === 0) {
         context.ui.toast.show({ message: "Gaara: no models from host", variant: "info" });
         return;

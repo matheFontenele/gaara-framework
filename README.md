@@ -227,7 +227,7 @@ manager, `alt+p` to switch the active profile):
 
 ```bash
 /gaara_list       # list every agent and its skills (opens a dialog)
-/gaara_manager    # pick an agent, then manage its skills or its model (provider → model, or reset)
+/gaara_manager    # pick an agent, then manage its skills or its model (provider → model, or reset; the model picker lists the full host catalog `opencode models`, friendly names from the host where known)
 /gaara_agents     # list every GAARA agent (on/off) and enable/disable it (applies to the host)
 /gaara_profile    # show the active profile (compact: per-agent on/off, model, skill count; --full for detail)
 /gaara_profiles   # switch the active profile (alt+p; uses `gaara profile list --json`)
