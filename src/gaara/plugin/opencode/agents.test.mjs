@@ -111,13 +111,13 @@ test("modelGroups with empty catalog returns host-only grouping", () => {
 
 test("modelGroups adds providers and models from the catalog", () => {
   const host = [{ providerID: "openai", id: "gpt-4o", name: "GPT-4o" }];
-  const catalog = "openai/gpt-4o\n9router/claude\n9router/gemini\n";
+  const catalog = "openai/gpt-4o\nacme/claude\nacme/gemini\n";
   assert.deepEqual(modelGroups(host, catalog), [
     {
-      providerID: "9router",
+      providerID: "acme",
       models: [
-        { id: "claude", name: "claude", value: "9router/claude" },
-        { id: "gemini", name: "gemini", value: "9router/gemini" },
+        { id: "claude", name: "claude", value: "acme/claude" },
+        { id: "gemini", name: "gemini", value: "acme/gemini" },
       ],
     },
     {
