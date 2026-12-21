@@ -208,6 +208,8 @@ const CATEGORY_ORDER = [
   "interface",
   "research",
   "operations",
+  "data",
+  "product",
   "community",
 ];
 
@@ -215,7 +217,7 @@ const CATEGORY_ORDER = [
  * Group agent rows by category for the sidebar. Rows with an empty/absent category
  * fall back to `"community"`. Categories sort by the fixed preference
  * `coordination, engineering, quality, security, interface, research, operations,
- * community`, then alphabetical for anything else. Items keep their input order.
+ * data, product, community`, then alphabetical for anything else. Items keep their input order.
  * @param {Array<{id: string, enabled: boolean, category: string}>} rows
  * @returns {Array<{category: string, items: Array<object>}>}
  */

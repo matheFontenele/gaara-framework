@@ -244,6 +244,20 @@ test("groupByCategory orders by fixed preference then alphabetical", () => {
   );
 });
 
+test("groupByCategory orders data and product after operations and before community", () => {
+  const rows = [
+    { id: "a", enabled: true, category: "community" },
+    { id: "b", enabled: true, category: "product" },
+    { id: "c", enabled: true, category: "operations" },
+    { id: "d", enabled: true, category: "data" },
+    { id: "e", enabled: true, category: "zzz" },
+  ];
+  assert.deepEqual(
+    groupByCategory(rows).map((group) => group.category),
+    ["operations", "data", "product", "community", "zzz"],
+  );
+});
+
 test("groupByCategory falls back to community for empty or missing category", () => {
   const rows = [
     { id: "a", enabled: true, category: "community" },
