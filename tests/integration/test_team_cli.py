@@ -401,13 +401,15 @@ def test_team_save_refuses_existing_name(paths: Paths) -> None:
     assert "profile already exists" in existing.stdout
     assert target.read_bytes() == before
 
-    profiles.profiles_dir(paths).joinpath("Other.yaml").write_text(
-        "schema_version: 1\nprofile:\n  name: Other\n", encoding="utf-8"
-    )
+    other_path = profiles.profiles_dir(paths).joinpath("Other.yaml")
+    other_path.write_text("schema_version: 1\nprofile:\n  name: Other\n", encoding="utf-8")
+    before_other = other_path.read_bytes()
     case_collision = runner.invoke(app, ["team", "save", "other"])
     assert case_collision.exit_code == 5, case_collision.stdout
     assert "profile already exists" in case_collision.stdout
-    assert not profiles.global_profile_path(paths, "other").exists()
+    # Windows filesystems are case-insensitive: other.yaml is the same file as Other.yaml.
+    assert other_path.read_bytes() == before_other
+    assert set(profiles.list_global(paths)) == {"base", "Other"}
 
 
 def test_team_save_invalid_name_is_validation_error(paths: Paths) -> None:
