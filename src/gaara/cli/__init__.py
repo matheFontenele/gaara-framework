@@ -1914,7 +1914,10 @@ def init(
     starter: bool = typer.Option(
         False,
         "--starter",
-        help="Activate the shipped starter profile, enable its builtins and materialize them.",
+        help=(
+            "Provision and activate the shipped basic-team profile (5 agents + 5 skills) "
+            "and materialize it."
+        ),
     ),
     allow_v1: bool = typer.Option(
         False, "--allow-v1", help="Install on the v1 host (per-agent permissions are ignored)."
@@ -1954,12 +1957,16 @@ def _print_starter_pack_error() -> None:
         console.print("[red]starter pack root not found:[/red] no bundled pack, no override")
         console.print(f"[dim]export {hint}[/dim]")
     else:
-        console.print(f"[red]pack has no profiles/starter.yaml:[/red] {root}")
+        console.print(f"[red]pack has no profiles/{INITIAL_PROFILE}.yaml:[/red] {root}")
         console.print(f"[dim]the repo pack ships it: {hint}[/dim]")
 
 
 def _provision_starter(paths: Paths) -> None:
-    """Activate the shipped ``starter`` profile, enable its builtins, materialize them.
+    """Provision and activate the shipped ``basic-team`` profile, materializing it.
+
+    ``--starter`` keeps its name (docs/SPEC.md §8): the flag provisions the initial
+    team, it no longer copies the legacy ``starter`` profile, which stays shipped for
+    ``profile refresh starter``.
 
     Idempotent: re-running keeps an identical profile in place (differences are backed
     up and replaced) and re-decides each component, but an already-registered digest is
@@ -1967,23 +1974,25 @@ def _provision_starter(paths: Paths) -> None:
     Trust (D2): only ``builtin/*`` components are auto-approved; the audit summary from
     ``_enable`` stays visible.
     """
-    shipped = _shipped_profile("starter")
+    shipped = _shipped_profile(INITIAL_PROFILE)
     if shipped is None:
         _print_starter_pack_error()
         raise typer.Exit(EXIT_VALIDATION)
 
     text = shipped.read_text(encoding="utf-8")
-    starter = profiles.parse_profile(text, scope="global", path=shipped)
-    target = profiles.global_profile_path(paths, "starter")
+    initial = profiles.parse_profile(text, scope="global", path=shipped)
+    target = profiles.global_profile_path(paths, INITIAL_PROFILE)
     if not (target.is_file() and target.read_text(encoding="utf-8") == text):
-        _backup_profile(paths, "starter")
+        _backup_profile(paths, INITIAL_PROFILE)
         with file_lock(paths.locks_dir / "profile.lock"):
             atomic_write_text(target, text)
-    _record_shipped_profile(paths, "starter", shipped)
-    profiles.set_active(paths, "starter")
+    _record_shipped_profile(paths, INITIAL_PROFILE, shipped)
+    profiles.set_active(paths, INITIAL_PROFILE)
 
-    toggles = [(component_id, "agent") for component_id, on in starter.agents.items() if on]
-    toggles += [(component_id, "skill") for component_id, on in starter.skills.items() if on]
+    agents = [component_id for component_id, on in initial.agents.items() if on]
+    skills = [component_id for component_id, on in initial.skills.items() if on]
+    toggles = [(component_id, "agent") for component_id in agents]
+    toggles += [(component_id, "skill") for component_id in skills]
     for component_id, noun in toggles:
         _enable(
             paths,
@@ -1992,12 +2001,13 @@ def _provision_starter(paths: Paths) -> None:
             strict=False,
             project_root=None,
             noun=noun,
-            profile="starter",
+            profile=INITIAL_PROFILE,
         )
 
-    installed = _apply_to_host(paths, None, "starter")
+    installed = _apply_to_host(paths, None, INITIAL_PROFILE)
     console.print(
-        f"[green]starter:[/green] {len(toggles)} components in profile, {installed} files installed"
+        f"[green]activated {INITIAL_PROFILE}:[/green] {len(agents)} agents + "
+        f"{len(skills)} skills in profile, {installed} files installed"
     )
 
 

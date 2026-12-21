@@ -20,19 +20,18 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = REPO_ROOT / "packages"
 runner = CliRunner()
 
-STARTER_DELEGATES = (
-    "explorer",
-    "implementer",
-    "security",
-    "tester",
+# ``basic-team`` (what ``init --starter`` activates): the only delegates enabled.
+TEAM_DELEGATES = ("explorer", "implementer", "security", "tester")
+CATALOG_DELEGATES = (
     "researcher",
     "reviewer",
     "designer",
     "debugger",
     "docs-writer",
+    "architect",
+    "git-manager",
 )
-CATALOG_DELEGATES = ("architect", "git-manager")
-OTHER_AGENTS = STARTER_DELEGATES
+OTHER_AGENTS = TEAM_DELEGATES
 
 
 def _rules(agent_slug: str) -> list[dict[str, str]]:
@@ -70,7 +69,7 @@ def _assert_deny_before_allows(rules: list[dict[str, str]]) -> None:
     assert all(index > deny_indexes[0] for index in allow_indexes), rules
 
 
-def _init_starter(monkeypatch: pytest.MonkeyPatch) -> None:
+def _init_team(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
     initialized = runner.invoke(app, ["init", "--starter"])
     assert initialized.exit_code == 0, initialized.stdout
@@ -79,13 +78,13 @@ def _init_starter(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_stock_starter_allowlist_and_deny_order(paths, monkeypatch) -> None:
-    _init_starter(monkeypatch)
+    _init_team(monkeypatch)
 
     rules = _rules("orchestrator")
     assert {"action": "subagent", "resource": "*", "effect": "deny"} in rules
     _assert_deny_before_allows(rules)
     allows = _subagent_allows("orchestrator")
-    assert allows == [f"gaara-{slug}" for slug in STARTER_DELEGATES]
+    assert allows == [f"gaara-{slug}" for slug in TEAM_DELEGATES]
     assert len(allows) == len(set(allows))
     assert "*" not in allows
     assert "gaara-architect" not in allows
@@ -97,7 +96,7 @@ def test_stock_starter_allowlist_and_deny_order(paths, monkeypatch) -> None:
 
 
 def test_enable_and_disable_change_allowlist(paths, monkeypatch) -> None:
-    _init_starter(monkeypatch)
+    _init_team(monkeypatch)
 
     enabled = runner.invoke(app, ["agent", "enable", "builtin/architect", "--yes"])
     assert enabled.exit_code == 0, enabled.stdout
@@ -105,24 +104,24 @@ def test_enable_and_disable_change_allowlist(paths, monkeypatch) -> None:
     rules = _rules("orchestrator")
     _assert_deny_before_allows(rules)
     allows = _subagent_allows("orchestrator")
-    assert len(allows) == 10
+    assert len(allows) == 5
     assert "gaara-architect" in allows
     assert "*" not in allows
 
-    disabled = runner.invoke(app, ["agent", "disable", "builtin/designer"])
+    disabled = runner.invoke(app, ["agent", "disable", "builtin/tester"])
     assert disabled.exit_code == 0, disabled.stdout
     assert runner.invoke(app, ["install", "--host", "opencode"]).exit_code == 0
     rules = _rules("orchestrator")
     _assert_deny_before_allows(rules)
     allows = _subagent_allows("orchestrator")
-    assert "gaara-designer" not in allows
-    assert len(allows) == 9
+    assert "gaara-tester" not in allows
+    assert len(allows) == 4
     assert "*" not in allows
 
 
 def test_all_delegates_disabled_emits_empty_allowlist(paths, monkeypatch) -> None:
-    _init_starter(monkeypatch)
-    for slug in STARTER_DELEGATES + CATALOG_DELEGATES:
+    _init_team(monkeypatch)
+    for slug in TEAM_DELEGATES + CATALOG_DELEGATES:
         result = runner.invoke(app, ["agent", "disable", f"builtin/{slug}"])
         assert result.exit_code == 0, result.stdout
 
@@ -137,7 +136,7 @@ def test_all_delegates_disabled_emits_empty_allowlist(paths, monkeypatch) -> Non
 
 
 def test_validate_warns_non_fatally_and_strict_fails(paths, monkeypatch) -> None:
-    _init_starter(monkeypatch)
+    _init_team(monkeypatch)
 
     result = runner.invoke(app, ["validate"])
     assert result.exit_code == 0, result.stdout

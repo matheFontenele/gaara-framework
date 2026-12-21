@@ -21,7 +21,7 @@ PACKAGES = Path(__file__).resolve().parents[2] / "packages"
 
 
 @pytest.fixture
-def starter(paths, monkeypatch):
+def initial(paths, monkeypatch):
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
     result = runner.invoke(app, ["init", "--starter"])
     assert result.exit_code == 0, result.stdout
@@ -49,12 +49,12 @@ def _doctor() -> str:
 
 
 def _assert_profile_clean(paths, skill_id: str) -> None:
-    profile = profiles.load_global(paths, "starter")
+    profile = profiles.load_global(paths, "basic-team")
     assert skill_id not in profile.skills
     assert all(skill_id not in skills for skills in profile.assignments.values())
 
 
-def test_external_skill_full_removal_restores_doctor(starter, tmp_path: Path) -> None:
+def test_external_skill_full_removal_restores_doctor(initial, tmp_path: Path) -> None:
     slug = "ext-clean-note"
     skill_id = f"local/{slug}"
     source = _external_skill(tmp_path, slug)
@@ -70,16 +70,16 @@ def test_external_skill_full_removal_restores_doctor(starter, tmp_path: Path) ->
     )
     assert removed.exit_code == 0, removed.stdout
     assert not (_host() / "skills" / slug).exists()
-    _assert_profile_clean(starter, skill_id)
+    _assert_profile_clean(initial, skill_id)
     out = _doctor()
     assert "saúde: 100/100" in out, out
     assert "content differs" not in out, out
 
     deleted = runner.invoke(app, ["skill", "remove", skill_id])
     assert deleted.exit_code == 0, deleted.stdout
-    assert registry.load(starter, skill_id) is None
+    assert registry.load(initial, skill_id) is None
     assert not (_host() / "skills" / slug).exists()
-    _assert_profile_clean(starter, skill_id)
+    _assert_profile_clean(initial, skill_id)
     validate = runner.invoke(app, ["validate"])
     assert validate.exit_code == 0, validate.stdout
     assert "ok" in validate.stdout
@@ -88,7 +88,7 @@ def test_external_skill_full_removal_restores_doctor(starter, tmp_path: Path) ->
     assert "profile refresh" not in out, out
 
 
-def test_two_agents_remove_one_keeps_other_then_last_cleans(starter, tmp_path: Path) -> None:
+def test_two_agents_remove_one_keeps_other_then_last_cleans(initial, tmp_path: Path) -> None:
     slug = "ext-shared"
     skill_id = f"local/{slug}"
     source = _external_skill(tmp_path, slug)
@@ -101,7 +101,7 @@ def test_two_agents_remove_one_keeps_other_then_last_cleans(starter, tmp_path: P
     )
     assert (
         runner.invoke(
-            app, ["agent", "skills", "add", "builtin/debugger", skill_id, "--apply", "--yes"]
+            app, ["agent", "skills", "add", "builtin/tester", skill_id, "--apply", "--yes"]
         ).exit_code
         == 0
     )
@@ -112,20 +112,18 @@ def test_two_agents_remove_one_keeps_other_then_last_cleans(starter, tmp_path: P
     )
     assert first.exit_code == 0, first.stdout
     assert (_host() / "skills" / slug).exists()
-    debugger = _host() / "agents" / "gaara-debugger.md"
-    assert f'resource: "{slug}"' in debugger.read_text(encoding="utf-8")
+    tester = _host() / "agents" / "gaara-tester.md"
+    assert f'resource: "{slug}"' in tester.read_text(encoding="utf-8")
     assert "saúde: 100/100" in _doctor()
 
-    last = runner.invoke(
-        app, ["agent", "skills", "remove", "builtin/debugger", skill_id, "--apply"]
-    )
+    last = runner.invoke(app, ["agent", "skills", "remove", "builtin/tester", skill_id, "--apply"])
     assert last.exit_code == 0, last.stdout
     assert not (_host() / "skills" / slug).exists()
-    _assert_profile_clean(starter, skill_id)
+    _assert_profile_clean(initial, skill_id)
     assert "saúde: 100/100" in _doctor()
 
 
-def test_skill_remove_still_refuses_active_assignment(starter, tmp_path: Path) -> None:
+def test_skill_remove_still_refuses_active_assignment(initial, tmp_path: Path) -> None:
     slug = "ext-active"
     skill_id = f"local/{slug}"
     source = _external_skill(tmp_path, slug)
@@ -139,11 +137,11 @@ def test_skill_remove_still_refuses_active_assignment(starter, tmp_path: Path) -
     refused = runner.invoke(app, ["skill", "remove", skill_id])
     assert refused.exit_code == EXIT_CONFLICT, refused.stdout
     assert "builtin/explorer" in refused.stdout
-    assert registry.load(starter, skill_id) is not None
+    assert registry.load(initial, skill_id) is not None
     assert (_host() / "skills" / slug).exists()
 
 
-def test_skill_remove_force_purges_profile_and_host(starter, tmp_path: Path) -> None:
+def test_skill_remove_force_purges_profile_and_host(initial, tmp_path: Path) -> None:
     slug = "ext-forced"
     skill_id = f"local/{slug}"
     source = _external_skill(tmp_path, slug)
@@ -156,7 +154,7 @@ def test_skill_remove_force_purges_profile_and_host(starter, tmp_path: Path) -> 
 
     forced = runner.invoke(app, ["skill", "remove", skill_id, "--force"])
     assert forced.exit_code == 0, forced.stdout
-    _assert_profile_clean(starter, skill_id)
+    _assert_profile_clean(initial, skill_id)
     assert not (_host() / "skills" / slug).exists()
     explorer = (_host() / "agents" / "gaara-explorer.md").read_text(encoding="utf-8")
     assert f'resource: "{slug}"' not in explorer
