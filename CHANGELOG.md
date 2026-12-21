@@ -33,11 +33,19 @@ until they are cut into a release.
   to warns: "Outros agentes delegam a ele: …".
 - `gaara list --json`: agent entries gain `"delegates_to": [...]`; `category` was already
   present.
+- `gaara profile list --json`: emits a name-sorted JSON array
+  `[{"name": "<name>", "active": true|false}]` for machine consumers.
+- Plugin: new profile switcher command (`alt+p`, `/gaara_profiles`) that picks a profile
+  from `profile list --json` and runs `profile use <name>` after confirmation; the sidebar
+  header now shows the active profile (`Gaara · <profile>`).
 
 
 ### Fixed
 
-- Panel shortcut moved from `ctrl+g` to `ctrl+alt+g`: OpenCode v2.2.0 binds `ctrl+g` to "navigate to first message" and OrcaIDE binds `ctrl+shift+g` to "show source control".
+- Panel shortcuts: the skills manager is now `alt+s` and the profile switcher is `alt+p`.
+  OpenCode v2.2.0 binds `ctrl+g` (session.first), `ctrl+alt+g` (session.last) and
+  `ctrl+alt+p` (which-key up); OrcaIDE binds `ctrl+shift+g` (Show Source Control).
+  `alt+s` and `alt+p` are free in both.
 
 
 ## [0.2.0] - 2026-12-15

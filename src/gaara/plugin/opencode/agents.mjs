@@ -134,6 +134,27 @@ export function agentRows(jsonText) {
     .sort((left, right) => left.id.localeCompare(right.id));
 }
 
+/**
+ * Parse `gaara profile list --json` into profile rows for the profile switcher:
+ * `{name, active}`, sorted by name. Entries without a string `name` are dropped;
+ * `active` is coerced to a boolean. Bad/non-array JSON yields `[]`.
+ * @param {string | undefined} jsonText
+ * @returns {Array<{name: string, active: boolean}>}
+ */
+export function profileRows(jsonText) {
+  let data;
+  try {
+    data = JSON.parse(jsonText);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter((entry) => entry && typeof entry.name === "string")
+    .map((entry) => ({ name: entry.name, active: Boolean(entry.active) }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
 const CATEGORY_ORDER = [
   "coordination",
   "engineering",

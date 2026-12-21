@@ -1423,10 +1423,17 @@ def project_status(path: str = typer.Argument(".", help="Project root to inspect
 
 
 @profile_app.command("list")
-def profile_list() -> None:
+def profile_list(
+    json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
+) -> None:
     """List global profiles (from <config>/profiles/)."""
     paths = _paths()
     names = _profile_names(paths)
+    if json_output:
+        active = profiles.get_active(paths)
+        rows = [{"name": name, "active": name == active} for name in sorted(names)]
+        print(json.dumps(rows, ensure_ascii=False))
+        raise typer.Exit(0)
     if not names:
         console.print(f"[dim]no global profiles in {profiles.profiles_dir(paths)}[/dim]")
         return

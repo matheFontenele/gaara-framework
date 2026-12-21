@@ -271,11 +271,12 @@ model needs only this command (plus `--apply` or `gaara install`), never a re-sn
 
 ### `profile`
 
-`profile list`, `profile show NAME`, `profile validate`, `profile create NAME`,
+`profile list [--json]`, `profile show NAME`, `profile validate`, `profile create NAME`,
 `profile use NAME` (sets the active profile that other commands default to),
 `profile refresh NAME [--yes]` (copy the shipped pack profile
 `<GAARA_PACKAGES_HOME>/profiles/<NAME>.yaml` over the user's, backing it up; dry-run
-default. Builtin profiles are **not** copied on `install`.)
+default. Builtin profiles are **not** copied on `install`.) `profile list --json` emits
+a JSON array sorted by name: `[{"name": "<name>", "active": true|false}]`.
 
 
 ### `team`
@@ -332,16 +333,21 @@ gaara plugin uninstall --host opencode   # remove it (preserves other plugins)
 gaara plugin install --dry-run           # plan only
 ```
 
-- In OpenCode: press `ctrl+alt+g` (or run the palette command **Gaara: manage agent skills**):
+- In OpenCode: press `alt+s` (or run the palette command **Gaara: manage agent skills**):
   pick an agent, then a skill to **add** (assign + enable + install) or **remove** (unassign).
   The list comes from GAARA (`gaara agent skills list <agent> --json`), so the flow is:
   register a skill with `gaara skill add <path>`, then **add/remove** it here. If the GAARA
   runner is unavailable it falls back to the host's own skill listing.
+- Press `alt+p` (or **Gaara: trocar perfil**) to switch the active profile: pick a profile
+  from `gaara profile list --json`, confirm, and it runs `gaara profile use <name>`. The
+  sidebar header shows the active profile (`Gaara · <profile>`). `/gaara_profile` only
+  shows the active profile; `alt+p` switches it.
 - Slash commands (type `/`): `gaara_list` (dialog: agents + their skills), `gaara_manager`
   (pick an agent, then manage its **skills or model** — provider → model, or reset),
   `gaara_agents` (list every GAARA agent, on/off, and enable/disable it — applies to the
   host), `gaara_team` (pick a preset to view/apply — apply prompts for the profile name),
-  `gaara_profile`, `gaara_doctor`, `gaara_usage` (real token/cost from the
+  `gaara_profile` (show the active profile), `gaara_profiles` (switch the active profile),
+  `gaara_doctor`, `gaara_usage` (real token/cost from the
   local OpenCode DB, read-only; opens a picker to group by agent|model|day|session, plus all
   agents), `gaara_install`, `gaara_uninstall` (the last two
   confirm first). Read commands render in a dialog; actions report via toast.

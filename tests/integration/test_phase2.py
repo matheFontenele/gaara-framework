@@ -7,6 +7,7 @@ project trust gate over ``.gaara/profile.yaml``.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from conftest import write_agent, write_skill
@@ -83,6 +84,22 @@ def test_profile_list_shows_global_profile(paths: Paths) -> None:
 
     assert result.exit_code == 0, result.stdout
     assert "team" in result.stdout
+
+
+def test_profile_list_json_reports_names_and_active(paths: Paths) -> None:
+    _write_profile(paths, "team", "schema_version: 1\nprofile:\n  name: team\n  host: opencode\n")
+    _write_profile(paths, "alpha", "schema_version: 1\nprofile:\n  name: alpha\n  host: opencode\n")
+
+    use = runner.invoke(app, ["profile", "use", "team"])
+    assert use.exit_code == 0, use.stdout
+
+    result = runner.invoke(app, ["profile", "list", "--json"])
+
+    assert result.exit_code == 0, result.stdout
+    assert json.loads(result.stdout) == [
+        {"name": "alpha", "active": False},
+        {"name": "team", "active": True},
+    ]
 
 
 def test_profile_list_reports_empty_dir(paths: Paths) -> None:

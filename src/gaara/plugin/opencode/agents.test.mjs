@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, modelLabel, parseAgentSkillsJson, runningSubagents, runningSubagentsFromMessages, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, modelLabel, parseAgentSkillsJson, profileRows, runningSubagents, runningSubagentsFromMessages, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -129,6 +129,41 @@ test("agentRows passes category through and falls back to empty string", () => {
     agentRows(text).map((row) => row.category),
     ["security", "", ""],
   );
+});
+
+test("profileRows parses profile list --json, sorted by name with active flags", () => {
+  const text = JSON.stringify([
+    { name: "team", active: false },
+    { name: "default", active: true },
+  ]);
+  assert.deepEqual(profileRows(text), [
+    { name: "default", active: true },
+    { name: "team", active: false },
+  ]);
+});
+
+test("profileRows tolerates bad JSON", () => {
+  assert.deepEqual(profileRows("not json"), []);
+  assert.deepEqual(profileRows(undefined), []);
+});
+
+test("profileRows tolerates non-array JSON", () => {
+  assert.deepEqual(profileRows("{}"), []);
+  assert.deepEqual(profileRows("null"), []);
+});
+
+test("profileRows filters entries without a string name and coerces active", () => {
+  const text = JSON.stringify([
+    { name: "a", active: 1 },
+    { active: true },
+    { name: 42 },
+    null,
+    { name: "b" },
+  ]);
+  assert.deepEqual(profileRows(text), [
+    { name: "a", active: true },
+    { name: "b", active: false },
+  ]);
 });
 
 test("groupByCategory orders by fixed preference then alphabetical", () => {

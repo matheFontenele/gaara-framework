@@ -1,14 +1,15 @@
 // GAARA sidebar panel — a TUI-only OpenCode V2 plugin (see docs/planning/2026-12-10-gaara-*).
 // Shows GAARA agents (`gaara-*`) with collapsible skills in the native `sidebar.content`
-// slot, and manages an agent's skills from the command palette (`ctrl+alt+g`) by shelling out
-// to the GAARA CLI. Reads host data; only writes through the CLI. Fail-safe if APIs missing.
+// slot, and manages an agent's skills from the command palette (`alt+s`) and switches the
+// active profile (`alt+p`) by shelling out to the GAARA CLI. Reads host data; only writes
+// through the CLI. Fail-safe if APIs missing.
 import { Plugin } from "@opencode/plugin/tui";
 import { createSignal, For, Show } from "solid-js";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, parseAgentSkillsJson, runningSubagentsFromMessages, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, parseAgentSkillsJson, profileRows, runningSubagentsFromMessages, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const SPIN_MS = 120;
@@ -492,6 +493,32 @@ export default Plugin.define({
       await runAndToast("Gaara — perfil criado", ["team", "apply", preset, "--name", name, "--yes"]);
     };
 
+    const switchProfile = async () => {
+      const listed = runGaara(["profile", "list", "--json"]);
+      const rows = listed.ok ? profileRows(listed.out) : [];
+      if (rows.length === 0) {
+        context.ui.toast.show({ message: "Gaara: nenhum perfil", variant: "info" });
+        return;
+      }
+      const chosen = await context.ui.dialog.select({
+        title: "Gaara — trocar perfil",
+        options: rows.map((row) => ({
+          title: `${row.name}${row.active ? "  (ativo)" : ""}`,
+          value: row.name,
+        })),
+      });
+      if (!chosen) return;
+      if (rows.find((row) => row.name === chosen)?.active) {
+        context.ui.toast.show({ message: "perfil já ativo", variant: "info" });
+        return;
+      }
+      const ok = await context.ui.dialog.confirm({
+        title: "Gaara",
+        message: `Trocar perfil ativo para ${chosen}?`,
+      });
+      if (ok) await runAndToast(`Perfil: ${chosen}`, ["profile", "use", chosen]);
+    };
+
     try {
       context.keymap.layer(() => ({
         mode: "global",
@@ -508,7 +535,7 @@ export default Plugin.define({
             id: "gaara.manage",
             title: "Gaara: gerenciar skills do agente",
             group: "Gaara",
-            bind: "ctrl+alt+g",
+            bind: "alt+s",
             palette: true,
             run: manage,
           },
@@ -543,6 +570,15 @@ export default Plugin.define({
             slash: { name: "gaara_profile" },
             palette: true,
             run: () => runAndShow("Gaara — perfil", ["profile", "show", profileName()]),
+          },
+          {
+            id: "gaara.profile.switch",
+            title: "Gaara: trocar perfil",
+            group: "Gaara",
+            bind: "alt+p",
+            slash: { name: "gaara_profiles" },
+            palette: true,
+            run: switchProfile,
           },
           {
             id: "gaara.doctor",
@@ -659,7 +695,7 @@ export default Plugin.define({
         }
         return (
           <box flexDirection="column">
-            <text>Gaara</text>
+            <text>{`Gaara · ${profileName()}`}</text>
             {groups.length > 0 ? (
               <For each={groups}>
                 {(group) => (
