@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, legacyTeamNames, modelGroups, modelLabel, parseAgentSkillsJson, profileChoices, profileRows, runningSubagentsFromSessions, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, legacyTeamNames, modelGroups, modelLabel, parseAgentSkillsJson, profileChoices, profileRows, runnerEnv, runningSubagentsFromSessions, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -468,6 +468,21 @@ test("parseAgentSkillsJson extracts ids from a well-formed payload", () => {
     candidates: ["local/x"],
     available: ["local/brainstorming", "builtin/g-tester"],
   });
+});
+
+test("runnerEnv keeps string env values from a good runner.json", () => {
+  assert.deepEqual(runnerEnv('{"env": {"GAARA_PACKAGES_HOME": "/opt/packs"}}'), {
+    GAARA_PACKAGES_HOME: "/opt/packs",
+  });
+});
+
+test("runnerEnv yields an empty object on bad or absent JSON", () => {
+  assert.deepEqual(runnerEnv("not json"), {});
+  assert.deepEqual(runnerEnv("[]"), {});
+  assert.deepEqual(runnerEnv("{}"), {});
+  assert.deepEqual(runnerEnv(undefined), {});
+  assert.deepEqual(runnerEnv('{"env": []}'), {});
+  assert.deepEqual(runnerEnv('{"env": {"A": 1, "B": "ok", "C": null}}'), { B: "ok" });
 });
 
 test("parseAgentSkillsJson yields empty arrays on bad or absent JSON", () => {

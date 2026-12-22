@@ -24,6 +24,7 @@ def test_install_copies_files_and_is_idempotent(tmp_path):
     assert {p.name for p in dest.iterdir()} == {"tui.tsx", "agents.mjs", "runner.json"}
     runner = json.loads((dest / "runner.json").read_text())
     assert isinstance(runner["command"], list) and runner["command"]
+    assert "env" not in runner
 
     hostplugin.install(paths, config_dir=config_dir)  # second time
     data = json.loads((config_dir / "cli.json").read_text())
@@ -31,6 +32,44 @@ def test_install_copies_files_and_is_idempotent(tmp_path):
     assert data["plugins"].count(url) == 1
     assert "file:///x/orca.js" in data["plugins"]  # third-party preserved
     assert (config_dir / "cli.json.gaara-bak").is_file()
+
+
+def test_install_persists_packages_home(tmp_path, monkeypatch):
+    paths = _paths(tmp_path)
+    config_dir = tmp_path / "opencode"
+    config_dir.mkdir()
+    pack = tmp_path / "packages"
+    pack.mkdir()
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(pack))
+
+    hostplugin.install(paths, config_dir=config_dir)
+
+    runner = json.loads((hostplugin.managed_plugin_dir(paths) / "runner.json").read_text())
+    assert runner["env"]["GAARA_PACKAGES_HOME"] == str(pack.resolve())
+
+
+def test_install_omits_env_when_packages_home_missing(tmp_path, monkeypatch):
+    paths = _paths(tmp_path)
+    config_dir = tmp_path / "opencode"
+    config_dir.mkdir()
+    monkeypatch.delenv("GAARA_PACKAGES_HOME", raising=False)
+
+    hostplugin.install(paths, config_dir=config_dir)
+
+    runner = json.loads((hostplugin.managed_plugin_dir(paths) / "runner.json").read_text())
+    assert "env" not in runner
+
+
+def test_install_omits_env_when_packages_home_not_dir(tmp_path, monkeypatch):
+    paths = _paths(tmp_path)
+    config_dir = tmp_path / "opencode"
+    config_dir.mkdir()
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(tmp_path / "missing"))
+
+    hostplugin.install(paths, config_dir=config_dir)
+
+    runner = json.loads((hostplugin.managed_plugin_dir(paths) / "runner.json").read_text())
+    assert "env" not in runner
 
 
 def test_uninstall_removes_only_gaara(tmp_path):

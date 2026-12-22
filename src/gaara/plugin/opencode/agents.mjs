@@ -445,3 +445,25 @@ export function spinnerFrame(tick) {
   const n = SPINNER_FRAMES.length;
   return SPINNER_FRAMES[((Math.trunc(tick || 0) % n) + n) % n];
 }
+
+/**
+ * Extract the string→string `env` map from a runner.json payload. Bad JSON,
+ * non-objects and non-string values are ignored.
+ * @param {string} jsonText
+ * @returns {Record<string, string>}
+ */
+export function runnerEnv(jsonText) {
+  try {
+    const data = JSON.parse(jsonText);
+    if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+    const raw = data.env;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    const env = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (typeof value === "string") env[key] = value;
+    }
+    return env;
+  } catch {
+    return {};
+  }
+}

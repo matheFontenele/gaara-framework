@@ -13,6 +13,7 @@ reads host data at runtime; this module just copies those files and adds the
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -42,6 +43,17 @@ def runner_command() -> list[str]:
     if found:
         return [found]
     return [sys.executable, "-m", "gaara"]
+
+
+def runner_env() -> dict[str, str]:
+    """GAARA_PACKAGES_HOME to forward into the runner, only when it points at a dir."""
+    pack = os.environ.get("GAARA_PACKAGES_HOME")
+    if not pack:
+        return {}
+    resolved = Path(pack).expanduser().resolve()
+    if not resolved.is_dir():
+        return {}
+    return {"GAARA_PACKAGES_HOME": str(resolved)}
 
 
 def managed_plugin_dir(paths: Paths) -> Path:
@@ -125,9 +137,11 @@ def install(paths: Paths, *, config_dir: Path, dry_run: bool = False) -> list[st
     dest.mkdir(parents=True, exist_ok=True)
     for name in PLUGIN_FILES:
         shutil.copy2(source / name, dest / name)
-    atomic_write_text(
-        dest / RUNNER_FILE, json.dumps({"command": runner_command()}, indent=2) + "\n"
-    )
+    payload: dict[str, object] = {"command": runner_command()}
+    env = runner_env()
+    if env:
+        payload["env"] = env
+    atomic_write_text(dest / RUNNER_FILE, json.dumps(payload, indent=2) + "\n")
 
     if url not in plugins:
         data["plugins"] = [*plugins, url]
