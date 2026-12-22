@@ -331,6 +331,110 @@ def test_team_apply_then_use_install_doctor_is_clean(paths: Paths, monkeypatch) 
     assert "problemas: 0" in re.sub(r"\s+", " ", checked.stdout)
 
 
+def test_team_use_creates_and_activates_the_preset_name(paths: Paths, monkeypatch) -> None:
+    _packages_env(monkeypatch)
+    result = runner.invoke(app, ["team", "use", "basic-team"])
+    assert result.exit_code == 0, result.stdout
+
+    target = profiles.global_profile_path(paths, "basic-team")
+    assert target.is_file()
+    assert target.read_bytes() == (PROFILES_DIR / "basic-team.yaml").read_bytes()
+    assert profiles.get_active(paths) == "basic-team"
+    created = profiles.load_global(paths, "basic-team")
+    assert set(created.agents) == PRESET_AGENTS["basic-team"]
+    assert "created basic-team from basic-team: 5 agents/5 skills" in result.stdout
+    assert "active profile: basic-team" in result.stdout
+    # Builtins were snapshotted so a later `gaara install` can materialize them.
+    assert registry.load(paths, "builtin/orchestrator") is not None
+    # `team use` never materializes into the host.
+    host = Path(os.environ["GAARA_OPENCODE_CONFIG_HOME"])
+    assert not (host / "agents").exists()
+
+
+def test_team_use_keeps_an_existing_customized_profile(paths: Paths, monkeypatch) -> None:
+    _packages_env(monkeypatch)
+    profile = profiles.create(paths, "basic-team")
+    profile.agents = {"builtin/orchestrator": True, "builtin/explorer": False}
+    profile.skills = {"builtin/g-orchestrator": True}
+    profiles.save_global(paths, profile)
+    target = profiles.global_profile_path(paths, "basic-team")
+    before = target.read_bytes()
+
+    result = runner.invoke(app, ["team", "use", "basic-team"])
+    assert result.exit_code == 0, result.stdout
+    assert target.read_bytes() == before
+    assert profiles.load_global(paths, "basic-team").agents["builtin/explorer"] is False
+    assert profiles.get_active(paths) == "basic-team"
+    assert registry.list_components(paths) == []
+    assert "created" not in result.stdout
+    assert "active profile: basic-team" in result.stdout
+
+
+def test_team_use_already_active_is_a_no_op(paths: Paths, monkeypatch) -> None:
+    _packages_env(monkeypatch)
+    first = runner.invoke(app, ["team", "use", "basic-team"])
+    assert first.exit_code == 0, first.stdout
+    target = profiles.global_profile_path(paths, "basic-team")
+    before = target.read_bytes()
+
+    again = runner.invoke(app, ["team", "use", "basic-team"])
+    assert again.exit_code == 0, again.stdout
+    assert target.read_bytes() == before
+    assert profiles.get_active(paths) == "basic-team"
+    assert "created" not in again.stdout
+    assert "active profile: basic-team" in again.stdout
+
+
+def test_team_use_unknown_preset_is_usage_error(paths: Paths, monkeypatch) -> None:
+    _packages_env(monkeypatch)
+    result = runner.invoke(app, ["team", "use", "nope"])
+    assert result.exit_code == 1, result.stdout
+    assert "preset not found" in result.stdout
+    assert "available" in result.stdout.lower()
+    assert profiles.list_global(paths) == []
+
+
+def test_team_use_invalid_name_is_validation_error(
+    paths: Paths, monkeypatch, tmp_path: Path
+) -> None:
+    pack = tmp_path / "pack"
+    (pack / "profiles").mkdir(parents=True)
+    (pack / "profiles" / "Meu Dev.yaml").write_text(
+        "schema_version: 1\nprofile:\n  name: Meu Dev\n  host: opencode\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(pack))
+
+    result = runner.invoke(app, ["team", "use", "Meu Dev"])
+    assert result.exit_code == 2, result.stdout
+    assert profiles.list_global(paths) == []
+    assert profiles.get_active(paths) == profiles.DEFAULT_PROFILE_NAME
+
+
+def test_team_use_unknown_components_is_validation_error(
+    paths: Paths, monkeypatch, tmp_path: Path
+) -> None:
+    pack = tmp_path / "pack"
+    (pack / "profiles").mkdir(parents=True)
+    (pack / "profiles" / "broken.yaml").write_text(
+        "schema_version: 1\n"
+        "profile:\n"
+        "  name: broken\n"
+        "  host: opencode\n"
+        "agents:\n"
+        "  local/missing:\n"
+        "    enabled: true\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("GAARA_PACKAGES_HOME", str(pack))
+
+    result = runner.invoke(app, ["team", "use", "broken"])
+    assert result.exit_code == 2, result.stdout
+    assert "unknown components" in result.stdout
+    assert not profiles.global_profile_path(paths, "broken").exists()
+    assert profiles.get_active(paths) == profiles.DEFAULT_PROFILE_NAME
+
+
 def _seed_profile(
     paths: Paths, name: str, *, description: str = "original", category: str = "desenvolvimento"
 ) -> profiles.Profile:

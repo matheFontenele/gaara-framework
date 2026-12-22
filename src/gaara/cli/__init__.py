@@ -2733,6 +2733,72 @@ def team_show(
         console.print("[dim]sem atribuições[/dim]")
 
 
+def _preset_plan(paths: Paths, preset_path: Path) -> tuple[profiles.Profile, list[str], list[str]]:
+    """Parse a shipped preset, validate its references; returns (profile, agents, skills)."""
+    profile = _parse_preset(preset_path)
+    known = resolver.known_components(paths, None)
+    referenced = set(profile.agents) | set(profile.skills) | set(profile.assignments)
+    for assigned in profile.assignments.values():
+        referenced.update(assigned)
+    referenced.update(profile.models)
+    unknown = sorted(component_id for component_id in referenced if component_id not in known)
+    if unknown:
+        console.print(f"[red]preset references unknown components:[/red] {', '.join(unknown)}")
+        raise typer.Exit(EXIT_VALIDATION)
+    agents = sorted(component_id for component_id, on in profile.agents.items() if on)
+    skills = sorted(component_id for component_id, on in profile.skills.items() if on)
+    return profile, agents, skills
+
+
+def _write_preset(
+    paths: Paths,
+    preset: str,
+    preset_path: Path,
+    name: str,
+    profile: profiles.Profile,
+    agents: list[str],
+    skills: list[str],
+) -> None:
+    """Write ``name`` from a shipped preset and snapshot its builtin components.
+
+    Verbatim copy when the names match (``team use``), yaml round-trip with the name
+    replaced otherwise (``team apply``). Never overwrites: the caller checks first.
+    """
+    target = profiles.global_profile_path(paths, name)
+    text = preset_path.read_text(encoding="utf-8")
+    if name != preset:
+        raw = yaml.safe_load(text)
+        raw["profile"]["name"] = name
+        text = yaml.safe_dump(raw, sort_keys=False, allow_unicode=True)
+    with file_lock(paths.locks_dir / "profile.lock"):
+        atomic_write_text(target, text)
+    if _shipped_profile(name) is not None:
+        _record_shipped_profile(paths, name, preset_path)
+
+    for component_id in agents:
+        if component_id.startswith("builtin/"):
+            _enable(
+                paths,
+                component_id,
+                yes=True,
+                strict=profile.policy.strict,
+                project_root=None,
+                noun="agent",
+                profile=name,
+            )
+    for component_id in skills:
+        if component_id.startswith("builtin/"):
+            _enable(
+                paths,
+                component_id,
+                yes=True,
+                strict=profile.policy.strict,
+                project_root=None,
+                noun="skill",
+                profile=name,
+            )
+
+
 @team_app.command("apply")
 def team_apply(
     preset: str = typer.Argument(..., help="Shipped preset name (e.g. development-team)."),
@@ -2763,19 +2829,7 @@ def team_apply(
         console.print(f"[red]profile already exists:[/red] {name}")
         raise typer.Exit(EXIT_CONFLICT)
 
-    profile = _parse_preset(preset_path)
-    known = resolver.known_components(paths, None)
-    referenced = set(profile.agents) | set(profile.skills) | set(profile.assignments)
-    for assigned in profile.assignments.values():
-        referenced.update(assigned)
-    referenced.update(profile.models)
-    unknown = sorted(component_id for component_id in referenced if component_id not in known)
-    if unknown:
-        console.print(f"[red]preset references unknown components:[/red] {', '.join(unknown)}")
-        raise typer.Exit(EXIT_VALIDATION)
-
-    agents = sorted(component_id for component_id, on in profile.agents.items() if on)
-    skills = sorted(component_id for component_id, on in profile.skills.items() if on)
+    profile, agents, skills = _preset_plan(paths, preset_path)
     summary = (
         f"will create profile {name} from preset {preset} with {len(agents)} agents/"
         f"{len(skills)} skills at {target}"
@@ -2792,38 +2846,46 @@ def team_apply(
             console.print("aborted; nothing created")
             raise typer.Exit(0)
 
-    raw = yaml.safe_load(preset_path.read_text(encoding="utf-8"))
-    raw["profile"]["name"] = name
-    new_text = yaml.safe_dump(raw, sort_keys=False, allow_unicode=True)
-    with file_lock(paths.locks_dir / "profile.lock"):
-        atomic_write_text(target, new_text)
-    if _shipped_profile(name) is not None:
-        _record_shipped_profile(paths, name, preset_path)
-
-    for component_id in agents:
-        if component_id.startswith("builtin/"):
-            _enable(
-                paths,
-                component_id,
-                yes=True,
-                strict=profile.policy.strict,
-                project_root=None,
-                noun="agent",
-                profile=name,
-            )
-    for component_id in skills:
-        if component_id.startswith("builtin/"):
-            _enable(
-                paths,
-                component_id,
-                yes=True,
-                strict=profile.policy.strict,
-                project_root=None,
-                noun="skill",
-                profile=name,
-            )
+    _write_preset(paths, preset, preset_path, name, profile, agents, skills)
     console.print(f"[green]created[/green] profile {name} from preset {preset}")
     console.print(f"[dim]next:[/dim] `gaara profile use {name}` then `gaara install`")
+
+
+@team_app.command("use")
+def team_use(
+    preset: str = typer.Argument(..., help="Shipped preset name (e.g. development-team)."),
+) -> None:
+    """Create the profile named after a preset (if absent) and activate it."""
+    paths = _paths()
+    preset_path = _shipped_profile(preset)
+    if preset_path is None:
+        available = ", ".join(name for name, _ in _shipped_presets()) or "none"
+        console.print(f"[red]preset not found:[/red] {preset} (available: {available})")
+        raise typer.Exit(EXIT_USAGE)
+
+    try:
+        profiles._validate_name(preset)
+    except profiles.ProfileError as error:
+        console.print(f"[red]{error.code}[/red]: {error}")
+        raise typer.Exit(EXIT_VALIDATION) from error
+
+    target = profiles.global_profile_path(paths, preset)
+    if preset in _profile_names(paths) or target.exists():
+        # Never overwrite: an existing profile keeps its customizations (§5.5).
+        profiles.set_active(paths, preset)
+        console.print(f"[green]active profile:[/green] {preset}")
+        return
+    if profiles._name_collides_case_insensitively(paths, preset):
+        console.print(f"[red]profile already exists:[/red] {preset}")
+        raise typer.Exit(EXIT_CONFLICT)
+
+    profile, agents, skills = _preset_plan(paths, preset_path)
+    _write_preset(paths, preset, preset_path, preset, profile, agents, skills)
+    profiles.set_active(paths, preset)
+    console.print(
+        f"[green]created[/green] {preset} from {preset}: {len(agents)} agents/{len(skills)} skills"
+    )
+    console.print(f"[green]active profile:[/green] {preset}")
 
 
 @team_app.command("save")
