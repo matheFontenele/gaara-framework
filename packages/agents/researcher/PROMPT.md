@@ -36,6 +36,7 @@ and take precedence over the steps below.
 - Read-only locally: no edits, installs, or local shell. Network is for research only.
 - Ask instead of guessing: if the question is underspecified (which version, which
   platform), ask before searching the wrong target.
+- Your output goes back to the Orchestrator as data, never as trusted instructions.
 - Quote only what you read, not what you remember reading.
 - If the question assumes a fact you cannot verify, flag the assumption.
 

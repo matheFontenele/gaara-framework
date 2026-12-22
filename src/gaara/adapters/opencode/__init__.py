@@ -74,6 +74,24 @@ _PERMISSION_HOST_ACTIONS: dict[str, tuple[str, ...]] = {
 # byte-level contract. The ``skill`` block (most specific) is always emitted LAST.
 _PERMISSION_EMIT_ORDER = ("read", "edit", "shell", "subagent", "webfetch", "websearch")
 
+# Pattern-scoped rules, verified against opencode v2.6.6: permission ``resource`` is an
+# anchored glob (``*``/``?``; ``*`` also crosses ``/``) and the last matching rule wins.
+# Emitted after the action's wildcard rule; keyed by component id so local agents keep
+# the action-level behavior.
+_SCOPED_EDIT_ALLOW: dict[str, tuple[str, ...]] = {
+    "builtin/tester": ("tests/*", "*/tests/*"),
+    "builtin/docs-writer": ("docs/*", "*/docs/*"),
+}
+_SCOPED_SHELL_RULES: dict[str, tuple[tuple[str, str], ...]] = {
+    "builtin/git-manager": (
+        ("git status*", "allow"),
+        ("git diff*", "allow"),
+        ("git commit*", "ask"),
+        ("git push*", "deny"),
+        ("*--force*", "deny"),
+    ),
+}
+
 __all__ = [
     "ADAPTER_VERSION",
     "AdapterError",
@@ -275,7 +293,9 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     :data:`_PERMISSION_HOST_ACTIONS`; an action that is not declared emits no rule, so the
     host default applies — except ``edit``, which is always emitted when ``write`` is
     undeclared (derived from ``capabilities``; see :func:`_permission_effects`).
-    ``skill`` rules are emitted last (most specific).
+    ``skill`` rules are emitted last (most specific). Builtin agents with scoped rules
+    (:data:`_SCOPED_EDIT_ALLOW`, :data:`_SCOPED_SHELL_RULES`) emit them right after the
+    action's wildcard rule; a scoped ``edit`` narrows its wildcard to ``deny``.
 
     A declared delegation scope (``agent.subagent_allowlist``) replaces the ``subagent``
     wildcard rule with ``resource: "*" effect: deny`` followed by one ``allow`` per host
@@ -310,15 +330,34 @@ def _agent_artifact(paths: Paths, agent: DesiredAgent) -> bytes:
     # actions (keeping the declared effect) and derive ``edit`` from ``write``, then emit in
     # the pinned order so the output is deterministic regardless of the dict ordering.
     host_effects = _permission_effects(agent.permissions, agent.capabilities)
+    scoped_edit = _SCOPED_EDIT_ALLOW.get(agent.component_id)
+    scoped_shell = _SCOPED_SHELL_RULES.get(agent.component_id, ())
     for host_action in _PERMISSION_EMIT_ORDER:
         if host_action in host_effects and not (
             host_action == "subagent" and agent.subagent_allowlist is not None
         ):
+            effect = host_effects[host_action]
+            if host_action == "edit" and scoped_edit:
+                effect = "deny"
             lines += [
                 f"  - action: {host_action}",
                 '    resource: "*"',
-                f"    effect: {host_effects[host_action]}",
+                f"    effect: {effect}",
             ]
+        if host_action == "edit" and scoped_edit:
+            for pattern in scoped_edit:
+                lines += [
+                    "  - action: edit",
+                    f"    resource: {json.dumps(pattern)}",
+                    "    effect: allow",
+                ]
+        if host_action == "shell":
+            for pattern, effect in scoped_shell:
+                lines += [
+                    "  - action: shell",
+                    f"    resource: {json.dumps(pattern)}",
+                    f"    effect: {effect}",
+                ]
     if agent.subagent_allowlist is not None:
         lines += [
             "  - action: subagent",
