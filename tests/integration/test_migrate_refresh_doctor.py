@@ -215,8 +215,14 @@ def test_doctor_enabled_without_snapshot_is_divergence(paths: Paths) -> None:
 
 def test_doctor_stale_shipped_profile_warns(paths: Paths, monkeypatch) -> None:
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
-    _write_profile(paths, "starter", "# local edit\n")
+    stale = "schema_version: 1\nprofile:\n  name: starter\n  host: opencode\n"
+    _write_profile(paths, "starter", stale)
 
+    inactive = runner.invoke(app, ["doctor"])
+    assert inactive.exit_code == 0, inactive.stdout
+    assert "profile refresh starter" not in inactive.stdout
+
+    assert runner.invoke(app, ["profile", "use", "starter"]).exit_code == 0
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0, result.stdout
     assert "profile refresh starter" in result.stdout
@@ -362,14 +368,16 @@ def test_doctor_hosted_not_enabled_counts_and_drops_health(paths: Paths) -> None
 
 def test_doctor_health_score_attention_band(paths: Paths, monkeypatch) -> None:
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
-    _write_profile(paths, "starter", "# local edit\n")
+    # Starter is active so its shipped-profile divergence counts alongside the
+    # enabled-but-not-snapshotted agent.
     write_agent(paths.agents_dir / AGENT_SLUG, agent_yaml=_agent_yaml())
     _write_profile(
         paths,
-        "default",
-        "schema_version: 1\nprofile:\n  name: default\n  host: opencode\n"
+        "starter",
+        "schema_version: 1\nprofile:\n  name: starter\n  host: opencode\n"
         f"agents:\n  {AGENT_ID}: {{enabled: true}}\n",
     )
+    assert runner.invoke(app, ["profile", "use", "starter"]).exit_code == 0
 
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0, result.stdout

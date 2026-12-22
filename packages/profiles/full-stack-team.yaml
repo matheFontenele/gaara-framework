@@ -2,8 +2,8 @@ schema_version: 1
 profile:
   name: full-stack-team
   host: opencode
-  description: "Projetos com frontend, backend, APIs, banco de dados e documentação."
-  category: desenvolvimento-completo
+  description: "Projetos com frontend, backend, APIs e documentação."
+  category: full-stack
 policy:
   strict: false
   scanner_enabled: true
