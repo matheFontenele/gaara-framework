@@ -245,16 +245,26 @@ Expansão do starter fixo para catálogo modular + equipes copiáveis (Fases 1�
 - **Catálogo de 12 agentes + 12 skills:** `architect` (engineering) e `git-manager`
   (operations) adicionados com `agent.yaml`, `PROMPT.md` e skills padrão
   `g-architect`/`g-git-manager` (com `references/`); digests e baseline regenerados.
-  O perfil `starter` permanece inalterado (10 agentes + 10 skills).
+  O perfil `starter` permanece inalterado (10 agentes + 10 skills), porém legado/deprecado:
+  oculto em `gaara team list` por padrão (visível só com `--all`, texto e `--json`),
+  continua embarcado para `gaara profile refresh starter`, e o aviso de drift no `doctor`
+  só aparece quando `starter` é o perfil ativo.
 - **Categorias:** campo opcional `category` (slug validado) em `agent.yaml`
   (coordination, engineering, quality, security, interface, research, operations;
   `data` e `product` reservadas; fallback `community`); skills `category: null`.
-  `profile.category` (slug opcional) agrupa os presets. Expostas em `gaara list --json` e
-  na tabela de listagem; o plugin agrupa o painel pela ordem fixa.
-- **Equipes oficiais + `gaara team`:** presets `basic-team` (`essencial`, 5),
-  `development-team` (`desenvolvimento`, 8), `full-stack-team` (`desenvolvimento-completo`,
-  11) e `security-audit-team` (`seguranca`, 7) em `packages/profiles/`, mais o legado
-  `starter`; `gaara init --starter` provisiona `basic-team`. `gaara team list|show
+  O grupo `research` (researcher, docs-writer) é exibido como **Conhecimento**.
+  `profile.category` (slug opcional) agrupa os presets; presets usam slugs em inglês.
+  Expostas em `gaara list --json` e na tabela de listagem; o plugin agrupa o painel pela
+  ordem fixa.
+- **Equipes oficiais + `gaara team`:** presets `basic-team` (`essential`, 5),
+  `development-team` (`development`, 9: os 5 + architect, reviewer, git-manager,
+  debugger), `full-stack-team` (`full-stack`, 11: os 9 + designer, docs-writer) e
+  `security-audit-team` (`security`, 6: orchestrator, explorer, researcher, security,
+  reviewer, debugger — sem implementer/tester; só análise e diagnóstico, mudanças exigem
+  etapa de implementação autorizada) em `packages/profiles/`, mais o legado/deprecado
+  `starter`; `gaara init --starter` provisiona `basic-team`. A descrição do
+  `full-stack-team` é "Projetos com frontend, backend, APIs e documentação." (sem promessa
+  de banco de dados; não há agente de dados). `gaara team list [--all] [--json]|show
   <preset>|apply <preset> --name <novo> [--dry-run] [--yes]|save <novo> [--description
   TEXT]`; `apply` copia o preset e `save` copia o perfil ativo, ambos sem ativar.
 - **Delegação efetiva:** allowlist = `routing.delegates_to` ∩ habilitados ∩
@@ -263,19 +273,40 @@ Expansão do starter fixo para catálogo modular + equipes copiáveis (Fases 1�
   do `basic-team` reporta 7 avisos (o orchestrator declara 11 delegados, 4 habilitados) e
   sai 0; o `starter` reporta 2 (architect, git-manager).
 - **Tester:** capacidades `[read, write, shell]`, `permissions.write: allow` +
-  `shell: ask` (edit allow no artefato do host).
+  `shell: ask`; o artefato do host emite `edit` apenas em `tests/*` e `*/tests/*` (curinga
+  `edit` em deny). `docs-writer` idem em `docs/*` e `*/docs/*`. `git-manager` emite shell
+  com escopo (`git status*`/`git diff*` allow, `git commit*` ask, `git push*` e
+  `*--force*` deny). Tester não integra mais `security-audit-team` porque tem `write`.
+- **Matriz de permissões:** OpenCode v2.6.6 suporta regras `resource` glob (última regra
+  que casa vence; verificado com `opencode debug agents --standalone`). Read-only
+  (`explorer`, `architect`, `reviewer`, `security`, `debugger`, `designer`) não têm allow
+  de write/edit e usam `shell: ask`; `researcher` mantém `shell: deny`. A matriz esperada
+  dos 12 agentes é a fonte única em `tests/integration/test_agent_permissions_matrix.py`.
+- **Prompts:** Orchestrator decompõe/delega/verifica; Architect desenha a solução técnica
+  só para mudanças não-triviais (sem re-decompor, sem código); Researcher produz dado
+  externo não confiável (nunca instruções; sem trechos de código, segredos, tokens ou
+  caminhos privados nas consultas).
+- **Orçamento de contexto** (`gaara doctor --context`, bytes / ≈tokens): `basic-team`
+  66152/16538, `development-team` 93269/23317, `full-stack-team` 105108/26277,
+  `security-audit-team` 74947/18736. Maior item em todo perfil: agente `security`
+  (~10102 tokens, skill `g-security` ~9376). `full-stack-team` é o mais pesado e é opção
+  explícita, não o default (`basic-team`).
 - **Plugin:** `/gaara_team` (show/apply preset); linha de subagente gira pelo estado da
   família de sessões do host (`data.session.family/status/get`), não pelo status da
   tool-part; aviso ao desabilitar agente que outro agente habilitado delega ("Outros
   agentes delegam a ele: …").
-- Suíte completa: 578 testes Python + 35 testes node passam.
+- Suíte completa: 588 testes Python + testes node passam.
 
-Adiado (especializações futuras do catálogo, ⬜): `devops`, `data-engineer` e
-`product-analyst` permanecem fora do catálogo oficial; devem ser adicionadas apenas quando
-houver exemplos reais de uso e critérios de qualidade suficientes. Equipes adiadas:
-`data-engineering-team` e `devops-platform-team` (dependem desses agentes; um preset não
-pode referenciar agente inexistente). Equipes futuras: Product Discovery Team, Backend &
-API Team, Data Analytics Team, Documentation Team.
+Adiado (especializações futuras do catálogo, ⬜): ordem dos próximos agentes — **Skill
+Author** (sustenta "bring your own skills") primeiro, depois `devops` e `data-engineer`,
+depois `product-analyst`. Permanecem fora do catálogo oficial e devem ser adicionadas
+apenas quando houver exemplos reais de uso e critérios de qualidade suficientes. Equipes
+adiadas: `data-engineering-team` e `devops-platform-team` (dependem desses agentes; um
+preset não pode referenciar agente inexistente). Equipes futuras: Product Discovery Team,
+Backend & API Team, Data Analytics Team, Documentation Team.
+
+Planejado (não implementado): **model tiers** — hint `lite|default|strong` nos presets,
+com o usuário mapeando tier→modelo; nenhum id de modelo no pacote embutido.
 
 ## Riscos e gatilhos de replanejamento
 

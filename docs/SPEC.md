@@ -187,8 +187,9 @@ Regras: `prompt` deve existir e residir dentro do componente; `capabilities` ⊆
 (validado no resolver, não no manifesto). `category` é opcional e, se presente, precisa
 casar o padrão de slug (§1) — não é tag; agentes sem categoria aparecem como `community`
 na listagem e skills reportam `category: null`. Valores usados no catálogo builtin:
-`coordination`, `engineering`, `quality`, `security`, `interface`, `research`,
-`operations`. As `permissions` declaradas **não** são sandbox
+`coordination`, `engineering`, `quality`, `security`, `interface`, `research`
+(rótulo de exibição **Conhecimento**; researcher e docs-writer), `operations`. As
+`permissions` declaradas **não** são sandbox
 do GAARA: o adaptador as traduz em regras efetivas do host no v2 (§14); no v1 o host as
 ignora. `mcp` não tem ação equivalente no host (no-op).
 
@@ -285,7 +286,7 @@ schema_version: 1
 profile:
   name: default
   description: null
-  category: null            # slug opcional (ex. essencial, desenvolvimento)
+  category: null            # slug opcional (ex. essential, development)
   host: opencode            # [OPEN] múltiplos hosts por perfil
 agents:
   builtin/orchestrator: { enabled: true }
@@ -496,11 +497,21 @@ para que `---`/newline no texto não feche o frontmatter (§10, F-P5-1).
   ação equivalente no host ⇒ **no-op** documentado (nenhuma regra emitida; vale o default
   do host). Ação não declarada também não emite regra. Ordem de emissão fixa
   (`read, edit, shell, subagent, webfetch, websearch`; o bloco `skill` vai por último).
+- Permissões com escopo por padrão: OpenCode v2.6.6 suporta regras `resource` glob
+  (última regra que casa vence; verificado com `opencode debug agents --standalone`).
+  O adaptador emite regras com escopo logo após a regra curinga da ação:
+  `builtin/tester` → `edit` allow em `tests/*` e `*/tests/*` (curinga `edit` vira deny);
+  `builtin/docs-writer` → `edit` allow em `docs/*` e `*/docs/*` (curinga `edit` vira
+  deny); `builtin/git-manager` → `shell` allow em `git status*` e `git diff*`, ask em
+  `git commit*`, deny em `git push*` e `*--force*`. Agentes read-only (`explorer`,
+  `architect`, `reviewer`, `security`, `debugger`, `designer`) não têm allow de
+  write/edit e usam `shell: ask`; `researcher` mantém `shell: deny`.
 - Enforcement é do **host**, não do GAARA: o v2 honra `permissions` (§17); o v1
   (`opencode-ai`, major `< 2`) as ignora, então as mesmas regras viram apenas prompt.
   O campo legado `tools:` é descartado pelo host v2.2.0 (a rede trafega por
   `permissions:`).
-- Nenhuma permissão `deny` para `read`/`edit` é inventada pelo adaptador: o usuário
+- Nenhuma permissão `deny` para `read`/`edit` é inventada pelo adaptador além do
+  estreitamento de `edit` dos agentes com escopo (`tester`, `docs-writer`): o usuário
   decide o perfil; o adaptador só nega skills não atribuídas.
 
 ## 15. `[OPEN]` — decisões que a Fase 0C/1 deve fechar
@@ -526,9 +537,12 @@ para que `---`/newline no texto não feche o frontmatter (§10, F-P5-1).
 4. materializa o perfil efetivo no host (`install`) e reporta
    `activated basic-team: 5 agents + 5 skills in profile, 10 files installed`.
 
-O perfil embutido `starter` (10 agentes + 10 skills, sem `category`) permanece no pacote
-para instalações antigas e `gaara profile refresh starter`; perfis `starter` já existentes
-não são tocados. No `basic-team`, `gaara validate` imprime 7 avisos não-fatais
+O perfil embutido `starter` (10 agentes + 10 skills, sem `category`) é legado/deprecado:
+permanece no pacote para instalações antigas e `gaara profile refresh starter`, fica
+oculto em `gaara team list` por padrão (visível só com `--all`, texto e `--json`), e o
+aviso de drift do perfil embutido no `doctor` só aparece quando `starter` é o perfil
+ativo; perfis `starter` já existentes não são tocados. No `basic-team`, `gaara validate`
+imprime 7 avisos não-fatais
 `delegates_to_disabled` (o orchestrator declara 11 delegados, 4 habilitados no perfil) e
 sai 0; `gaara doctor` reporta `problemas: 0`.
 
@@ -589,12 +603,14 @@ Emite um array ordenado por `id`; cada entrada tem:
 
 ### 19.2 `gaara team list|show|apply|save|use`
 
-- `gaara team list [--json]` — lista os presets embutidos em `packages/profiles/`
-  (`basic-team`, `development-team`, `full-stack-team`, `security-audit-team`, e o legado
-  `starter`). Tabela texto: `name | category | description`, `*` no perfil inicial
-  (`basic-team`, o que `gaara init --starter` provisiona) e `(legado)` no `starter`. JSON:
-  `name`, `description`, `category` (nullable), `agents`, `skills`, `count` (agentes
-  habilitados) e `legacy: true` apenas no `starter`.
+- `gaara team list [--all] [--json]` — lista os presets embutidos atuais em
+  `packages/profiles/` (`basic-team`, `development-team`, `full-stack-team`,
+  `security-audit-team`). O legado/deprecado `starter` fica oculto por padrão e aparece só
+  com `--all` (tabela texto e JSON). Tabela texto: `name | category | description`, `*` no
+  perfil inicial (`basic-team`, o que `gaara init --starter` provisiona) e, com `--all`,
+  `(legado)` no `starter`. JSON: `name`, `description`, `category` (nullable), `agents`,
+  `skills`, `count` (agentes habilitados) e `legacy: true` apenas no `starter` quando
+  `--all` é passado.
 - `gaara team show <preset>` — categoria, descrição, agentes (com categoria e skills
   atribuídas), skills e atribuições do preset.
 - `gaara team apply <preset> --name <novo> [--dry-run] [--yes]` — copia o preset para um

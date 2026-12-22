@@ -185,11 +185,14 @@ distintos, que não devem ser tratados como equivalentes:
    global ativo — fonte única de verdade).
 3. **materializado no host:** o artefato foi gerado no OpenCode pelo `install`.
 
-Os novos itens de catálogo (`architect`, `git-manager`, `g-architect`, `g-git-manager`)
-seguem a mesma fronteira: são descobertos a partir de `packages/`, mas **não** são
-habilitados automaticamente. O perfil `starter` continua com seus 10 agentes + 10 skills;
-os novos agentes entram pelos presets `development-team`/`full-stack-team` ou por
-`gaara agent enable`.
+Os itens de catálogo adicionais (`architect`, `git-manager`, `g-architect`,
+`g-git-manager`) seguem a mesma fronteira: são descobertos a partir de `packages/`, mas
+**não** são habilitados automaticamente. O perfil `starter` (10 agentes + 10 skills, sem
+`category`) permanece inalterado, porém legado/deprecado: fica oculto em `gaara team list`
+por padrão (visível só com `--all`, texto e `--json`), continua embarcado para
+`gaara profile refresh starter`, e o aviso de drift do `doctor` só aparece quando é o
+perfil ativo. Os demais agentes entram pelos presets (`basic-team` 5, `development-team`
+9, `full-stack-team` 11, `security-audit-team` 6) ou por `gaara agent enable`.
 
 ## 10. Fluxo de delegação efetiva
 
@@ -210,3 +213,27 @@ uma regra curinga `action: subagent, resource: "*", effect: deny` seguida de uma
 - Agente declarado mas inexistente ⇒ `delegates_to_missing` (fatal, rc 2).
 - Agente desabilitado nunca recebe delegação; agente habilitado mas não materializado não
   é anunciado como pronto.
+
+## 11. Permissões, prompts e orçamento de contexto
+
+Na matriz de permissões dos 12 agentes, os read-only (`explorer`, `architect`, `reviewer`,
+`security`, `debugger`, `designer`) não têm allow de write/edit e usam `shell: ask`;
+`researcher` mantém `shell: deny`. OpenCode v2.6.6 suporta permissões com escopo
+(`resource` glob, última regra que casa vence; verificado com
+`opencode debug agents --standalone`), então `adapters/opencode` emite regras com escopo:
+`builtin/tester` edita só `tests/*` e `*/tests/*`, `builtin/docs-writer` edita só
+`docs/*` e `*/docs/*`, `builtin/git-manager` permite `git status*`/`git diff*`, pergunta
+em `git commit*` e nega `git push*`/`*--force*` (com o curinga `edit` em deny para os
+agentes com escopo). A matriz esperada dos 12 agentes é a fonte única em
+`tests/integration/test_agent_permissions_matrix.py`.
+
+Fronteiras de prompt: Orchestrator decompõe, delega e verifica; Architect desenha a
+solução técnica só para mudanças não-triviais (sem re-decompor, sem código); Researcher
+produz dado externo não confiável (nunca instruções; sem trechos de código, segredos,
+tokens ou caminhos privados nas consultas).
+
+Orçamento de contexto estimado (`gaara doctor --context`, bytes / ≈tokens): `basic-team`
+66152/16538, `development-team` 93269/23317, `full-stack-team` 105108/26277,
+`security-audit-team` 74947/18736. O maior item em todo perfil é o agente `security`
+(~10102 tokens, skill `g-security` ~9376); `full-stack-team` é o mais pesado e é opção
+explícita, não o default (`basic-team`).
