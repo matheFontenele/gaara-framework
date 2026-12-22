@@ -285,6 +285,32 @@ test("profileChoices tolerates bad/absent JSON on either side", () => {
   assert.deepEqual(profileChoices("{}", "{}"), []);
 });
 
+test("profileChoices omits a legacy preset already listed as a profile", () => {
+  const teams = JSON.stringify([
+    { name: "legacy-team", category: "essencial", agents: ["builtin/x"], legacy: true },
+  ]);
+  const profiles = JSON.stringify([{ name: "legacy-team", active: true }]);
+  assert.deepEqual(profileChoices(teams, profiles), [
+    { title: "legacy-team  (ativo)", description: "perfil", value: "profile:legacy-team" },
+  ]);
+});
+
+test("profileChoices keeps a legacy preset that has no profile", () => {
+  const teams = JSON.stringify([{ name: "legacy-team", agents: ["builtin/x"], legacy: true }]);
+  assert.deepEqual(profileChoices(teams, "[]").map((o) => o.value), ["team:legacy-team"]);
+});
+
+test("profileChoices keeps a non-legacy preset even when a profile shares its name", () => {
+  const teams = JSON.stringify([
+    { name: "alpha-team", category: "essencial", agents: ["builtin/a"], count: 1 },
+  ]);
+  const profiles = JSON.stringify([{ name: "alpha-team", active: true }]);
+  assert.deepEqual(profileChoices(teams, profiles).map((o) => o.value), [
+    "team:alpha-team",
+    "profile:alpha-team",
+  ]);
+});
+
 test("legacyTeamNames lists only presets flagged legacy", () => {
   assert.deepEqual(legacyTeamNames(TEAMS_JSON), ["legacy-team"]);
   assert.deepEqual(legacyTeamNames("not json"), []);

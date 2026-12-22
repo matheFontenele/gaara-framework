@@ -246,6 +246,8 @@ export function legacyTeamNames(jsonText) {
  * profiles. Values encode the kind (`team:<name>` / `profile:<name>`). The active
  * profile's name gets a `  (ativo)` suffix in both groups; team descriptions show
  * `<category or "sem categoria"> · <n> agentes` plus ` · legado` for legacy presets.
+ * A legacy preset whose name already exists as a profile is dropped from the team
+ * group (the profile row covers it); non-legacy presets always stay listed.
  * @param {string | undefined} presetsJson
  * @param {string | undefined} profilesJson
  * @returns {Array<{title: string, description: string, value: string}>}
@@ -253,11 +255,14 @@ export function legacyTeamNames(jsonText) {
 export function profileChoices(presetsJson, profilesJson) {
   const profiles = profileRows(profilesJson);
   const active = profiles.find((profile) => profile.active)?.name ?? "";
-  const teams = presetRows(presetsJson).map((row) => ({
-    title: `${row.name}${row.name === active ? "  (ativo)" : ""}`,
-    description: `${row.category || "sem categoria"} · ${row.count} agentes${row.legacy ? " · legado" : ""}`,
-    value: `team:${row.name}`,
-  }));
+  const profileNames = new Set(profiles.map((profile) => profile.name));
+  const teams = presetRows(presetsJson)
+    .filter((row) => !(row.legacy && profileNames.has(row.name)))
+    .map((row) => ({
+      title: `${row.name}${row.name === active ? "  (ativo)" : ""}`,
+      description: `${row.category || "sem categoria"} · ${row.count} agentes${row.legacy ? " · legado" : ""}`,
+      value: `team:${row.name}`,
+    }));
   const userProfiles = profiles.map((profile) => ({
     title: `${profile.name}${profile.active ? "  (ativo)" : ""}`,
     description: "perfil",
