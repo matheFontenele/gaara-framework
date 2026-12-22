@@ -200,6 +200,72 @@ export function profileRows(jsonText) {
     .sort((left, right) => left.name.localeCompare(right.name));
 }
 
+/**
+ * Parse `gaara team list --json` into preset rows. Entries without a string `name`
+ * are dropped; `category` falls back to `""`, `count` to the `agents` length, and
+ * `legacy` is true only when the CLI flagged it. Bad/non-array JSON yields `[]`.
+ * @param {string | undefined} jsonText
+ * @returns {Array<{name: string, category: string, count: number, legacy: boolean}>}
+ */
+function presetRows(jsonText) {
+  let data;
+  try {
+    data = JSON.parse(jsonText);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter((entry) => entry && typeof entry.name === "string")
+    .map((entry) => ({
+      name: entry.name,
+      category: typeof entry.category === "string" ? entry.category : "",
+      count: Number.isInteger(entry.count)
+        ? entry.count
+        : Array.isArray(entry.agents)
+          ? entry.agents.length
+          : 0,
+      legacy: entry.legacy === true,
+    }));
+}
+
+/**
+ * Names of the presets the CLI flagged `legacy: true` (shown but never created by the
+ * panel picker). Bad/non-array JSON yields `[]`.
+ * @param {string | undefined} jsonText
+ * @returns {string[]}
+ */
+export function legacyTeamNames(jsonText) {
+  return presetRows(jsonText)
+    .filter((row) => row.legacy)
+    .map((row) => row.name);
+}
+
+/**
+ * Ordered options for the `alt+p` picker: official team presets first, then the user
+ * profiles. Values encode the kind (`team:<name>` / `profile:<name>`). The active
+ * profile's name gets a `  (ativo)` suffix in both groups; team descriptions show
+ * `<category or "sem categoria"> · <n> agentes` plus ` · legado` for legacy presets.
+ * @param {string | undefined} presetsJson
+ * @param {string | undefined} profilesJson
+ * @returns {Array<{title: string, description: string, value: string}>}
+ */
+export function profileChoices(presetsJson, profilesJson) {
+  const profiles = profileRows(profilesJson);
+  const active = profiles.find((profile) => profile.active)?.name ?? "";
+  const teams = presetRows(presetsJson).map((row) => ({
+    title: `${row.name}${row.name === active ? "  (ativo)" : ""}`,
+    description: `${row.category || "sem categoria"} · ${row.count} agentes${row.legacy ? " · legado" : ""}`,
+    value: `team:${row.name}`,
+  }));
+  const userProfiles = profiles.map((profile) => ({
+    title: `${profile.name}${profile.active ? "  (ativo)" : ""}`,
+    description: "perfil",
+    value: `profile:${profile.name}`,
+  }));
+  return [...teams, ...userProfiles];
+}
+
 const CATEGORY_ORDER = [
   "coordination",
   "engineering",

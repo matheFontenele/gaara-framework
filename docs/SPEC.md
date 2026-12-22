@@ -587,7 +587,7 @@ Emite um array ordenado por `id`; cada entrada tem:
 | `category` | string \| null | categoria do agente (fallback `community`); `null` para skills |
 | `delegates_to` | string[] | alvos de `routing.delegates_to` do agente (ordenados; `[]` para skills/sem routing) |
 
-### 19.2 `gaara team list|show|apply|save`
+### 19.2 `gaara team list|show|apply|save|use`
 
 - `gaara team list [--json]` — lista os presets embutidos em `packages/profiles/`
   (`basic-team`, `development-team`, `full-stack-team`, `security-audit-team`, e o legado
@@ -605,6 +605,11 @@ Emite um array ordenado por `id`; cada entrada tem:
   `models`; sem `--description` mantém a descrição de origem. Nunca sobrescreve (colisão
   case-insensitive, rc 5); nome inválido rc 2; não ativa o novo perfil (`gaara profile use
   <nome>` em seguida).
+- `gaara team use <preset>` — aplica o preset embutido em um perfil global nomeado como o
+  preset (sem sobrescrever um perfil existente: mantém personalizações), valida componentes
+  desconhecidos (rc 2) e nome inválido (rc 2), e ativa o perfil (`created <nome> from
+  <preset>: N agents/M skills`; apenas `active profile: <nome>` quando já existia). Não
+  roda `gaara install` (separado via plugin).
 
 Equipes adiadas: `data-engineering-team` e `devops-platform-team` não são embarcadas —
 dependem dos agentes DevOps e Data Engineer, que ainda não existem; §4 proíbe referenciar

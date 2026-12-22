@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, modelGroups, modelLabel, parseAgentSkillsJson, profileRows, runningSubagentsFromSessions, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, groupModelsByProvider, legacyTeamNames, modelGroups, modelLabel, parseAgentSkillsJson, profileChoices, profileRows, runningSubagentsFromSessions, shortName, skillNames, SPINNER_FRAMES, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 test("shortName drops the gaara- prefix", () => {
   assert.equal(shortName("gaara-orchestrator"), "orchestrator");
@@ -226,6 +226,69 @@ test("profileRows filters entries without a string name and coerces active", () 
     { name: "a", active: true },
     { name: "b", active: false },
   ]);
+});
+
+const TEAMS_JSON = JSON.stringify([
+  {
+    name: "alpha-team",
+    description: "alpha",
+    category: "essencial",
+    agents: ["builtin/a", "builtin/b"],
+    skills: [],
+    count: 2,
+  },
+  { name: "beta-team", description: "beta", category: null, agents: [], count: 0 },
+  { name: "legacy-team", description: "(sem descrição)", category: null, agents: ["builtin/x"], legacy: true },
+]);
+
+const PROFILES_JSON = JSON.stringify([
+  { name: "alpha-team", active: true },
+  { name: "mine", active: false },
+]);
+
+test("profileChoices lists teams first then profiles with active markers and values", () => {
+  assert.deepEqual(profileChoices(TEAMS_JSON, PROFILES_JSON), [
+    {
+      title: "alpha-team  (ativo)",
+      description: "essencial · 2 agentes",
+      value: "team:alpha-team",
+    },
+    { title: "beta-team", description: "sem categoria · 0 agentes", value: "team:beta-team" },
+    {
+      title: "legacy-team",
+      description: "sem categoria · 1 agentes · legado",
+      value: "team:legacy-team",
+    },
+    { title: "alpha-team  (ativo)", description: "perfil", value: "profile:alpha-team" },
+    { title: "mine", description: "perfil", value: "profile:mine" },
+  ]);
+});
+
+test("profileChoices derives the agent count from agents when count is absent", () => {
+  const teams = JSON.stringify([{ name: "t", agents: ["builtin/a"], category: "" }]);
+  assert.deepEqual(profileChoices(teams, "[]"), [
+    { title: "t", description: "sem categoria · 1 agentes", value: "team:t" },
+  ]);
+});
+
+test("profileChoices tolerates bad/absent JSON on either side", () => {
+  assert.deepEqual(profileChoices("not json", PROFILES_JSON).map((o) => o.value), [
+    "profile:alpha-team",
+    "profile:mine",
+  ]);
+  assert.deepEqual(profileChoices(TEAMS_JSON, "not json").map((o) => o.value), [
+    "team:alpha-team",
+    "team:beta-team",
+    "team:legacy-team",
+  ]);
+  assert.deepEqual(profileChoices(undefined, undefined), []);
+  assert.deepEqual(profileChoices("{}", "{}"), []);
+});
+
+test("legacyTeamNames lists only presets flagged legacy", () => {
+  assert.deepEqual(legacyTeamNames(TEAMS_JSON), ["legacy-team"]);
+  assert.deepEqual(legacyTeamNames("not json"), []);
+  assert.deepEqual(legacyTeamNames(undefined), []);
 });
 
 test("groupByCategory orders by fixed preference then alphabetical", () => {
