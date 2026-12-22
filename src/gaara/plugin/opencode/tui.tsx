@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, legacyTeamNames, modelGroups, parseAgentSkillsJson, profileChoices, profileRows, runningSubagentsFromSessions, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, legacyTeamNames, modelGroups, parseAgentSkillsJson, profileChoices, profileRows, runnerEnv, runningSubagentsFromSessions, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const SPIN_MS = 120;
@@ -44,6 +44,19 @@ function runnerCommand() {
     // fall through
   }
   return null;
+}
+
+// Optional extra env persisted by `gaara plugin install` (e.g. GAARA_PACKAGES_HOME).
+function runnerEnvFromFile() {
+  try {
+    const raw = readFileSync(
+      join(stateHome(), "host", "opencode", "plugins", "gaara-panel", "runner.json"),
+      "utf8",
+    );
+    return runnerEnv(raw);
+  } catch {
+    return {};
+  }
 }
 
 function skillIdOf(skill) {
@@ -165,7 +178,10 @@ export default Plugin.define({
       ];
       args.push("--apply");
       if (verb === "add") args.push("--yes");
-      const result = spawnSync(runner[0], args, { encoding: "utf8" });
+      const result = spawnSync(runner[0], args, {
+        encoding: "utf8",
+        env: { ...process.env, ...runnerEnvFromFile() },
+      });
       const ok = result.status === 0;
       const detail = (ok ? result.stdout : result.stderr || result.stdout || "").trim();
       context.ui.toast.show({
@@ -255,7 +271,10 @@ export default Plugin.define({
               choice,
               "--apply",
             ];
-      const result = spawnSync(runner[0], args, { encoding: "utf8" });
+      const result = spawnSync(runner[0], args, {
+        encoding: "utf8",
+        env: { ...process.env, ...runnerEnvFromFile() },
+      });
       const ok = result.status === 0;
       const detail = (ok ? result.stdout : result.stderr || result.stdout || "").trim();
       context.ui.toast.show({
@@ -338,7 +357,10 @@ export default Plugin.define({
         return;
       }
       const args = [...runner.slice(1), ...agentToggleArgs(verb, id)];
-      const result = spawnSync(runner[0], args, { encoding: "utf8" });
+      const result = spawnSync(runner[0], args, {
+        encoding: "utf8",
+        env: { ...process.env, ...runnerEnvFromFile() },
+      });
       const good = result.status === 0;
       const lines = (good ? result.stdout : result.stderr || result.stdout || "")
         .trim()
@@ -399,7 +421,7 @@ export default Plugin.define({
       try {
         const result = spawnSync(runner[0], [...runner.slice(1), ...args], {
           encoding: "utf8",
-          env: { ...process.env, COLUMNS: String(displayWidth()) },
+          env: { ...process.env, ...runnerEnvFromFile(), COLUMNS: String(displayWidth()) },
         });
         const out = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim();
         return { ok: result.status === 0, out };
