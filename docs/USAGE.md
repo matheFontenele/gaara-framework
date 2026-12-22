@@ -111,6 +111,7 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 | `gaara team show <preset>` | show a preset's category, agents (with categories), skills and assignments |
 | `gaara team apply <preset> --name <new> [--dry-run] [--yes]` | copy a preset into a new global profile (never overwrites; does not activate) |
 | `gaara team save <name> [--description TEXT]` | copy the active profile into a new global profile (never overwrites; does not activate) |
+| `gaara team use <preset>` | apply the preset into a profile named after it (never overwrites; customizations kept) and activate it without installing |
 
 | `gaara migrate [--yes] [--profile NAME]` | import legacy store `enabled` into the active profile (dry-run default) |
 | `gaara install [--host opencode] [--dry-run] [--project DIR] [--profile NAME] [--require-v2]` | materialize into the host |
@@ -308,6 +309,13 @@ without it the source description is kept. Never overwrites (case-insensitive), 
 activate the new profile — run `gaara profile use <name>` next. An invalid name exits 2, a
 name collision exits 5.
 
+`gaara team use <preset>` — applies the shipped preset into a global profile named after
+the preset (same collision/unknown-component validation as `team apply`; never overwrites
+an existing profile, so customizations are preserved) and activates it with
+`gaara profile use` semantics. Does not run `gaara install`. Unknown preset exits 1; an
+invalid name or unknown preset components exit 2; an existing profile only prints
+`active profile: <name>`.
+
 ### Categorias e presets
 
 Cada agente declara um campo opcional `category` (slug validado) em `agent.yaml`:
@@ -364,17 +372,22 @@ gaara plugin install --dry-run           # plan only
   The list comes from GAARA (`gaara agent skills list <agent> --json`), so the flow is:
   register a skill with `gaara skill add <path>`, then **add/remove** it here. If the GAARA
   runner is unavailable it falls back to the host's own skill listing.
-- Press `alt+p` (or **Gaara: trocar perfil**) to switch the active profile: pick a profile
-  from `gaara profile list --json`, confirm, and it runs `gaara profile use <name>`. The
+- Press `alt+p` (or **Gaara: time ou perfil**) to pick an official team or a profile from
+  `gaara team list --json` + `gaara profile list --json` (teams first, then profiles; the
+  active profile is marked `(ativo)`). Picking a profile runs `gaara profile use <name>`;
+  picking a team whose profile already exists does the same (never overwrites). Picking a
+  team with no profile confirms `Criar e ativar o time <name>?`, then runs
+  `gaara team use <name>` (legacy presets are listed but never created here); after
+  activating it runs `gaara install --host opencode` so the host is rematerialized. The
   sidebar header shows the active profile (`Gaara · <profile>`). `/gaara_profile` only
-  shows the active profile; `alt+p` switches it.
+  shows the active profile; `alt+p` picks a time or profile.
 - Slash commands (type `/`): `gaara_list` (dialog: agents + their skills), `gaara_manager`
   (pick an agent, then manage its **skills or model** — provider → model, or reset;
   the model picker lists the full host catalog via `opencode models`, with friendly
   names from the host where known),
   `gaara_agents` (list every GAARA agent, on/off, and enable/disable it — applies to the
   host), `gaara_team` (pick a preset to view/apply — apply prompts for the profile name),
-  `gaara_profile` (show the active profile), `gaara_profiles` (switch the active profile),
+  `gaara_profile` (show the active profile), `gaara_profiles` (pick a team or profile),
   `gaara_doctor`, `gaara_usage` (real token/cost from the
   local OpenCode DB, read-only; opens a picker to group by agent|model|day|session, plus all
   agents), `gaara_install`, `gaara_uninstall` (the last two

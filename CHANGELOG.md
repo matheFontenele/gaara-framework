@@ -32,6 +32,18 @@ until they are cut into a release.
   active profile (category, components, assignments, policy, models) into a new global
   profile. Neither activates it; both refuse to overwrite (exit 5), and `team save`
   rejects an invalid name with exit 2.
+- Team CLI: new `gaara team use <preset>` applies the shipped preset into a global profile
+  named after the preset (never overwrites an existing profile — customizations are kept)
+  and activates it. Prints `created <name> from <preset>: N agents/M skills` plus
+  `active profile: <name>`, or only `active profile: <name>` when the profile already
+  exists. Unknown preset exits 1 (`preset not found: <x> (available: ...)`); invalid name
+  or unknown components exit 2. Does not run `gaara install`.
+- Panel `alt+p` (`/gaara_profiles`) now picks an official team or a profile: teams come
+  first from `gaara team list --json` (category, agent count, legacy marker), then the
+  profiles from `gaara profile list --json`. Choosing a team with no profile confirms and
+  runs `gaara team use <name>` (legacy presets like `starter` are listed but never
+  created here); choosing a profile or an existing team profile runs `gaara profile use
+  <name>`; both then run `gaara install --host opencode` to rematerialize the host.
 - `gaara init --starter` now provisions and activates `basic-team` (5 agents + 5 skills,
   10 components); existing `starter` profiles are untouched. The stock `basic-team` emits
   7 non-fatal `delegates_to_disabled` warnings in `gaara validate` and exits 0.
@@ -52,9 +64,9 @@ until they are cut into a release.
   present.
 - `gaara profile list --json`: emits a name-sorted JSON array
   `[{"name": "<name>", "active": true|false}]` for machine consumers.
-- Plugin: new profile switcher command (`alt+p`, `/gaara_profiles`) that picks a profile
-  from `profile list --json` and runs `profile use <name>` after confirmation; the sidebar
-  header now shows the active profile (`Gaara · <profile>`).
+- Plugin: profile switcher command (`alt+p`, `/gaara_profiles`) picks from profiles and
+  official teams (see above) and runs `profile use <name>`; the sidebar header now shows
+  the active profile (`Gaara · <profile>`).
 
 
 ### Fixed

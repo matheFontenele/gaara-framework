@@ -1,15 +1,15 @@
 // GAARA sidebar panel — a TUI-only OpenCode V2 plugin (see docs/planning/2026-12-10-gaara-*).
 // Shows GAARA agents (`gaara-*`) with collapsible skills in the native `sidebar.content`
-// slot, and manages an agent's skills from the command palette (`alt+s`) and switches the
-// active profile (`alt+p`) by shelling out to the GAARA CLI. Reads host data; only writes
-// through the CLI. Fail-safe if APIs missing.
+// slot, and manages an agent's skills from the command palette (`alt+s`) and picks an
+// official team or a profile (`alt+p`) by shelling out to the GAARA CLI. Reads host data;
+// only writes through the CLI. Fail-safe if APIs missing.
 import { Plugin } from "@opencode/plugin/tui";
 import { createSignal, For, Show } from "solid-js";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, modelGroups, parseAgentSkillsJson, profileRows, runningSubagentsFromSessions, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
+import { agentMatches, agentRows, agentToggleArgs, delegatedBy, gaaraAgents, gaaraIdFromHost, groupByCategory, legacyTeamNames, modelGroups, parseAgentSkillsJson, profileChoices, profileRows, runningSubagentsFromSessions, shortName, spinnerFrame, toggleInSet } from "./agents.mjs";
 
 const REFRESH_MS = 6000;
 const SPIN_MS = 120;
@@ -523,30 +523,79 @@ export default Plugin.define({
       await runAndToast("Gaara — perfil criado", ["team", "apply", preset, "--name", name, "--yes"]);
     };
 
+    // Activate a profile then rematerialize the host (`profile use` + `install`).
+    const activateProfile = async (name) => {
+      const { ok, out } = runGaara(["profile", "use", name]);
+      if (!ok) {
+        context.ui.toast.show({
+          title: "Gaara error",
+          message: (out.split("\n").slice(-1)[0] || `profile use ${name}`).slice(0, 160),
+          variant: "error",
+        });
+        return;
+      }
+      await runAndToast(`Perfil: ${name}`, ["install", "--host", "opencode"]);
+    };
+
     const switchProfile = async () => {
+      const teams = runGaara(["team", "list", "--json"]);
       const listed = runGaara(["profile", "list", "--json"]);
-      const rows = listed.ok ? profileRows(listed.out) : [];
-      if (rows.length === 0) {
-        context.ui.toast.show({ message: "Gaara: nenhum perfil", variant: "info" });
+      if (!teams.ok && !listed.ok) {
+        context.ui.toast.show({ message: "Gaara: nenhum time ou perfil", variant: "error" });
+        return;
+      }
+      const options = profileChoices(teams.ok ? teams.out : "[]", listed.ok ? listed.out : "[]");
+      if (options.length === 0) {
+        context.ui.toast.show({ message: "Gaara: nenhum time ou perfil", variant: "info" });
+        return;
+      }
+      if (typeof context.ui.dialog?.select !== "function") {
+        context.ui.toast.show({ message: "Gaara: dialog indisponível", variant: "error" });
         return;
       }
       const chosen = await context.ui.dialog.select({
-        title: "Gaara — trocar perfil",
-        options: rows.map((row) => ({
-          title: `${row.name}${row.active ? "  (ativo)" : ""}`,
-          value: row.name,
-        })),
+        title: "Gaara — time ou perfil",
+        options,
       });
       if (!chosen) return;
-      if (rows.find((row) => row.name === chosen)?.active) {
+      if (typeof chosen !== "string") return;
+      const [kind, name] = chosen.split(/:(.+)/);
+      const rows = profileRows(listed.ok ? listed.out : "[]");
+      const existing = rows.find((row) => row.name === name);
+      if (kind === "team" && !existing) {
+        if (legacyTeamNames(teams.ok ? teams.out : "[]").includes(name)) {
+          context.ui.toast.show({
+            message: `Gaara: ${name} é legado e não é criado aqui`,
+            variant: "warning",
+          });
+          return;
+        }
+        if (typeof context.ui.dialog?.confirm !== "function") {
+          context.ui.toast.show({ message: "Gaara: dialog indisponível", variant: "error" });
+          return;
+        }
+        const ok = await context.ui.dialog.confirm({
+          title: "Gaara",
+          message: `Criar e ativar o time ${name}?`,
+        });
+        if (!ok) return;
+        const created = runGaara(["team", "use", name]);
+        if (!created.ok) {
+          context.ui.toast.show({
+            title: "Gaara error",
+            message: (created.out.split("\n").slice(-1)[0] || "team use failed").slice(0, 160),
+            variant: "error",
+          });
+          return;
+        }
+        await runAndToast(`Time: ${name}`, ["install", "--host", "opencode"]);
+        return;
+      }
+      if (existing?.active) {
         context.ui.toast.show({ message: "perfil já ativo", variant: "info" });
         return;
       }
-      const ok = await context.ui.dialog.confirm({
-        title: "Gaara",
-        message: `Trocar perfil ativo para ${chosen}?`,
-      });
-      if (ok) await runAndToast(`Perfil: ${chosen}`, ["profile", "use", chosen]);
+      await activateProfile(name);
     };
 
     try {
@@ -603,7 +652,7 @@ export default Plugin.define({
           },
           {
             id: "gaara.profile.switch",
-            title: "Gaara: trocar perfil",
+            title: "Gaara: time ou perfil",
             group: "Gaara",
             bind: "alt+p",
             slash: { name: "gaara_profiles" },

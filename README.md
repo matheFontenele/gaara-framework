@@ -141,9 +141,11 @@ Shipped team presets (`packages/profiles/`):
 | `starter` | — | 10 | legacy, unchanged, no category |
 
 `gaara team list` shows them (`*` marks the default `basic-team`), `gaara team show
-<preset>` details one, `gaara team apply <preset> --name <new>` copies a preset and
+<preset>` details one, `gaara team apply <preset> --name <new>` copies a preset,
 `gaara team save <name> [--description TEXT]` copies the active profile into a new
-global profile — none of them activate the new profile.
+global profile, and `gaara team use <preset>` applies a preset into a profile named
+after it (never overwrites) and activates it — none of them materialize the host;
+run `gaara install` for that.
 
 `orchestrator` is the only **primary** agent (it plans and delegates); every other agent
 in the pack is a **subagent**. Only `researcher` may reach the network; every other agent
@@ -238,23 +240,24 @@ Post-MVP work adds:
   <name>` replaces the profile and DISCARDS local customizations (a backup is kept).
 - **OpenCode panel plugin** (`gaara plugin install`): lists agents and their skills in the
   sidebar and manages them from the command palette. It registers `alt+s` (skills manager)
-  and `alt+p` (profile switcher) plus the slash commands `/gaara_list`, `/gaara_manager`,
-  `/gaara_agents`, `/gaara_profile` (show active profile), `/gaara_profiles` (switch active
-  profile), `/gaara_doctor`, `/gaara_usage`, `/gaara_install`, `/gaara_uninstall`. See [`docs/USAGE.md`](docs/USAGE.md).
+  and `alt+p` (team/profile picker: official teams first, then profiles; picking a team
+  creates and activates it from its preset) plus the slash commands `/gaara_list`, `/gaara_manager`,
+  `/gaara_agents`, `/gaara_profile` (show active profile), `/gaara_profiles` (team/profile picker), `/gaara_team`,
+  `/gaara_doctor`, `/gaara_usage`, `/gaara_install`, `/gaara_uninstall`. See [`docs/USAGE.md`](docs/USAGE.md).
   The Skills picker lists the skills registered in GAARA (assigned + addable), so
   `gaara skill add <path>` makes a skill available to add or remove per agent in the panel.
 
 ## OpenCode shortcuts
 
 Inside OpenCode, type `/` and pick a GAARA command (or press `alt+s` for the skills
-manager, `alt+p` to switch the active profile):
+manager, `alt+p` to pick an official team or a profile):
 
 ```bash
 /gaara_list       # list every agent and its skills (opens a dialog)
 /gaara_manager    # pick an agent, then manage its skills or its model (provider → model, or reset; the model picker lists the full host catalog `opencode models`, friendly names from the host where known)
 /gaara_agents     # list every GAARA agent (on/off) and enable/disable it (applies to the host)
 /gaara_profile    # show the active profile (compact: per-agent on/off, model, skill count; --full for detail)
-/gaara_profiles   # switch the active profile (alt+p; uses `gaara profile list --json`)
+/gaara_profiles   # pick a team or profile (alt+p; uses `gaara team list --json` + `gaara profile list --json`)
 /gaara_doctor     # health score + host drift (store integrity, per-component divergence)
 /gaara_usage      # real token/cost from the local OpenCode DB (read-only); opens a picker to group by agent/model/day/session (or all agents)
 /gaara_install    # materialize enabled components into OpenCode (asks to confirm)
