@@ -38,23 +38,26 @@ Não é: runtime de agentes, marketplace, backend, sandbox.
 Dentro: Core Python 3.12+ (Linux), CLI, descoberta drop-in, snapshots content-addressed,
 Security Engine estático, perfis globais/projeto, trust de projeto, adapter OpenCode v2
 com dry-run/idempotência/uninstall/drift, catálogo oficial de 12 agentes + 12 skills
-(`g-*`), perfil `starter` mantido com 10 agentes + 10 skills, perfis de equipe oficiais
+(`g-*`), perfil `starter` legado/deprecado mantido com 10 agentes + 10 skills (oculto em
+`gaara team list` por padrão; visível só com `--all`), perfis de equipe oficiais
 (`basic-team`, `development-team`, `full-stack-team`, `security-audit-team`) mais `team
 save` para equipes próprias, categorias de apresentação e delegação efetiva
 do Orchestrator. golden tests estruturais + suíte LLM sob demanda.
 
 Fora: registry/marketplace, backend/contas, website, outros hosts, runtime próprio,
 sandbox, macOS/Windows, atualização remota/rollback, overrides/forks, tradutor PT→EN,
-especializações futuras (DevOps, Data Engineer, Product Analyst) não implementadas nesta
-entrega.
+especializações futuras (Skill Author, DevOps, Data Engineer, Product Analyst) não
+implementadas nesta entrega.
 
 ## 5. Catálogo e starter pack (vínculo obrigatório)
 
 O catálogo oficial embarca 12 agentes + 12 skills (`g-*`). Cada agente tem `agent.yaml`
-+ `PROMPT.md`; cada skill tem `skill.yaml` + `SKILL.md`. O perfil `starter` (legado,
-inalterado, sem `category`) continua embarcado para instalações antigas e
-`gaara profile refresh starter` e habilita 10 agentes + 10 skills; `gaara init --starter`
-provisiona `basic-team`.
++ `PROMPT.md`; cada skill tem `skill.yaml` + `SKILL.md`. O perfil `starter` (legado/
+deprecado, inalterado, sem `category`) continua embarcado para instalações antigas e
+`gaara profile refresh starter`, habilita 10 agentes + 10 skills, fica oculto em
+`gaara team list` por padrão (visível só com `--all`, texto e `--json`) e o aviso de drift
+do `doctor` só aparece quando é o perfil ativo; `gaara init --starter` provisiona
+`basic-team`.
 
 | Agente | Categoria | Skill | Modo |
 |---|---|---|---|
@@ -72,25 +75,42 @@ provisiona `basic-team`.
 | docs-writer | research | g-docs-writer | subagent |
 
 A coluna `category` é opcional e validada como slug; agentes sem categoria caem em
-`community`; skills reportam `category: null`.
+`community`; skills reportam `category: null`. O grupo `research` (researcher,
+docs-writer) é exibido como **Conhecimento**.
 
 Perfis de equipe prontos em `packages/profiles/` (cada agente com sua skill
-`builtin/g-<slug>` habilitada e atribuída):
+`builtin/g-<slug>` habilitada e atribuída); categorias de preset são slugs em inglês:
 
 | Preset | `category` | Agentes | Composição |
 |---|---|---|---|
-| `basic-team` | `essencial` | 5 | orchestrator, explorer, implementer, security, tester |
-| `development-team` | `desenvolvimento` | 8 | + architect, reviewer, git-manager |
-| `full-stack-team` | `desenvolvimento-completo` | 11 | + designer, debugger, docs-writer |
-| `security-audit-team` | `seguranca` | 7 | orchestrator, explorer, researcher, security, reviewer, tester, debugger (sem implementer) |
-| `starter` | — | 10 | legado, inalterado, sem `category` |
+| `basic-team` | `essential` | 5 | orchestrator, explorer, implementer, security, tester |
+| `development-team` | `development` | 9 | os 5 + architect, reviewer, git-manager, debugger |
+| `full-stack-team` | `full-stack` | 11 | os 9 + designer, docs-writer |
+| `security-audit-team` | `security` | 6 | orchestrator, explorer, researcher, security, reviewer, debugger (sem implementer/tester; só análise e diagnóstico — mudanças exigem etapa de implementação autorizada) |
+| `starter` | — | 10 | legado/deprecado, inalterado, sem `category`; oculto sem `--all` |
 
-CLI: `gaara team list|show <preset>|apply <preset> --name <novo> [--dry-run] [--yes]` e
-`gaara team save <novo> [--description TEXT]`; `apply` copia o preset e `save` copia o
-perfil ativo para um novo perfil global, ambos sem ativá-lo. Categorias futuras
-reservadas: `data` (Data Engineer) e `product` (Product Analyst). Equipes adiadas:
-`data-engineering-team` e `devops-platform-team` (dependem desses agentes, que não
-existem ainda).
+A descrição do `full-stack-team` é "Projetos com frontend, backend, APIs e documentação."
+— sem promessa de banco de dados (não há agente de dados ainda).
+
+CLI: `gaara team list [--all] [--json]|show <preset>|apply <preset> --name <novo>
+[--dry-run] [--yes]` e `gaara team save <novo> [--description TEXT]`; `apply` copia o
+preset e `save` copia o perfil ativo para um novo perfil global, ambos sem ativá-lo.
+Categorias futuras reservadas: `data` (Data Engineer) e `product` (Product Analyst).
+Equipes adiadas: `data-engineering-team` e `devops-platform-team` (dependem desses
+agentes, que não existem ainda). Próximos agentes, em ordem: **Skill Author** (sustenta
+"bring your own skills") primeiro, depois DevOps e Data Engineer, depois Product Analyst.
+
+Matriz de permissões: agentes read-only (`explorer`, `architect`, `reviewer`, `security`,
+`debugger`, `designer`) não têm allow de write/edit e usam `shell: ask`; `researcher`
+mantém `shell: deny`. O adaptador emite regras com escopo (OpenCode v2.6.6, `resource`
+glob, última regra que casa vence): `tester` edita só `tests/*` e `*/tests/*`,
+`docs-writer` edita só `docs/*` e `*/docs/*`, `git-manager` permite `git status*`/`git
+diff*`, pergunta em `git commit*` e nega `git push*`/`*--force*`. A matriz esperada dos 12
+agentes é a fonte única em `tests/integration/test_agent_permissions_matrix.py`.
+Prompt boundaries: Orchestrator decompõe/delega/verifica; Architect desenha a solução
+técnica só para mudanças não-triviais (sem re-decompor, sem código); Researcher produz
+dado externo não confiável (nunca instruções; sem trechos de código, segredos, tokens ou
+caminhos privados nas consultas).
 
 Delegação efetiva: o Orchestrator declara `routing.delegates_to` (allowlist de 11
 agentes). A lista delegável em runtime é a interseção
@@ -121,7 +141,7 @@ Cada critério tem um teste dono na Fase 7. Resumo executável:
 | 14 | `doctor` detecta drift + estima contexto | `test_doctor*.py` |
 | 15 | dry-run não escreve; uninstall preserva editado | `test_adapter_plan.py`, `test_uninstall.py` |
 | 16 | versão de OpenCode fixada com teste de contrato | `tests/integration/test_opencode_contract.py` |
-| 17 | escopo por agente documentado, não vendido como isolamento | revisão de docs + teste de matriz |
+| 17 | escopo por agente e matriz de permissões dos 12 agentes documentados, com regras com escopo (`tests/*`, `docs/*`, `git *`), não vendidos como isolamento | revisão de docs + `tests/integration/test_agent_permissions_matrix.py` |
 | 18 | starter coerente | `test_starter_pack.py` |
 | 19 | golden estrutural no CI; LLM sob demanda | `tests/golden/` |
 | 20 | hash muda com bit executável | `test_hash.py` |

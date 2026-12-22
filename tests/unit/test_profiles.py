@@ -69,9 +69,9 @@ def test_save_then_load_roundtrip(paths: Paths) -> None:
 def test_category_roundtrip_and_validation(paths: Paths) -> None:
     path = profiles.global_profile_path(paths, "default")
 
-    profiles.save_global(paths, _profile(category="essencial"))
-    assert profiles.load_global(paths, "default").category == "essencial"
-    assert "category: essencial" in path.read_text(encoding="utf-8")
+    profiles.save_global(paths, _profile(category="essential"))
+    assert profiles.load_global(paths, "default").category == "essential"
+    assert "category: essential" in path.read_text(encoding="utf-8")
 
     # An unset category is not written, so plain profiles keep their shape.
     profiles.save_global(paths, _profile())

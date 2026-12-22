@@ -35,20 +35,21 @@ AGENT_SLUGS = (
 
 # ``edit`` (host action for ``write``) expectations, one per agent — no agent relies on
 # the host base rule. ``edit allow`` iff the agent declares ``write`` (implementer) or the
-# ``write`` capability (docs-writer); an explicit ``permissions.write: deny``
-# (orchestrator/explorer/researcher) is emitted as deny. Every other agent derives
-# ``edit deny`` from its ``capabilities``.
+# ``write`` capability without a scoped path mapping; an explicit ``permissions.write:
+# deny`` (orchestrator/explorer/researcher) is emitted as deny. Every other agent derives
+# ``edit deny`` from its ``capabilities``. Tester/docs-writer narrow ``edit`` to path
+# globs (tests/ and docs/), so their wildcard is deny plus scoped allow rules.
 EXPECTED_EDIT: dict[str, str] = {
     "orchestrator": "deny",
     "explorer": "deny",
     "implementer": "allow",
     "security": "deny",
-    "tester": "allow",
+    "tester": "deny",
     "researcher": "deny",
     "reviewer": "deny",
     "designer": "deny",
     "debugger": "deny",
-    "docs-writer": "allow",
+    "docs-writer": "deny",
 }
 # Orchestrator declares a delegation scope (plan §8): its declared ``subagent: allow``
 # is narrowed to ``deny "*"`` + one allow per effective delegate (no wildcard allow).

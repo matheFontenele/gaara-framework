@@ -3,7 +3,7 @@ profile:
   name: development-team
   host: opencode
   description: "Desenvolvimento de aplicações, APIs e evolução de projetos existentes."
-  category: desenvolvimento
+  category: development
 policy:
   strict: false
   scanner_enabled: true
@@ -29,6 +29,8 @@ agents:
     enabled: true
   builtin/git-manager:
     enabled: true
+  builtin/debugger:
+    enabled: true
 skills:
   builtin/g-orchestrator:
     enabled: true
@@ -45,6 +47,8 @@ skills:
   builtin/g-security:
     enabled: true
   builtin/g-git-manager:
+    enabled: true
+  builtin/g-debugger:
     enabled: true
 assignments:
   builtin/orchestrator:
@@ -63,3 +67,5 @@ assignments:
     skills: [builtin/g-security]
   builtin/git-manager:
     skills: [builtin/g-git-manager]
+  builtin/debugger:
+    skills: [builtin/g-debugger]

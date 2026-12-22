@@ -71,7 +71,9 @@ def test_real_divergence_still_detected(initial) -> None:
 def test_corrupt_global_profile_flagged_without_crashing(paths, monkeypatch) -> None:
     monkeypatch.setenv("GAARA_PACKAGES_HOME", str(PACKAGES))
     assert runner.invoke(app, ["init"]).exit_code == 0  # active profile = default
-    (paths.config / "profiles" / "starter.yaml").write_text("agents: [unclosed\n", encoding="utf-8")
+    (paths.config / "profiles" / "basic-team.yaml").write_text(
+        "agents: [unclosed\n", encoding="utf-8"
+    )
 
     out = _doctor()
     assert DIVERGENCE in out, out

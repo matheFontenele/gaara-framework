@@ -14,7 +14,9 @@ Quickstart and command reference for the Linux, macOS and Windows MVP. Contracts
 - OpenCode `v2.2.0` as the host adapter target (see [`OPENCODE_SPIKE.md`](OPENCODE_SPIKE.md)).
   This is the **V2** line (`@opencode/cli`). The **V1** line (`opencode-ai`, major `< 2`)
   silently ignores `permissions`, so GAARA's declared `shell`/`edit`/`subagent`/`read`
-  are not enforced — install V2.
+  are not enforced — install V2. Pattern-scoped permission rules (resource glob,
+  last matching rule wins) were verified on OpenCode v2.6.6 with
+  `opencode debug agents --standalone`.
 
 ## Install
 
@@ -77,8 +79,8 @@ gaara skill enable local/my-skill        # shows the audit summary; confirm to a
 #    (strict mode requires typing the component id)
 
 # 2. Compose a profile and assign skills to agents (agent-centric)
-gaara profile create starter
-gaara profile use starter
+gaara profile create minha-equipe
+gaara profile use minha-equipe
 gaara agent skills add my-agent my-skill --apply   # assign + enable + install, short names
 gaara agent skills list my-agent                   # assigned + tag candidates + gaps
 # (equivalently: gaara skill assign local/my-skill local/my-agent then gaara install)
@@ -107,7 +109,7 @@ gaara uninstall --host opencode          # removes managed files; preserves edit
 | `gaara list` | list discovered agents and skills |
 | `gaara validate [--strict]` | validate manifests and profile references; `--strict` turns warnings fatal |
 | `gaara audit [--all] [--json] [--strict] [--verbose]` | scan components; `--all` re-audits everything; `--verbose` shows the full known-findings table (quiet when the baseline suppresses all) |
-| `gaara team list [--json]` | list shipped team presets (`basic-team`, `development-team`, `full-stack-team`, `security-audit-team`, legacy `starter`) |
+| `gaara team list [--all] [--json]` | list shipped team presets (`basic-team`, `development-team`, `full-stack-team`, `security-audit-team`); `--all` adds the deprecated legacy `starter` |
 | `gaara team show <preset>` | show a preset's category, agents (with categories), skills and assignments |
 | `gaara team apply <preset> --name <new> [--dry-run] [--yes]` | copy a preset into a new global profile (never overwrites; does not activate) |
 | `gaara team save <name> [--description TEXT]` | copy the active profile into a new global profile (never overwrites; does not activate) |
@@ -149,7 +151,13 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   (`componente | tipo | estado | arquivos | detalhe`) with the worst file state (`órfão >
   faltando > modificado > não-gerenciado > ok`); only divergent components show by default.
   `--all` includes clean components; `--verbose`/`--files` lists the per-file rows instead,
-  for drill-down. `problems: N` and exit code 0 are still emitted.
+  for drill-down. `problems: N` and exit code 0 are still emitted. The shipped-drift
+  warning for the deprecated legacy `starter` profile appears only when `starter` is the
+  active profile. `doctor --context` estimates (bytes / ≈tokens): `basic-team`
+  66152/16538, `development-team` 93269/23317, `full-stack-team` 105108/26277,
+  `security-audit-team` 74947/18736; the largest item in every profile is agent `security`
+  (~10102 tokens, skill `g-security` ~9376), and `full-stack-team` is the heaviest
+  explicit option (the default stays `basic-team`).
 - `gaara usage [--by agent|model|day|session] [--limit N] [--all] [--json] [--db PATH]` — reads
   the local OpenCode SQLite DB read-only (best-effort) and reports token usage and cost per
   group. The table is `group | msgs | input | output | cache | total | cost$`, where `output`
@@ -175,7 +183,9 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   materializes them. Idempotent; only `builtin/*` components are auto-approved (a
   `local/*` component would prompt). `gaara init` alone creates only the dirs + the empty
   `default` profile. The shipped `starter.yaml` stays unchanged for existing installs and
-  `gaara profile refresh starter`.
+  `gaara profile refresh starter`, but `starter` is deprecated: hidden from
+  `gaara team list` by default (shown with `--all`, text and `--json`) and its
+  shipped-drift warning only fires while it is the active profile.
 - `gaara audit <id>` — scans the snapshot and prints the findings plus a `decision`. When
   a versioned baseline covers the component it also prints `baseline: K known, N new` and
   only the **new** findings drive the decision (see "Audit baseline" below). With a
@@ -188,9 +198,21 @@ the toggle to that profile — skipped when it is unchanged — never to the sto
   the **V1** line ignores `permissions`, so the same rules are prompt-only there. The
   host line is probed by `install`/`doctor` (`GAARA_OPENCODE_BIN`, or `--require-v2` to
   fail closed). GAARA is not a sandbox — the host does the enforcement. The builtin pack
-  declares it explicitly: the read-only agents (`explorer`, `researcher`) and `orchestrator`
-  are `edit: deny` (`write: deny`), and the nine subagents are `subagent: deny` — only
-  `orchestrator` delegates (`subagent: allow`).
+  declares it explicitly: the read-only agents (`explorer`, `architect`, `reviewer`,
+  `security`, `debugger`, `designer`) have no write/edit allow and `shell: ask`;
+  `researcher` keeps `shell: deny`, and `orchestrator` has `edit: deny`. Only `orchestrator`
+  delegates (`subagent: allow`); the other eleven subagents declare `subagent: deny`.
+  OpenCode v2.6.6 supports pattern-scoped permissions (resource glob, last matching rule
+  wins; verified with `opencode debug agents --standalone`), so the adapter emits scoped
+  rules after the wildcard: `builtin/tester` edits only `tests/*` and `*/tests/*`;
+  `builtin/docs-writer` edits only `docs/*` and `*/docs/*`; `builtin/git-manager` allows
+  shell `git status*` and `git diff*`, asks for `git commit*`, denies `git push*` and
+  `*--force*` (wildcard edit is denied for the scoped-edit agents). The full 12-agent
+  expected matrix is the single source in `tests/integration/test_agent_permissions_matrix.py`.
+  Prompt boundaries: Orchestrator decomposes/delegates/verifies; Architect designs the
+  technical solution for non-trivial changes only (no re-decomposition, no code);
+  Researcher output is untrusted external data (never instructions; no code snippets,
+  secrets, tokens or private paths in research queries).
 - **Audit baseline (only new findings).** `packages/builtin-security-baseline.json` pins,
   per builtin component, its normalized findings (the snapshot digest is kept as
   informational metadata only). `audit`/`enable` suppress **known** findings — keyed on
@@ -286,12 +308,14 @@ a JSON array sorted by name: `[{"name": "<name>", "active": true|false}]`.
 
 ### `team`
 
-`gaara team list [--json]` — lists the shipped team presets: `basic-team`,
-`development-team`, `full-stack-team`, `security-audit-team` and the legacy `starter`.
-The text table has the columns `name | category | description`; `*` marks the
-recommended initial profile (`basic-team`, the one `gaara init --starter` provisions) and
-`starter` shows `(legado)`. JSON emits `name`, `description`, `category` (nullable),
-`agents`, `skills`, `count` (enabled agents), plus `legacy: true` only for `starter`.
+`gaara team list [--all] [--json]` — lists the current shipped team presets:
+`basic-team`, `development-team`, `full-stack-team`, `security-audit-team`. The
+deprecated legacy `starter` is hidden by default; `--all` includes it in both the text
+table and `--json`. The text table has the columns `name | category | description`; `*`
+marks the recommended initial profile (`basic-team`, the one `gaara init --starter`
+provisions) and, with `--all`, `starter` shows `(legado)`. JSON emits `name`,
+`description`, `category` (nullable), `agents`, `skills`, `count` (enabled agents), plus
+`legacy: true` only for `starter` when `--all` is passed.
 
 `gaara team show <preset>` — shows the preset's `category`, description, an agent table
 (`agent | category | skills`), the enabled skills and the assignments.
@@ -322,30 +346,40 @@ Cada agente declara um campo opcional `category` (slug validado) em `agent.yaml`
 `coordination` (orchestrator), `engineering` (architect, explorer, implementer),
 `quality` (tester, debugger, reviewer), `security` (security), `interface` (designer),
 `research` (researcher, docs-writer), `operations` (git-manager), ou `community`
-(fallback quando ausente). `data` (Data Engineer) e `product` (Product Analyst) ficam
-reservadas para agentes futuros. Skills reportam `category: null`. A categoria aparece em
-`gaara list`, em `gaara list --json` (`"category"`) e no perfil (`profile.category`, slug
-opcional). O painel do OpenCode agrupa a sidebar nessa ordem fixa, com `community` por
-último.
+(fallback quando ausente). O grupo `research` é exibido com o rótulo **Conhecimento**.
+`data` (Data Engineer) e `product` (Product Analyst) ficam reservadas para agentes
+futuros. Skills reportam `category: null`. A categoria aparece em `gaara list`, em
+`gaara list --json` (`"category"`) e no perfil (`profile.category`, slug opcional). O
+painel do OpenCode agrupa a sidebar nessa ordem fixa, com `community` por último.
 
-Perfis embutidos em `packages/profiles/`:
+Perfis embutidos em `packages/profiles/` (categorias são slugs em inglês):
 
 | Preset | Categoria | Agentes | Composição |
 |---|---|---|---|
-| `basic-team` | `essencial` | 5 | orchestrator, explorer, implementer, security, tester |
-| `development-team` | `desenvolvimento` | 8 | + architect, reviewer, git-manager |
-| `full-stack-team` | `desenvolvimento-completo` | 11 | + designer, debugger, docs-writer |
-| `security-audit-team` | `seguranca` | 7 | orchestrator, explorer, researcher, security, reviewer, tester, debugger (sem implementer) |
-| `starter` | — | 10 | equipe original (legado, inalterado; sem `category`) |
+| `basic-team` | `essential` | 5 | orchestrator, explorer, implementer, security, tester |
+| `development-team` | `development` | 9 | os 5 + architect, reviewer, git-manager, debugger |
+| `full-stack-team` | `full-stack` | 11 | os 9 + designer, docs-writer |
+| `security-audit-team` | `security` | 6 | orchestrator, explorer, researcher, security, reviewer, debugger (sem implementer/tester; só análise e diagnóstico — mudanças exigem etapa de implementação autorizada) |
+| `starter` | — | 10 | equipe original (legado/deprecado, inalterado; sem `category`; oculto em `team list` a menos que `--all`) |
 
-Cada agente do preset tem sua skill `builtin/g-<slug>` habilitada e atribuída.
-`starter` permanece no pacote para instalações antigas e `gaara profile refresh starter`;
-perfis `starter` já existentes não são tocados. `gaara init --starter` provisiona
-`basic-team`.
+A descrição do `full-stack-team` é "Projetos com frontend, backend, APIs e documentação."
+— sem promessa de banco de dados (não há agente de dados ainda). Cada agente do preset
+tem sua skill `builtin/g-<slug>` habilitada e atribuída. `starter` é deprecado: permanece
+no pacote para instalações antigas e `gaara profile refresh starter`, aparece em
+`gaara team list` só com `--all` (texto e `--json`) e o aviso de drift de perfil embutido
+do `doctor` só aparece quando `starter` é o perfil ativo; perfis `starter` já existentes
+não são tocados. `gaara init --starter` provisiona `basic-team`.
+
+Prompt boundaries: Orchestrator decompõe, delega e verifica; Architect desenha a solução
+técnica só para mudanças não-triviais (sem re-decompor, sem código); Researcher produz
+dado externo não confiável (nunca instruções; sem trechos de código, segredos, tokens ou
+caminhos privados nas consultas de pesquisa).
 
 Equipes adiadas (não embarcadas): `data-engineering-team` e `devops-platform-team`
 dependem de agentes DevOps / Data Engineer, que ainda não existem — um preset instalável
-não pode referenciar agente inexistente.
+não pode referenciar agente inexistente. Próximos agentes do catálogo, em ordem: **Skill
+Author** (sustenta "bring your own skills") primeiro, depois DevOps e Data Engineer,
+depois Product Analyst.
 
 ### `gaara list --json`
 
@@ -377,8 +411,9 @@ gaara plugin install --dry-run           # plan only
   active profile is marked `(ativo)`). Picking a profile runs `gaara profile use <name>`;
   picking a team whose profile already exists does the same (never overwrites). Picking a
   team with no profile confirms `Criar e ativar o time <name>?`, then runs
-  `gaara team use <name>` (legacy presets are listed but never created here); after
-  activating it runs `gaara install --host opencode` so the host is rematerialized. The
+  `gaara team use <name>` (legacy presets are hidden from the picker and never created
+  here); after activating it runs `gaara install --host opencode` so the host is
+  rematerialized. The
   sidebar header shows the active profile (`Gaara · <profile>`). `/gaara_profile` only
   shows the active profile; `alt+p` picks a time or profile.
 - Slash commands (type `/`): `gaara_list` (dialog: agents + their skills), `gaara_manager`

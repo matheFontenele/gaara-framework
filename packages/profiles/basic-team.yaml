@@ -3,7 +3,7 @@ profile:
   name: basic-team
   host: opencode
   description: "Equipe enxuta para desenvolvimento e manutenção de software."
-  category: essencial
+  category: essential
 policy:
   strict: false
   scanner_enabled: true

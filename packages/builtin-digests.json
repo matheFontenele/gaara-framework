@@ -1,5 +1,5 @@
 {
-  "builtin/architect": "sha256:dd90a1defc69d2345478eff8edb6e28ee722aa45d22516534e6dc49c2018034b",
+  "builtin/architect": "sha256:ce8510c2b69bceec7ea79c43f8533757071d10063835c18a8e3db538608898ea",
   "builtin/debugger": "sha256:920e6183c87f56426c642df7de87375c7ad774cb826da3dfe22a5f05627d3ed4",
   "builtin/designer": "sha256:18fdbdbc8079bdae9e6716da9d4ba685030cc11a7c7f53c046841f9a86f8abc6",
   "builtin/docs-writer": "sha256:8fd14fea64e8a904a0803f6de7fb1c7b70838654962daf3e9b3c52e151dd165f",
@@ -18,8 +18,8 @@
   "builtin/g-tester": "sha256:efad017963a4f306c1dba92c3132e939b75ee1bb4b60ff9360411b2c73b1432b",
   "builtin/git-manager": "sha256:90400860dceddb7c83b782a35f33755d049ba647f1e77f95fb600114a38054b8",
   "builtin/implementer": "sha256:e9209c6662ef594d35b31f46849dbb0f66ede67c940419ab0538f17ec4c2d164",
-  "builtin/orchestrator": "sha256:3056481ea86992e09488cb3ae3df64649710a22505c7a4a36323d3fce67f907e",
-  "builtin/researcher": "sha256:7366ff6517a4b51fc4b430e8854b75b32be1fa9d72f3376932f824526fddbb35",
+  "builtin/orchestrator": "sha256:50647a64669797701b4bce53cef5d13eb835510e24208ebd1fce1928263a4294",
+  "builtin/researcher": "sha256:b2fa12deb0c58286f618f2d7a4f6d591c6c3b039b7b3a43e29f9caa1cadcdd5c",
   "builtin/reviewer": "sha256:ed49eb6b3f34c1e1977ada8b54437da91bf392468f1c23534f0080ccd354dd84",
   "builtin/security": "sha256:fd7369c4ed00dfe77837b1ca84569acae45531999d4d7ec3f5ac41c64f5e38cd",
   "builtin/tester": "sha256:60a8a326ef7568a5a8d6bbdb34abd4cb2ba2a439582453b96559b6898ca8f780"

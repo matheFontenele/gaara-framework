@@ -2,8 +2,8 @@ schema_version: 1
 profile:
   name: security-audit-team
   host: opencode
-  description: "Auditoria de aplicações, vulnerabilidades, permissões e riscos."
-  category: seguranca
+  description: "Auditoria de aplicações, vulnerabilidades, permissões e riscos — apenas análise e diagnóstico, sem implementação."
+  category: security
 policy:
   strict: false
   scanner_enabled: true
@@ -23,8 +23,6 @@ agents:
     enabled: true
   builtin/reviewer:
     enabled: true
-  builtin/tester:
-    enabled: true
   builtin/debugger:
     enabled: true
 skills:
@@ -37,8 +35,6 @@ skills:
   builtin/g-security:
     enabled: true
   builtin/g-reviewer:
-    enabled: true
-  builtin/g-tester:
     enabled: true
   builtin/g-debugger:
     enabled: true
@@ -53,7 +49,5 @@ assignments:
     skills: [builtin/g-security]
   builtin/reviewer:
     skills: [builtin/g-reviewer]
-  builtin/tester:
-    skills: [builtin/g-tester]
   builtin/debugger:
     skills: [builtin/g-debugger]

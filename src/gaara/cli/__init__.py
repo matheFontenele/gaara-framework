@@ -109,6 +109,8 @@ _CONFIDENTIALITY_NOTE = (
 
 # Shipped preset ``init --starter`` provisions and activates (docs/SPEC.md §8).
 INITIAL_PROFILE = "basic-team"
+# Shipped legacy profile: kept for old installs and ``profile refresh starter``.
+LEGACY_PROFILE = "starter"
 
 
 def _paths() -> Paths:
@@ -2643,9 +2645,12 @@ def profile_refresh(
 @team_app.command("list")
 def team_list(
     json_output: bool = typer.Option(False, "--json", help="Emit machine-readable JSON only."),
+    show_all: bool = typer.Option(False, "--all", help="Include the legacy starter preset."),
 ) -> None:
     """List shipped team presets (copyable profile templates)."""
     presets = _shipped_presets()
+    if not show_all:
+        presets = [(name, path) for name, path in presets if name != LEGACY_PROFILE]
     if not presets:
         if json_output:
             console.print("[]", soft_wrap=True)
@@ -2672,7 +2677,7 @@ def team_list(
                 "skills": skills,
                 "count": len(agents),
             }
-            if preset_name == "starter":
+            if preset_name == LEGACY_PROFILE:
                 item["legacy"] = True
             items.append(item)
         console.print(json.dumps(items), soft_wrap=True)
@@ -2684,7 +2689,7 @@ def team_list(
     table.add_column("description")
     for preset_name, description, category, _, _ in rows:
         label = f"{preset_name} *" if preset_name == INITIAL_PROFILE else preset_name
-        if preset_name == "starter":
+        if preset_name == LEGACY_PROFILE:
             description = f"{description} (legado)"
         table.add_row(label, category or "(sem categoria)", description)
     console.print(table)
@@ -3118,6 +3123,10 @@ def doctor(
     for profile_name in _profile_names(paths):
         shipped = _shipped_profile(profile_name)
         if shipped is None:
+            continue
+        # Legacy profile only matters while active: an inactive starter left behind
+        # by an older install must not warn or penalize the active team.
+        if profile_name == LEGACY_PROFILE and profile_name != name:
             continue
         target = profiles.global_profile_path(paths, profile_name)
         if target.is_file() and _profile_content_matches(target, shipped):

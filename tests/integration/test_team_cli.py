@@ -43,6 +43,7 @@ PRESET_AGENTS = {
         "builtin/reviewer",
         "builtin/security",
         "builtin/git-manager",
+        "builtin/debugger",
     },
     "full-stack-team": {
         "builtin/orchestrator",
@@ -63,7 +64,6 @@ PRESET_AGENTS = {
         "builtin/researcher",
         "builtin/security",
         "builtin/reviewer",
-        "builtin/tester",
         "builtin/debugger",
     },
     "starter": {
@@ -123,17 +123,27 @@ def test_shipped_presets_are_consistent() -> None:
 
 
 def test_team_list_shows_presets_with_starter_marker(paths: Paths, monkeypatch) -> None:
-    """Every preset is listed; ``basic-team`` carries the initial marker, starter is legacy."""
+    """Current presets are listed; ``basic-team`` has the initial marker; ``--all`` adds starter."""
     _packages_env(monkeypatch)
     result = runner.invoke(app, ["team", "list"])
     assert result.exit_code == 0, result.stdout
     out = re.sub(r"\s+", " ", result.stdout)
+    assert not any(re.match(r"\s*[│|]?\s*starter\b", line) for line in result.stdout.splitlines())
     for name in PRESET_AGENTS:
-        assert name in out
-    assert "(sem descrição)" in out  # starter has no description
+        if name != "starter":
+            assert name in out
+    assert "(sem descrição)" not in out
     assert "basic-team *" in out
     assert "starter *" not in out
-    assert "(legado)" in out
+    assert "(legado)" not in out
+
+    everything = runner.invoke(app, ["team", "list", "--all"])
+    assert everything.exit_code == 0, everything.stdout
+    all_out = re.sub(r"\s+", " ", everything.stdout)
+    assert any(re.match(r"\s*[│|]?\s*starter\b", line) for line in everything.stdout.splitlines())
+    assert "starter *" not in all_out
+    assert "(sem descrição)" in all_out
+    assert "(legado)" in all_out
 
 
 def test_team_list_json(paths: Paths, monkeypatch) -> None:
@@ -142,18 +152,29 @@ def test_team_list_json(paths: Paths, monkeypatch) -> None:
     assert result.exit_code == 0, result.stdout
     payload = json.loads(result.stdout)
     by_name = {item["name"]: item for item in payload}
-    assert set(by_name) == set(PRESET_AGENTS)
+    assert set(by_name) == set(PRESET_AGENTS) - {"starter"}
     development = by_name["development-team"]
     assert set(development) == {"name", "description", "category", "agents", "skills", "count"}
-    assert development["count"] == 8
-    assert development["category"] == "desenvolvimento"
+    assert development["count"] == 9
+    assert development["category"] == "development"
     assert "builtin/architect" in development["agents"]
+    assert "builtin/debugger" in development["agents"]
     assert "builtin/g-architect" in development["skills"]
-    assert by_name["basic-team"]["category"] == "essencial"
+    assert "builtin/g-debugger" in development["skills"]
+    assert by_name["basic-team"]["category"] == "essential"
+    assert by_name["full-stack-team"]["category"] == "full-stack"
+    assert by_name["security-audit-team"]["category"] == "security"
+    assert "builtin/tester" not in by_name["security-audit-team"]["agents"]
+    assert "builtin/debugger" in by_name["security-audit-team"]["agents"]
     assert "legacy" not in by_name["basic-team"]
-    assert by_name["starter"]["description"] == "(sem descrição)"
-    assert by_name["starter"]["category"] is None
-    assert by_name["starter"]["legacy"] is True
+
+    everything = runner.invoke(app, ["team", "list", "--json", "--all"])
+    assert everything.exit_code == 0, everything.stdout
+    all_by_name = {item["name"]: item for item in json.loads(everything.stdout)}
+    assert set(all_by_name) == set(PRESET_AGENTS)
+    assert all_by_name["starter"]["description"] == "(sem descrição)"
+    assert all_by_name["starter"]["category"] is None
+    assert all_by_name["starter"]["legacy"] is True
 
 
 def test_team_show_development_team(paths: Paths, monkeypatch) -> None:
@@ -163,8 +184,9 @@ def test_team_show_development_team(paths: Paths, monkeypatch) -> None:
     out = re.sub(r"\s+", " ", result.stdout)
     for agent_id in PRESET_AGENTS["development-team"]:
         assert agent_id in out
-    assert "desenvolvimento" in out
+    assert "development" in out
     assert "builtin/architect" in out
+    assert "builtin/debugger" in out
     assert "builtin/git-manager" in out
     assert "engineering" in out
     assert "quality" in out
@@ -263,10 +285,11 @@ def test_team_apply_creates_profile_and_snapshots_builtins(paths: Paths, monkeyp
             "reviewer",
             "security",
             "git-manager",
+            "debugger",
         )
     }
     assert profile.assignments["builtin/architect"] == ["builtin/g-architect"]
-    assert profile.category == "desenvolvimento"
+    assert profile.category == "development"
     assert profiles.get_active(paths) == profiles.DEFAULT_PROFILE_NAME
 
     record = registry.load(paths, "builtin/architect")
@@ -436,7 +459,7 @@ def test_team_use_unknown_components_is_validation_error(
 
 
 def _seed_profile(
-    paths: Paths, name: str, *, description: str = "original", category: str = "desenvolvimento"
+    paths: Paths, name: str, *, description: str = "original", category: str = "development"
 ) -> profiles.Profile:
     profile = profiles.create(paths, name, description=description)
     profile.category = category
@@ -478,19 +501,19 @@ def test_team_save_copies_active_profile(paths: Paths) -> None:
 
 
 def test_team_save_keeps_category_and_applies_description(paths: Paths) -> None:
-    _seed_profile(paths, "base", description="original", category="desenvolvimento")
+    _seed_profile(paths, "base", description="original", category="development")
     profiles.set_active(paths, "base")
 
     result = runner.invoke(app, ["team", "save", "custom", "--description", "minha equipe"])
     assert result.exit_code == 0, result.stdout
     saved = profiles.load_global(paths, "custom")
-    assert saved.category == "desenvolvimento"
+    assert saved.category == "development"
     assert saved.description == "minha equipe"
 
     kept = runner.invoke(app, ["team", "save", "custom2"])
     assert kept.exit_code == 0, kept.stdout
     saved2 = profiles.load_global(paths, "custom2")
-    assert saved2.category == "desenvolvimento"
+    assert saved2.category == "development"
     assert saved2.description == "original"
 
 
